@@ -392,7 +392,11 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
         (currentLayoutMode == PlayerLayoutMode.mobileLandscape ||
             _orientationPreference ==
                 _PlayerOrientationPreference.manualLandscape);
-    Widget buildLyricPage({bool showControls = true}) {
+    Widget buildLyricPage({
+      bool showControls = true,
+      double horizontalInset = 0,
+      double maxContentWidth = double.infinity,
+    }) {
       final lyricPage = PlayerLyricPage(
         key: _lyricPageKey,
         emptyText: AppI18n.tByLocaleCode(
@@ -481,6 +485,8 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
           seekListenable: _seekRevision,
         ),
         AppPlayerLyricsKind.fiftyTwoHz => FiftyTwoHzLyricPage(
+          horizontalInset: horizontalInset,
+          maxContentWidth: maxContentWidth,
           onSeek: presentation.isTrackTransitioning ? null : seekFromLyric,
           palette: scenePalette,
           seekListenable: _seekRevision,
@@ -504,18 +510,27 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
           seekListenable: _seekRevision,
         ),
       };
-      final lyricContent = showControls
+      final isFullBleed = lyrics.lyricsKind == AppPlayerLyricsKind.fiftyTwoHz;
+      Widget inset(Widget child) => Padding(
+        padding: EdgeInsets.symmetric(horizontal: horizontalInset),
+        child: child,
+      );
+      const controls = FullLyricControls();
+      final page = showControls
           ? Column(
               children: [
                 Expanded(child: content),
-                const FullLyricControls(),
+                isFullBleed ? inset(controls) : controls,
               ],
             )
           : content;
-      return lyricContent;
+      return isFullBleed || horizontalInset == 0 ? page : inset(page);
     }
 
     if (useWideLayout) {
+      final fullWidthLyrics =
+          config.playerWideView == AppPlayerWideView.lyrics &&
+          lyrics.lyricsKind == AppPlayerLyricsKind.fiftyTwoHz;
       _handleLayoutModeResolved(currentLayoutMode);
       return PopScope(
         canPop: !shouldRestorePortraitOnPop,
@@ -596,7 +611,14 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                     )
                   : null,
             ),
-            lyrics: buildLyricPage(showControls: false),
+            fullWidthLyrics: fullWidthLyrics,
+            lyrics: fullWidthLyrics
+                ? buildLyricPage(
+                    showControls: false,
+                    horizontalInset: PlayerWideLayout.paneGutter,
+                    maxContentWidth: PlayerWideLayout.lyricsMaxWidth,
+                  )
+                : buildLyricPage(showControls: false),
             metadata: Row(
               children: [
                 Expanded(
@@ -779,7 +801,8 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                             _openSpeedSheet(context, controller, speed);
                           },
                         ),
-                    lyricsBuilder: (context, spec) => buildLyricPage(),
+                    lyricsBuilder: (context, spec) =>
+                        buildLyricPage(horizontalInset: spec.pageGutter),
                   ),
                 ),
               ),

@@ -6,6 +6,13 @@ import 'package:flutter/foundation.dart';
 const fiftyTwoHzPeriod = Duration(milliseconds: 720);
 const fiftyTwoHzLifetime = Duration(milliseconds: 3600);
 
+/// Leave room for the wave to fade after it reaches the viewport's side edges,
+/// even when the source is a single glyph at the center.
+double fiftyTwoHzReach(ui.Size viewport) => math.max(
+  (viewport.longestSide * .30).clamp(110.0, 360.0),
+  viewport.width / 2 / .80,
+);
+
 /// Playback-relative ring geometry. Reconstructs the same frame after a seek.
 ({double newest, double oldest})? fiftyTwoHzRadii({
   required Duration position,

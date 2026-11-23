@@ -74,10 +74,7 @@ class PlayerResponsiveLayout extends StatelessWidget {
                     child: mainPlayerBuilder(context, spec),
                   ),
                 ),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: spec.pageGutter),
-                  child: lyricsBuilder(context, spec),
-                ),
+                lyricsBuilder(context, spec),
               ],
             ),
           ),

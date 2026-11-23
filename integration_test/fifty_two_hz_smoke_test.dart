@@ -8,6 +8,7 @@ import 'package:he_music_flutter/app/config/app_lyric_font_preset.dart';
 import 'package:he_music_flutter/app/theme/player/styles/classic_player_palette.dart';
 import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_document.dart';
 import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_line.dart';
+import 'package:he_music_flutter/features/lyrics/presentation/helpers/fifty_two_hz_field.dart';
 import 'package:he_music_flutter/features/lyrics/presentation/providers/lyrics_providers.dart';
 import 'package:he_music_flutter/features/lyrics/presentation/widgets/fifty_two_hz_lyric_rail.dart';
 import 'package:integration_test/integration_test.dart';
@@ -61,6 +62,7 @@ void main() {
                     lines: [LyricLine(start: Duration.zero, text: 'A      B')],
                   ),
                   fontPreset: AppLyricFontPreset.medium,
+                  horizontalInset: 32,
                   enableWordByWordLyric: true,
                   palette: classicPlayerScenePaletteFallback,
                 ),
@@ -115,6 +117,33 @@ void main() {
     final animatedGap = await pixels(centerOnly: true);
     expect(afterSeek, isNot(orderedEquals(initial)));
 
+    final rasterSize = tester.getSize(ready) * .5;
+    final width = rasterSize.width.ceil();
+    final centerY = rasterSize.height.ceil() ~/ 2;
+    // Sample just inside each viewport edge, outside the lyric's 32px inset.
+    bool hasWaveAtEdge(List<int> frame, int left) {
+      for (var y = centerY - 10; y < centerY + 10; y++) {
+        for (var x = left; x < left + 6; x++) {
+          if (frame[(y * width + x) * 4] > 0) return true;
+        }
+      }
+      return false;
+    }
+
+    var leftLit = false;
+    var rightLit = false;
+    // Sweep one full pulse period after the first wave has reached the edge.
+    for (var phase = 0; phase < fiftyTwoHzPeriod.inMilliseconds; phase += 40) {
+      player
+          .read(_clock.notifier)
+          .seek(fiftyTwoHzLifetime + Duration(milliseconds: phase));
+      await tester.pump();
+      final frame = await pixels();
+      leftLit |= hasWaveAtEdge(frame, 0);
+      rightLit |= hasWaveAtEdge(frame, width - 6);
+      if (leftLit && rightLit) break;
+    }
+    expect(leftLit && rightLit, isTrue, reason: 'Waves reach both side edges');
     reduceMotion.value = true;
     await tester.pump();
     expect(ready, findsNothing);

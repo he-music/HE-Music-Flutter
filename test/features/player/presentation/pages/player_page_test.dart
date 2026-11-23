@@ -44,6 +44,7 @@ import 'package:he_music_flutter/features/lyrics/presentation/helpers/cadenza_ly
 import 'package:he_music_flutter/features/lyrics/presentation/helpers/monet_lyric_layout.dart';
 import 'package:he_music_flutter/features/lyrics/presentation/providers/lyrics_providers.dart';
 import 'package:he_music_flutter/features/lyrics/presentation/widgets/cadenza_lyric_painter.dart';
+import 'package:he_music_flutter/features/lyrics/presentation/widgets/fifty_two_hz_lyric_rail.dart';
 import 'package:he_music_flutter/features/lyrics/presentation/widgets/cadenza_lyric_rail.dart';
 import 'package:he_music_flutter/features/lyrics/presentation/widgets/monet_lyric_painter.dart';
 import 'package:he_music_flutter/features/lyrics/presentation/widgets/monet_lyric_rail.dart';
@@ -2450,6 +2451,49 @@ void main() {
     expect(find.byKey(const ValueKey('player-wide-lyrics')), findsNothing);
     expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('52Hz reaches the lyrics-only viewport but not the cover pane', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _buildPlayerTestApp(
+        controllerFactory: _OnlineTrackPlayerController.new,
+        lyricDocument: _monetFixtureDocument,
+        config: AppConfigState.initial.copyWith(
+          localeCode: 'en',
+          playerLyricsId: AppPlayerLyricsRegistry.fiftyTwoHzId,
+          playerWideView: AppPlayerWideView.lyrics,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    tester.widget<PageView>(find.byType(PageView)).controller!.jumpToPage(1);
+    await tester.pumpAndSettle();
+
+    final rail = find.byType(FiftyTwoHzLyricRail);
+    final controls = find.byType(FullLyricControls);
+    expect(tester.getTopLeft(rail).dx, 0);
+    expect(tester.getSize(rail).width, 390);
+    expect(tester.getTopLeft(controls).dx, 20);
+    expect(tester.widget<FiftyTwoHzLyricRail>(rail).horizontalInset, 20);
+
+    await tester.binding.setSurfaceSize(const Size(1360, 820));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(rail).dx, 0);
+    expect(tester.getSize(rail).width, 1360);
+    expect(tester.widget<FiftyTwoHzLyricRail>(rail).maxContentWidth, 960);
+
+    await tester.tap(find.text('Split'));
+    await tester.pumpAndSettle();
+    final stage = find.byKey(const ValueKey('player-wide-stage'));
+    expect(tester.getRect(rail).left, greaterThan(tester.getRect(stage).right));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('player page uses classic color backdrop by default', (

@@ -22,6 +22,8 @@ class FiftyTwoHzLyricRail extends ConsumerStatefulWidget {
     required this.fontPreset,
     required this.enableWordByWordLyric,
     required this.palette,
+    this.horizontalInset = 0,
+    this.maxContentWidth = double.infinity,
     this.highlightColor,
     this.onSeek,
     this.seekListenable,
@@ -32,6 +34,9 @@ class FiftyTwoHzLyricRail extends ConsumerStatefulWidget {
   final AppLyricFontPreset fontPreset;
   final bool enableWordByWordLyric;
   final PlayerScenePalette palette;
+  // Text stays inset while the ripple field uses the entire rail.
+  final double horizontalInset;
+  final double maxContentWidth;
   final Color? highlightColor;
   final ValueChanged<Duration>? onSeek;
   final Listenable? seekListenable;
@@ -225,10 +230,18 @@ class _FiftyTwoHzLyricRailState extends ConsumerState<FiftyTwoHzLyricRail>
         constraints.hasBoundedHeight ? constraints.maxHeight : 300,
       );
       if (size.isEmpty || !size.isFinite) return const SizedBox.shrink();
+      final contentWidth = math.min(
+        size.width - widget.horizontalInset * 2,
+        widget.maxContentWidth,
+      );
+      if (contentWidth <= 0) return const SizedBox.shrink();
       final theme = Theme.of(context);
       final style = (theme.textTheme.headlineMedium ?? const TextStyle())
           .copyWith(
-            fontSize: _fontSize(widget.fontPreset, size),
+            fontSize: _fontSize(
+              widget.fontPreset,
+              Size(contentWidth, size.height),
+            ),
             fontWeight: FontWeight.w700,
             height: 1.16,
             letterSpacing: 0,
@@ -240,6 +253,7 @@ class _FiftyTwoHzLyricRailState extends ConsumerState<FiftyTwoHzLyricRail>
       final accent = widget.highlightColor ?? widget.palette.accent;
       final geometry = (
         size,
+        contentWidth,
         style,
         scaler,
         direction,
@@ -257,6 +271,7 @@ class _FiftyTwoHzLyricRailState extends ConsumerState<FiftyTwoHzLyricRail>
         final oldLayout = _layout;
         _layout = _LineLayout.create(
           size,
+          contentWidth,
           line,
           style,
           scaler,
@@ -374,6 +389,7 @@ class _LineLayout {
 
   static _LineLayout create(
     Size size,
+    double contentWidth,
     LyricLine? line,
     TextStyle style,
     TextScaler scaler,
@@ -384,8 +400,8 @@ class _LineLayout {
     Color secondary,
   ) {
     final center = size.center(Offset.zero);
-    final reach = (size.longestSide * .30).clamp(110.0, 360.0);
-    final width = size.width * .82;
+    final reach = fiftyTwoHzReach(size);
+    final width = contentWidth * .82;
     TextPainter layout(String value, TextStyle textStyle, {int maxLines = 3}) =>
         TextPainter(
           text: TextSpan(text: value, style: textStyle),

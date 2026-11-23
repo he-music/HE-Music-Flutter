@@ -25,6 +25,7 @@ class PlayerWideLayout extends StatelessWidget {
     this.stageAspectRatio = 1,
     this.metadataWidthFactor = 1,
     required this.lyrics,
+    this.fullWidthLyrics = false,
     required this.metadata,
     required this.progress,
     required this.controls,
@@ -44,10 +45,16 @@ class PlayerWideLayout extends StatelessWidget {
   final double metadataHeight;
   final double metadataWidthFactor;
   final Widget lyrics;
+
+  /// Allows effects to use the full viewport in the lyrics-only view.
+  final bool fullWidthLyrics;
   final Widget metadata;
   final Widget progress;
   final Widget controls;
   final Widget actions;
+
+  static const double paneGutter = 48;
+  static const double lyricsMaxWidth = 960;
 
   /// Existing mobile-landscape routing always takes precedence, including
   /// unusually wide phones. Low desktop windows can use a compact wide stage.
@@ -114,43 +121,50 @@ class PlayerWideLayout extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1440),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(48, 12, 48, 24),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (view != AppPlayerWideView.lyrics)
-                              Expanded(
-                                flex: 5,
-                                child: KeyedSubtree(
-                                  key: const ValueKey('player-wide-stage'),
-                                  child: _buildStageWithMetadata(),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 12, bottom: 24),
+                    child: fullWidthLyrics && view == AppPlayerWideView.lyrics
+                        ? _buildLyricsPane()
+                        : Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1440),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: paneGutter,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (view != AppPlayerWideView.lyrics)
+                                      Expanded(
+                                        flex: 5,
+                                        child: KeyedSubtree(
+                                          key: const ValueKey(
+                                            'player-wide-stage',
+                                          ),
+                                          child: _buildStageWithMetadata(),
+                                        ),
+                                      ),
+                                    if (view == AppPlayerWideView.split)
+                                      const SizedBox(width: 64),
+                                    if (view != AppPlayerWideView.cover)
+                                      Expanded(
+                                        flex: 7,
+                                        child: Center(
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              maxWidth: lyricsMaxWidth,
+                                            ),
+                                            child: _buildLyricsPane(),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
-                            if (view == AppPlayerWideView.split)
-                              const SizedBox(width: 64),
-                            if (view != AppPlayerWideView.cover)
-                              Expanded(
-                                flex: 7,
-                                child: Center(
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 960,
-                                    ),
-                                    child: SizedBox.expand(
-                                      key: const ValueKey('player-wide-lyrics'),
-                                      child: lyrics,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
+                            ),
+                          ),
                   ),
                 ),
                 DecoratedBox(
@@ -222,6 +236,9 @@ class PlayerWideLayout extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildLyricsPane() =>
+      SizedBox.expand(key: const ValueKey('player-wide-lyrics'), child: lyrics);
 
   Widget _buildStageWithMetadata() => LayoutBuilder(
     builder: (context, constraints) {

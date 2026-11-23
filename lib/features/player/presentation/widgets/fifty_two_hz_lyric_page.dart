@@ -16,12 +16,16 @@ import '../providers/player_providers.dart';
 class FiftyTwoHzLyricPage extends ConsumerWidget {
   const FiftyTwoHzLyricPage({
     this.palette,
+    this.horizontalInset = 0,
+    this.maxContentWidth = double.infinity,
     this.onSeek,
     this.seekListenable,
     super.key,
   });
 
   final PlayerScenePalette? palette;
+  final double horizontalInset;
+  final double maxContentWidth;
   final ValueChanged<Duration>? onSeek;
   final Listenable? seekListenable;
 
@@ -57,6 +61,8 @@ class FiftyTwoHzLyricPage extends ConsumerWidget {
       fit: StackFit.expand,
       children: [
         FiftyTwoHzLyricRail(
+          horizontalInset: horizontalInset,
+          maxContentWidth: maxContentWidth,
           key: ValueKey(request?.cacheKey),
           document: lyrics,
           fontPreset: config.fontPreset,

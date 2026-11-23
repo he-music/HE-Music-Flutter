@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/features/lyrics/presentation/helpers/fifty_two_hz_field.dart';
@@ -79,6 +80,16 @@ void main() {
     expect(distance(1, 6), 0);
     expect(distance(10, 1), closeTo(1, reach / 65535));
   });
+
+  test(
+    'wave reaches both sides before fading, including on wide viewports',
+    () {
+      for (final viewport in [const Size(390, 680), const Size(1360, 640)]) {
+        final reach = fiftyTwoHzReach(viewport);
+        expect(viewport.width / 2, lessThanOrEqualTo(reach * .80));
+      }
+    },
+  );
   test('fixed cadence reconstructs radii and expires an outgoing lyric', () {
     const start = Duration(seconds: 2);
     const nextLine = Duration(seconds: 3);
