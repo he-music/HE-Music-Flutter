@@ -22,6 +22,7 @@ import '../../../settings/presentation/widgets/lyric_appearance_settings_sheet.d
 import '../../domain/entities/lyric_document.dart';
 import '../../domain/entities/lyric_request.dart';
 import 'lyric_photo_brightness_control.dart';
+import 'lyric_card_sheet.dart';
 import 'lyric_offset_control.dart';
 import 'lyric_search_empty.dart';
 import '../providers/lyrics_providers.dart';
@@ -29,7 +30,24 @@ import '../providers/lyrics_providers.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/app_adaptive_controls.dart';
 
-enum _LyricOptionsAction { search, offset }
+sealed class _LyricOptionsAction {
+  const _LyricOptionsAction();
+}
+
+class _SearchLyrics extends _LyricOptionsAction {
+  const _SearchLyrics();
+}
+
+class _OffsetLyrics extends _LyricOptionsAction {
+  const _OffsetLyrics();
+}
+
+class _CreateLyricCard extends _LyricOptionsAction {
+  const _CreateLyricCard(this.document, this.position);
+
+  final LyricDocument document;
+  final Duration position;
+}
 
 /// A fixed sibling of the scrollable full lyric content, never a progress owner.
 class FullLyricControls extends ConsumerWidget {
@@ -87,17 +105,27 @@ class FullLyricControls extends ConsumerWidget {
     // Wait for the outgoing surface to leave the overlay before opening another.
     await optionsRoute?.completed;
     if (!context.mounted) return;
-    if (action == _LyricOptionsAction.search) {
-      await openLyricSearch(context, ref, track);
-    } else if (action == _LyricOptionsAction.offset) {
-      await showLyricOffsetSheet(
-        context,
-        LyricRequest(
-          trackId: track.id,
-          platform: track.platform,
-          localPath: track.path,
-        ),
-      );
+    switch (action) {
+      case _SearchLyrics():
+        await openLyricSearch(context, ref, track);
+      case _OffsetLyrics():
+        await showLyricOffsetSheet(
+          context,
+          LyricRequest(
+            trackId: track.id,
+            platform: track.platform,
+            localPath: track.path,
+          ),
+        );
+      case _CreateLyricCard(:final document, :final position):
+        await showLyricCardSheet(
+          context,
+          track: track,
+          document: document,
+          position: position,
+        );
+      case null:
+        break;
     }
   }
 }
@@ -304,7 +332,8 @@ class _LyricOptionsState extends ConsumerState<_LyricOptions> {
     final controller = ref.read(appConfigProvider.notifier);
     final currentRequest = ref.watch(currentLyricRequestProvider);
     final document = ref.watch(currentLyricDocumentProvider);
-    final source = currentRequest == _request ? document.value?.source : null;
+    final targetDocument = currentRequest == _request ? document.value : null;
+    final source = targetDocument?.source;
     final cupertino = AppUiTheme.usesCupertino(context);
     Widget section(String title, List<Widget> children) => cupertino
         ? PlayerSheetSection(title: title, children: children)
@@ -345,6 +374,24 @@ class _LyricOptionsState extends ConsumerState<_LyricOptions> {
                             ),
                     ),
                   ),
+                  if (targetDocument != null &&
+                      targetDocument.lines.any(
+                        (line) => line.text.trim().isNotEmpty,
+                      ))
+                    AppListTile(
+                      leading: Icon(
+                        cupertino ? CupertinoIcons.photo : Icons.photo_outlined,
+                      ),
+                      title: Text(AppI18n.t(config, 'player.lyric.card.title')),
+                      showChevron: cupertino,
+                      onTap: () => Navigator.pop(
+                        context,
+                        _CreateLyricCard(
+                          targetDocument,
+                          ref.read(playerControllerProvider).position,
+                        ),
+                      ),
+                    ),
                   FutureBuilder<bool>(
                     future: _hasManual,
                     builder: (context, snapshot) => section(
@@ -366,7 +413,7 @@ class _LyricOptionsState extends ConsumerState<_LyricOptions> {
                               ? null
                               : () => Navigator.pop(
                                   context,
-                                  _LyricOptionsAction.search,
+                                  const _SearchLyrics(),
                                 ),
                         ),
                         if (snapshot.data == false &&
@@ -459,13 +506,12 @@ class _LyricOptionsState extends ConsumerState<_LyricOptions> {
                   ),
                   if (!cupertino) const Divider(),
                   section(AppI18n.t(config, 'player.lyric.display_group'), [
-                    if (currentRequest == _request &&
-                        document.value?.isEmpty == false)
+                    if (targetDocument?.isEmpty == false)
                       LyricOffsetTile(
                         request: _request,
                         manual: source == LyricSource.manual,
                         onTap: () =>
-                            Navigator.pop(context, _LyricOptionsAction.offset),
+                            Navigator.pop(context, const _OffsetLyrics()),
                       ),
                     AppListTile(
                       showChevron: cupertino,

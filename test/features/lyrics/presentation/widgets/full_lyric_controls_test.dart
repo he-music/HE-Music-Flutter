@@ -11,6 +11,7 @@ import 'package:he_music_flutter/features/lyrics/data/storage/lyric_store.dart';
 import 'package:flutter_lyric/flutter_lyric.dart' as fl;
 import 'package:he_music_flutter/app/config/app_lyric_font_preset.dart';
 import 'dart:io';
+import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 
@@ -30,6 +31,8 @@ import 'package:he_music_flutter/features/lyrics/presentation/pages/lyric_search
 import 'package:he_music_flutter/features/online/domain/entities/online_platform.dart';
 import 'package:he_music_flutter/features/online/presentation/providers/online_providers.dart';
 import 'package:he_music_flutter/features/lyrics/presentation/widgets/full_lyric_controls.dart';
+import 'package:he_music_flutter/features/lyrics/presentation/widgets/lyric_card_sheet.dart';
+import 'package:he_music_flutter/features/lyrics/data/lyric_card_exporter.dart';
 import 'package:he_music_flutter/features/lyrics/presentation/widgets/lyric_panel.dart';
 import 'package:he_music_flutter/features/lyrics/presentation/widgets/lyric_offset_control.dart';
 import 'package:he_music_flutter/features/player/domain/entities/player_playback_state.dart';
@@ -70,6 +73,85 @@ class _Document extends Notifier<LyricDocument> {
 }
 
 void main() {
+  for (final style in AppUiStyle.values) {
+    testWidgets(
+      'lyric card selects at most four lines and previews a stable quote in $style',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final exporter = _RecordingLyricCardExporter();
+        await tester.pumpWidget(
+          AppUiStyleScope(
+            style: style,
+            child: _app(
+              store: _Store(),
+              request: const LyricRequest(trackId: 'song'),
+              document: LyricDocument(
+                lines: [
+                  ..._document.lines,
+                  const LyricLine(start: Duration(seconds: 30), text: '第四句'),
+                  const LyricLine(start: Duration(seconds: 40), text: '第五句'),
+                ],
+              ),
+              cardExporter: exporter,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('lyric-options-control')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('歌词卡片'));
+        await tester.pumpAndSettle();
+        expect(find.text('歌词选项'), findsNothing);
+        expect(find.text('选择 1–4 句歌词 · 1/4'), findsOneWidget);
+        Finder line(int index) =>
+            find.byKey(ValueKey('lyric-card-line-$index'));
+        for (final index in [3, 2, 1, 4]) {
+          await tester.tap(line(index));
+          await tester.pump();
+        }
+        expect(find.text('选择 1–4 句歌词 · 4/4'), findsOneWidget);
+        await tester.tap(find.text('预览卡片'));
+        await tester.pumpAndSettle();
+        expect(find.text('第五句'), findsNothing);
+        expect(
+          tester.getTopLeft(find.text('玻璃天台')).dy,
+          lessThan(tester.getTopLeft(find.text('第四句')).dy),
+        );
+        expect(find.text('A rooftop of glass'), findsNothing);
+        await tester.tap(find.text('附上译文'));
+        await tester.pumpAndSettle();
+        expect(find.text('A rooftop of glass'), findsOneWidget);
+
+        final sharing = style == AppUiStyle.cupertino;
+        final button = tester.widget<AppButton>(
+          find.ancestor(
+            of: find.text(sharing ? '分享图片' : '保存图片'),
+            matching: find.byType(AppButton),
+          ),
+        );
+        final png = await tester.runAsync(() async {
+          button.onPressed!();
+          return exporter.exported.future.timeout(const Duration(seconds: 5));
+        });
+        expect(png, isNotNull);
+        expect(png!.take(8), [137, 80, 78, 71, 13, 10, 26, 10]);
+        expect(ByteData.sublistView(png).getUint32(16), 1080);
+        if (sharing) {
+          expect(exporter.origin?.isEmpty, isFalse);
+        } else {
+          expect(exporter.origin, isNull);
+        }
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('重新选句'));
+        await tester.pumpAndSettle();
+        expect(find.text('选择 1–4 句歌词 · 4/4'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   for (final brightness in Brightness.values) {
     for (final accent in [Colors.deepOrange, Colors.teal]) {
       testWidgets(
@@ -919,9 +1001,12 @@ Widget _app({
   Color? accent,
   LyricStore? store,
   LyricRequest? request,
+  LyricCardExporter? cardExporter,
 }) => ProviderScope(
   overrides: [
     if (store != null) lyricStoreProvider.overrideWithValue(store),
+    if (cardExporter != null)
+      lyricCardExporterProvider.overrideWithValue(cardExporter),
     appConfigProvider.overrideWith(_Config.new),
     onlinePlatformsProvider.overrideWith(_EmptyPlatforms.new),
     playerControllerProvider.overrideWith(_Player.new),
@@ -992,6 +1077,29 @@ Widget _app({
     ),
   ),
 );
+
+class _RecordingLyricCardExporter extends LyricCardExporter {
+  late final exported = Completer<Uint8List>();
+  Rect? origin;
+
+  @override
+  bool get canSave => true;
+
+  @override
+  bool get canShare => true;
+
+  @override
+  Future<LyricCardSaveResult> save(Uint8List bytes) async {
+    exported.complete(bytes);
+    return LyricCardSaveResult.saved;
+  }
+
+  @override
+  Future<void> share(Uint8List bytes, Rect origin) async {
+    this.origin = origin;
+    exported.complete(bytes);
+  }
+}
 
 class _Config extends AppConfigController {
   @override

@@ -29,7 +29,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>用于扫描二维码登录设备。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>用于将封面图片保存到系统图库。</string>
+	<string>用于将歌词卡片、封面和曲谱图片保存到系统图库。</string>
 	<key>NSAppleMusicUsageDescription</key>
 	<string>用于扫描本地音乐文件。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
