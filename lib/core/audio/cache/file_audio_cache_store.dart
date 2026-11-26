@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../track_replay_gain.dart';
 import 'audio_cache_disk_capacity_port.dart';
 import 'audio_cache_entry.dart';
 import 'audio_cache_format.dart';
@@ -276,6 +277,7 @@ final class FileAudioCacheStore implements AudioCacheStore {
               key: entry.metadata.key,
               path: entry.path,
               resolvedFormat: entry.metadata.resolvedFormat,
+              replayGain: entry.metadata.replayGain,
               acquisitionEpoch: _clearEpoch,
               state: AudioCacheLeaseState.pinnedData,
               expectedBytes: 0,
@@ -294,6 +296,7 @@ final class FileAudioCacheStore implements AudioCacheStore {
   Future<AudioCacheSourceLease?> admitAndBeginWrite({
     required AudioCacheKey key,
     required String resolvedFormat,
+    TrackReplayGain? replayGain,
     required int? expectedBytes,
     required int limitBytes,
   }) => writeHealth == AudioCacheWriteHealth.unavailable
@@ -361,6 +364,7 @@ final class FileAudioCacheStore implements AudioCacheStore {
             key: key,
             path: p.join(_data.path, '${key.digest}.$session.$format'),
             resolvedFormat: format,
+            replayGain: replayGain,
             acquisitionEpoch: _clearEpoch,
             state: AudioCacheLeaseState.activeWrite,
             expectedBytes: expectedBytes,
@@ -439,6 +443,7 @@ final class FileAudioCacheStore implements AudioCacheStore {
             key: owned.key,
             fileName: p.basename(owned.path),
             resolvedFormat: owned.resolvedFormat,
+            replayGain: owned.replayGain,
             actualBytes: stat.size,
             completedAtMs: now.millisecondsSinceEpoch,
           );
@@ -797,6 +802,7 @@ final class _FileLease implements AudioCacheSourceLease {
     required this.acquisitionEpoch,
     required this.state,
     required this.expectedBytes,
+    this.replayGain,
     this.materializedBytes = 0,
     this.publication = AudioCachePublication.none,
   });
@@ -808,6 +814,8 @@ final class _FileLease implements AudioCacheSourceLease {
   final String path;
   @override
   final String resolvedFormat;
+  @override
+  final TrackReplayGain? replayGain;
   @override
   final int acquisitionEpoch;
   final int expectedBytes;

@@ -153,6 +153,8 @@ void main() {
       await tester.pumpWidget(fixture.app());
       await tester.pumpAndSettle();
       expect(find.text('可用缓存：1.5 MB'), findsOneWidget);
+      await tester.ensureVisible(find.text('清除音频缓存'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('清除音频缓存'));
       await tester.pumpAndSettle();
       expect(find.text('清除所有音频缓存？已下载的音乐不会删除。'), findsOneWidget);
@@ -160,6 +162,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(fixture.store.clearCalls, 0);
       expect(find.text('可用缓存：1.5 MB'), findsOneWidget);
+      await tester.ensureVisible(find.text('清除音频缓存'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('清除音频缓存'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('确认'));
@@ -230,6 +234,12 @@ void main() {
     final fixture = await _Fixture.create(tester, locale: 'en');
     addTearDown(fixture.dispose);
     await tester.pumpWidget(fixture.app());
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Cache During Playback'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Cache During Playback'), findsOneWidget);
     expect(find.text('Cache on Cellular'), findsOneWidget);

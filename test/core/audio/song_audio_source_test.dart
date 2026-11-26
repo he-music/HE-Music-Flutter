@@ -4,6 +4,49 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/core/audio/song_audio_source.dart';
 
 void main() {
+  test('decodes ReplayGain including zero and applies the linear peak cap', () {
+    SongAudioSource source(num gain, Object? peak) =>
+        SongAudioSource.fromPayload({
+          'url': 'https://cdn.example/audio',
+          'replay_gain': {'track_gain_db': gain, 'track_peak': peak},
+        }, requestedFormat: 'mp3');
+
+    expect(source(0, null).replayGain?.gainDb, 0);
+    expect(source(0, 2).replayGain?.scale, closeTo(0.5, 1e-9));
+    expect(source(12, 0.5).replayGain?.scale, closeTo(2, 1e-9));
+    expect(source(12, 1).replayGain?.scale, 1);
+    for (final invalidPeak in [
+      null,
+      0,
+      -1,
+      '0.5',
+      11,
+      double.infinity,
+      double.nan,
+    ]) {
+      expect(source(12, invalidPeak).replayGain?.scale, 1);
+      expect(source(-20, invalidPeak).replayGain?.scale, closeTo(0.1, 1e-9));
+    }
+  });
+
+  test('missing or malformed ReplayGain leaves the source playable', () {
+    for (final invalid in [
+      null,
+      true,
+      [],
+      {},
+      for (final gain in ['0', 61, double.infinity, double.nan])
+        {'track_gain_db': gain},
+    ]) {
+      final source = SongAudioSource.fromPayload({
+        'url': 'https://cdn.example/audio',
+        'replay_gain': invalid,
+      }, requestedFormat: 'mp3');
+      expect(source.replayGain, isNull);
+      expect(source.url, 'https://cdn.example/audio');
+    }
+  });
+
   test('keeps server-decrypted URLs and resolves actual output format', () {
     final source = SongAudioSource.fromPayload({
       'url': 'https://server.example/decrypted',

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:he_music_flutter/core/audio/track_replay_gain.dart';
 import 'package:he_music_flutter/app/config/app_config_data_source.dart';
 import 'package:he_music_flutter/app/config/app_config_state.dart';
 import 'package:he_music_flutter/core/audio/cache/audio_cache_entry.dart';
@@ -77,6 +78,7 @@ class RecordingAudioCacheStore implements AudioCacheStore {
   Future<AudioCacheSourceLease?> admitAndBeginWrite({
     required AudioCacheKey key,
     required String resolvedFormat,
+    TrackReplayGain? replayGain,
     required int? expectedBytes,
     required int limitBytes,
   }) async {

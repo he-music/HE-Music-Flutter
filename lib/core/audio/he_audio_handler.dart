@@ -53,7 +53,9 @@ import 'audio_spectrum_frame.dart';
 import 'audio_spectrum_projector.dart';
 import 'audio_track.dart';
 import 'decrypting_audio_source.dart';
+import 'flac_replay_gain.dart';
 import 'song_audio_source.dart';
+import 'track_replay_gain.dart';
 import 'cache/audio_cache_entry.dart';
 import 'cache/audio_cache_key.dart';
 import 'cache/audio_cache_policy.dart';
@@ -78,6 +80,7 @@ class HeAudioHandlerRuntimeConfig {
     required this.lyricFontPresetIndex,
     required this.enableWordByWordLyric,
     this.lyricAuxiliaryMode = AppLyricAuxiliaryMode.translation,
+    this.enableReplayGain = false,
   });
 
   final String apiBaseUrl;
@@ -95,6 +98,7 @@ class HeAudioHandlerRuntimeConfig {
   final int lyricFontPresetIndex;
   final bool enableWordByWordLyric;
   final AppLyricAuxiliaryMode lyricAuxiliaryMode;
+  final bool enableReplayGain;
 }
 
 typedef HeAudioHandlerFetchSongUrl =
@@ -170,6 +174,7 @@ Future<HeAudioHandlerRuntimeConfig> loadHeAudioHandlerRuntimeConfig({
     lyricFontPresetIndex: config.lyricFontPreset.index,
     enableWordByWordLyric: config.enableWordByWordLyric,
     lyricAuxiliaryMode: config.lyricAuxiliaryMode,
+    enableReplayGain: config.enableReplayGain,
   );
 }
 
@@ -463,6 +468,12 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   NetworkConnectionType _networkConnectionType = NetworkConnectionType.wifi;
   int _networkStatusEventVersion = 0;
   bool _playIntent = false;
+  bool _pausedDuringTransition = false;
+  bool _enableReplayGain = false;
+  double? _userVolume;
+  ({ResolvedAudioSourcePlan plan, double scale})? _installingSourceVolume;
+  Future<void>? _volumeUpdate;
+  bool _volumeWriteFailed = false;
   _PendingPlaybackRecovery? _pendingPlaybackRecovery;
   Future<void>? _playbackRecoveryFuture;
   _CommittedPlaybackSource? _committedPlaybackSource;
@@ -484,9 +495,12 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     required int? lyricHighlightCustomColorValue,
     required int lyricFontPresetIndex,
     required bool enableWordByWordLyric,
+    bool enableReplayGain = false,
     AppLyricAuxiliaryMode lyricAuxiliaryMode =
         AppLyricAuxiliaryMode.translation,
   }) async {
+    final replayGainChanged = _enableReplayGain != enableReplayGain;
+    _enableReplayGain = enableReplayGain;
     final shouldOpenOverlay = !_enableDesktopLyric && enableDesktopLyric;
     final shouldCloseOverlay = _enableDesktopLyric && !enableDesktopLyric;
     final previousActiveQuality =
@@ -526,6 +540,9 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         _networkConnectionType != NetworkConnectionType.offline &&
         _tracks.isNotEmpty) {
       unawaited(_preloadNextTrackUrl(_committedIndex));
+    }
+    if (replayGainChanged) {
+      await _syncSourceVolume();
     }
     if (shouldCloseOverlay) {
       await _overlayLyricsService.close();
@@ -619,9 +636,17 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       _applyQueueContext(queueContext);
       _syncShuffleCursor(0, forceRebuild: true);
       _autoLyricHighlightColorValue = null;
+      final committed = _committedPlaybackSource;
       await _player.stop();
-      await _releaseCommittedPlaybackSource(needsReload: false);
+      if (transitionId != _transitionId) return;
+      if (committed != null) {
+        await _disposeCommittedPlaybackSource(committed, needsReload: false);
+      }
+      if (transitionId != _transitionId) return;
       _committedPlaybackSource = null;
+      _installingSourceVolume = null;
+      await _syncSourceVolume();
+      if (transitionId != _transitionId) return;
       _stoppedPlaybackPosition = Duration.zero;
       _duration = null;
       _clearLyricState();
@@ -757,8 +782,56 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _broadcastPlaybackState();
   }
 
-  Future<void> setVolumeValue(double volume) async {
-    await _player.setVolume(volume);
+  Future<void> setVolumeValue(double volume) {
+    _userVolume = volume;
+    return _syncSourceVolume(reportFailure: true);
+  }
+
+  double get _effectiveVolume {
+    final userVolume = _userVolume ??= _player.volume;
+    if (!_enableReplayGain) return userVolume;
+    // AVPlayer and Media3 expose per-player volume in [0, 1]. Positive
+    // gain can use headroom below full user volume without touching the OS.
+    final scale = _installingSourceVolume?.scale ?? _committedReplayGainScale;
+    return (userVolume * scale).clamp(0.0, 1.0);
+  }
+
+  double get _committedReplayGainScale {
+    final committed = _committedPlaybackSource;
+    if (committed == null ||
+        committed.needsReload ||
+        committed.playbackSourceLease == null) {
+      return 1;
+    }
+    return committed.replayGain?.scale ?? 1;
+  }
+
+  Future<void> _syncSourceVolume({bool reportFailure = false}) {
+    final pending = _volumeUpdate;
+    if (pending == null &&
+        !_volumeWriteFailed &&
+        _effectiveVolume == _player.volume) {
+      return Future<void>.value();
+    }
+    // Read the latest source, setting and user volume when each write runs.
+    final write = (pending ?? Future<void>.value()).then((_) async {
+      final volume = _effectiveVolume;
+      if (_volumeWriteFailed || volume != _player.volume) {
+        await _player.setVolume(volume);
+        _volumeWriteFailed = false;
+      }
+    });
+    late final Future<void> update;
+    update = write
+        .catchError((Object error, StackTrace _) {
+          _volumeWriteFailed = true;
+          _logSourceFailure('source.volume.failed', error);
+        })
+        .whenComplete(() {
+          if (identical(_volumeUpdate, update)) _volumeUpdate = null;
+        });
+    _volumeUpdate = update;
+    return reportFailure ? write : update;
   }
 
   Future<void> setSpeedValue(double speed) async {
@@ -1080,6 +1153,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   @override
   Future<void> play() async {
     _playIntent = true;
+    _pausedDuringTransition = false;
     if (_pendingPlaybackRecovery != null) {
       await retryCurrentPlayback();
       return;
@@ -1103,6 +1177,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   @override
   Future<void> pause() async {
     _playIntent = false;
+    _pausedDuringTransition = true;
     await _pausePlayer();
     if (_sleepTimerWaitingForTrackEnd) {
       _clearSleepTimerState();
@@ -1470,6 +1545,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           );
           await _installPreparedSource(
             prepared,
+            autoplay: autoplay,
             index: index,
             sourceTracks: candidateTracks,
             queueContext: queueContext,
@@ -1488,9 +1564,6 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           await _notifyTrackChanged(prepared.resolvedTrack);
           unawaited(_loadLyricsForCurrentTrack(force: true));
           unawaited(_preloadNextTrackUrl(index));
-          if (autoplay) {
-            _requestPlay(transitionId);
-          }
           return;
         } on _StaleTransitionException {
           rethrow;
@@ -1570,6 +1643,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> _installPreparedSource(
     _PreparedPlaybackSource prepared, {
+    required bool autoplay,
     required int index,
     required List<AudioTrack> sourceTracks,
     required _QueueContext? queueContext,
@@ -1581,7 +1655,17 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }) async {
     PlaybackSourceLease? transferredLease;
     _activePendingSourcePlans.add(prepared.plan);
+    // just_audio can play a replacement before load completes. If gain could
+    // differ, stay muted until the newest source is committed or detached.
+    final nextScale = prepared.plan.replayGain?.scale ?? 1.0;
+    final shouldMute =
+        (_installingSourceVolume?.scale ?? 1) != 1 ||
+        _committedReplayGainScale != 1 ||
+        nextScale != 1;
+    _installingSourceVolume = (plan: prepared.plan, scale: shouldMute ? 0 : 1);
     try {
+      await _syncSourceVolume();
+      _guardTransition(transitionId);
       Duration? initialDuration;
       final previous = _committedPlaybackSource;
       try {
@@ -1600,6 +1684,9 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       }
       try {
         _guardTransition(transitionId);
+        _installingSourceVolume = (plan: prepared.plan, scale: nextScale);
+        await _syncSourceVolume();
+        _guardTransition(transitionId);
       } on _StaleTransitionException {
         await transferredLease.dispose();
         rethrow;
@@ -1611,12 +1698,14 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         cacheKey: prepared.plan.cacheKey,
         requiresNetwork: prepared.plan.requiresNetwork,
         playbackSourceLease: transferredLease,
+        replayGain: prepared.plan.replayGain,
         request: prepared.request,
         remotePayload: prepared.remotePayload,
         cachingSource: prepared.cachingSource,
         cacheCompletion: prepared.cacheCompletion,
       );
       _committedPlaybackSource = committed;
+      _installingSourceVolume = null;
       _stoppedPlaybackPosition = Duration.zero;
       _commitLoadedTrack(
         index: index,
@@ -1629,6 +1718,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         shuffleCursor: shuffleCursor,
         forceShuffleRebuild: forceShuffleRebuild,
       );
+      if (autoplay) _requestPlay(transitionId);
       if (prepared.plan.kind == AudioSourceKind.localCacheHit) {
         try {
           await transferredLease.cacheLease?.touchAfterSourceCommit();
@@ -1643,6 +1733,10 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     } finally {
       _activePendingSourcePlans.remove(prepared.plan);
       await prepared.plan.dispose();
+      if (identical(_installingSourceVolume?.plan, prepared.plan)) {
+        _installingSourceVolume = null;
+        await _syncSourceVolume();
+      }
     }
   }
 
@@ -1662,6 +1756,10 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       }
     } catch (error) {
       _logSourceFailure('source.release.failed', error);
+    }
+    if (identical(_committedPlaybackSource, source) &&
+        _installingSourceVolume == null) {
+      await _syncSourceVolume();
     }
   }
 
@@ -1722,6 +1820,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     bool clearExpiredSleepTimer = true,
   }) {
     _transitionId += 1;
+    _pausedDuringTransition = false;
     _cancelPendingSourcePlans();
     _pendingPlaybackRecovery = null;
     _playbackRecoveryFuture = null;
@@ -1780,6 +1879,9 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   void _requestPlay(int transitionId) {
+    if (transitionId != _transitionId || _pausedDuringTransition) {
+      return;
+    }
     _playIntent = true;
     final override = _playOverride;
     final future = override == null ? _player.play() : override(_player);
@@ -2104,6 +2206,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// 强刷当前远程音源。通知栏、播放器按钮和联网恢复共享同一单飞入口。
   Future<void> retryCurrentPlayback() {
     _playIntent = true;
+    _pausedDuringTransition = false;
     _rememberCurrentPlaybackRecovery();
     if (_pendingPlaybackRecovery == null) {
       _requestPlay(_transitionId);
@@ -2243,12 +2346,10 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         track,
         url: _localPathToUrl(localPath),
       );
-      return _plainPreparedSource(
+      return _localPreparedSource(
         request,
         resolved,
-        kind: AudioSourceKind.localTrack,
-        requiresNetwork: false,
-        uri: _localPathToUri(localPath),
+        _localPathToUri(localPath),
       );
     }
     // User downloads take precedence over transparent cache and remote URLs.
@@ -2271,12 +2372,10 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             bitrate: song.task.quality.bitrate.round(),
             artworkUrl: hasCover ? artworkPath : null,
           );
-          return _plainPreparedSource(
+          return _localPreparedSource(
             request,
             resolved,
-            kind: AudioSourceKind.localTrack,
-            requiresNetwork: false,
-            uri: _localPathToUri(song.filePath),
+            _localPathToUri(song.filePath),
           );
         }
       } catch (error) {
@@ -2289,12 +2388,13 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           : request.selectedLink?.url.trim() ?? '';
       final resolved = _copyResolvedTrack(track, url: directUrl);
       final uri = Uri.parse(directUrl);
+      if (uri.scheme == 'file') {
+        return _localPreparedSource(request, resolved, uri);
+      }
       return _plainPreparedSource(
         request,
         resolved,
-        kind: uri.scheme == 'file'
-            ? AudioSourceKind.localTrack
-            : AudioSourceKind.plainRemote,
+        kind: AudioSourceKind.plainRemote,
         requiresNetwork: uri.scheme == 'http' || uri.scheme == 'https',
         uri: uri,
       );
@@ -2333,6 +2433,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             requestedFormat: hit.key.requestedFormat,
             resolvedFormat: hit.resolvedFormat,
             expectedBytes: actualRequest.expectedBytes,
+            replayGain: hit.replayGain,
             kind: AudioSourceKind.localCacheHit,
             requiresNetwork: false,
             sourceLease: _ownPlaybackSource(source, cacheLease: hit),
@@ -2376,6 +2477,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         final owned = await runtime.createCachingSource(
           key: requestedKey,
           resolvedFormat: payload.resolvedFormat,
+          replayGain: payload.replayGain,
           expectedBytes: payload.expectedBytes,
           frozenPolicy: request.policy,
           frozenNetwork: request.network,
@@ -2433,6 +2535,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
               requestedFormat: payload.requestedFormat,
               resolvedFormat: payload.resolvedFormat,
               expectedBytes: payload.expectedBytes,
+              replayGain: payload.replayGain,
               kind: AudioSourceKind.cachingRemote,
               requiresNetwork: true,
               sourceLease: owned,
@@ -2483,12 +2586,33 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     }
   }
 
+  Future<_PreparedPlaybackSource> _localPreparedSource(
+    _FrozenPlaybackRequest request,
+    AudioTrack resolved,
+    Uri uri,
+  ) async {
+    return _plainPreparedSource(
+      request,
+      resolved,
+      kind: AudioSourceKind.localTrack,
+      requiresNetwork: false,
+      uri: uri,
+      localReplayGain:
+          uri.scheme == 'file' &&
+              uri.host.isEmpty &&
+              uri.path.toLowerCase().endsWith('.flac')
+          ? await FlacReplayGain.read(File.fromUri(uri))
+          : null,
+    );
+  }
+
   _PreparedPlaybackSource _plainPreparedSource(
     _FrozenPlaybackRequest request,
     AudioTrack resolved, {
     required AudioSourceKind kind,
     required bool requiresNetwork,
     required Uri uri,
+    TrackReplayGain? localReplayGain,
     _ResolvedPlaybackUrl? remotePayload,
     DecryptingAudioSource? decryption,
   }) {
@@ -2507,6 +2631,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         expectedBytes: remotePayload?.expectedBytes ?? request.expectedBytes,
         kind: kind,
         requiresNetwork: requiresNetwork,
+        replayGain: remotePayload?.replayGain ?? localReplayGain,
         sourceLease: _ownPlaybackSource(source, decryption: decryption),
       ),
     );
@@ -2730,6 +2855,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             requestedFormat: request.requestedFormat,
             resolvedFormat: source.format,
             audioParams: source.audioParams,
+            replayGain: source.replayGain,
             expectedBytes: request.expectedBytes,
             resolvedAt: _now(),
             version: version,
@@ -2786,6 +2912,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       dataSource: _configDataSource,
       initialConfig: initialConfig,
     );
+    if (!_configRecovered) _enableReplayGain = config.enableReplayGain;
     _apiBaseUrl = config.apiBaseUrl;
     _authToken = config.authToken;
     globalTokenHolder.accessToken ??= config.authToken;
@@ -4296,10 +4423,12 @@ class _ResolvedPlaybackUrl {
     required this.resolvedAt,
     required this.version,
     this.audioParams,
+    this.replayGain,
   });
 
   final String url;
   final String? audioParams;
+  final TrackReplayGain? replayGain;
   final AudioCacheKey? requestedKey;
   final String requestCacheKey;
   final int requestedQuality;
@@ -4410,6 +4539,7 @@ class _CommittedPlaybackSource {
     required this.cacheKey,
     required this.requiresNetwork,
     required this.playbackSourceLease,
+    required this.replayGain,
     required this.request,
     required this.remotePayload,
     required this.cachingSource,
@@ -4422,6 +4552,7 @@ class _CommittedPlaybackSource {
   final AudioCacheKey? cacheKey;
   bool requiresNetwork;
   PlaybackSourceLease? playbackSourceLease;
+  final TrackReplayGain? replayGain;
   final _FrozenPlaybackRequest request;
   final _ResolvedPlaybackUrl? remotePayload;
   final LockCachingAudioSource? cachingSource;

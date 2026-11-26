@@ -48,6 +48,8 @@ abstract final class SettingsItemIds {
     audioCacheLimit,
     clearAudioCache,
   };
+  static const replayGain = 'replay-gain';
+  static const writeDownloadReplayGainTags = 'write-download-replay-gain-tags';
   static const wifiOnlineAudioQuality = 'wifi-online-audio-quality';
   static const cellularOnlineAudioQuality = 'cellular-online-audio-quality';
   static const lyricHighlightColor = 'lyric-highlight-color';
@@ -260,6 +262,15 @@ const List<SettingsItemNode> settingsItems = <SettingsItemNode>[
     keywords: <String>['音质', '播放', '蜂窝网络', '移动网络'],
   ),
   SettingsItemNode(
+    id: SettingsItemIds.replayGain,
+    sectionId: SettingsSectionIds.playback,
+    groupId: SettingsGroupIds.playbackAudio,
+    titleKey: 'settings.replay_gain',
+    kind: SettingsItemKind.toggle,
+    icon: Icons.equalizer_rounded,
+    keywords: <String>['响度', '音量', '播放', 'ReplayGain', 'normalization'],
+  ),
+  SettingsItemNode(
     id: SettingsItemIds.playbackAudioCache,
     sectionId: SettingsSectionIds.playback,
     groupId: SettingsGroupIds.playbackCache,
@@ -384,6 +395,15 @@ const List<SettingsItemNode> settingsItems = <SettingsItemNode>[
     kind: SettingsItemKind.toggle,
     icon: Icons.system_update_alt_rounded,
     keywords: <String>['更新', '通用', '自动'],
+  ),
+  SettingsItemNode(
+    id: SettingsItemIds.writeDownloadReplayGainTags,
+    sectionId: SettingsSectionIds.general,
+    groupId: SettingsGroupIds.generalPreferences,
+    titleKey: 'settings.download.replay_gain_tags',
+    kind: SettingsItemKind.toggle,
+    icon: Icons.download_rounded,
+    keywords: ['下载', '响度', '标签', 'FLAC', 'ReplayGain'],
   ),
   SettingsItemNode(
     id: SettingsItemIds.githubDownloadAcceleration,

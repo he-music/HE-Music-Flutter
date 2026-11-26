@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
 
 import 'native_audio_test_support.dart';
+import 'package:he_music_flutter/core/audio/track_replay_gain.dart';
 import 'package:he_music_flutter/app/config/app_lyric_font_preset.dart';
 import 'package:he_music_flutter/app/config/app_lyric_highlight_color.dart';
 import 'package:he_music_flutter/app/config/app_lyric_highlight_mode.dart';
@@ -2214,6 +2215,7 @@ final class _RecordingAudioCacheStore implements AudioCacheStore {
   Future<AudioCacheSourceLease?> admitAndBeginWrite({
     required AudioCacheKey key,
     required String resolvedFormat,
+    TrackReplayGain? replayGain,
     required int? expectedBytes,
     required int limitBytes,
   }) {
@@ -2221,6 +2223,7 @@ final class _RecordingAudioCacheStore implements AudioCacheStore {
     return delegate.admitAndBeginWrite(
       key: key,
       resolvedFormat: resolvedFormat,
+      replayGain: replayGain,
       expectedBytes: expectedBytes,
       limitBytes: limitBytes,
     );

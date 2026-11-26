@@ -21,6 +21,32 @@ void main() {
   });
 
   test(
+    'download ReplayGain tag writing is opt-in and independent of playback',
+    () async {
+      const source = AppConfigDataSource();
+      final initial = await source.load();
+      expect(initial.writeDownloadReplayGainTags, isFalse);
+      await source.save(initial.copyWith(enableReplayGain: true));
+      expect((await source.load()).writeDownloadReplayGainTags, isFalse);
+      await source.save(initial.copyWith(writeDownloadReplayGainTags: true));
+      final loaded = await source.load();
+      expect(loaded.writeDownloadReplayGainTags, isTrue);
+      expect(loaded.enableReplayGain, isFalse);
+    },
+  );
+
+  test('ReplayGain defaults off and persists changes', () async {
+    const source = AppConfigDataSource();
+    final initial = await source.load();
+    expect(initial.enableReplayGain, isFalse);
+    await source.save(initial.copyWith(enableReplayGain: true));
+    final enabled = await source.load();
+    expect(enabled.enableReplayGain, isTrue);
+    await source.save(enabled.copyWith(enableReplayGain: false));
+    expect((await source.load()).enableReplayGain, isFalse);
+  });
+
+  test(
     'player colors persist independently and restore one automatic channel',
     () async {
       const source = AppConfigDataSource();

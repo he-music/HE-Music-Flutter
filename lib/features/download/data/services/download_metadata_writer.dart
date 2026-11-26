@@ -4,6 +4,8 @@ import 'package:audiotags/audiotags.dart' as at;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/audio/flac_replay_gain.dart';
+import '../../../../core/audio/track_replay_gain.dart';
 import '../../domain/entities/download_task.dart';
 import 'download_lyric_resolver.dart';
 
@@ -16,6 +18,7 @@ class DownloadMetadataRequest {
     required this.artist,
     required this.album,
     this.artworkUrl,
+    this.replayGain,
   });
 
   final String filePath;
@@ -25,6 +28,7 @@ class DownloadMetadataRequest {
   final String artist;
   final String album;
   final String? artworkUrl;
+  final TrackReplayGain? replayGain;
 }
 
 class DownloadMetadataWriteResult {
@@ -179,13 +183,17 @@ class DownloadMetadataWriter {
       filePath: request.filePath,
       lyrics: lyric.content,
     );
-    await _metadataAdapter.write(
-      path: request.filePath,
-      title: request.title,
-      artist: request.artist,
-      album: request.album,
-      artworkBytes: artworkBytes,
-      lyrics: lyric.content,
+    await FlacReplayGain.update(
+      File(request.filePath),
+      fallback: request.replayGain,
+      writeMetadata: (path) => _metadataAdapter.write(
+        path: path,
+        title: request.title,
+        artist: request.artist,
+        album: request.album,
+        artworkBytes: artworkBytes,
+        lyrics: lyric.content,
+      ),
     );
     return DownloadMetadataWriteResult(
       lyricFormat: lyric.format,

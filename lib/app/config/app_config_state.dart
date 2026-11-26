@@ -50,6 +50,8 @@ class AppConfigState {
     this.tokenExpiresAt,
     this.lyricPhotoBrightness = 1.0,
     this.lyricAuxiliaryMode = AppLyricAuxiliaryMode.translation,
+    this.enableReplayGain = false,
+    this.writeDownloadReplayGainTags = false,
     this.enablePlaybackAudioCache = true,
     this.enableCellularAudioCache = false,
     this.audioCacheLimitBytes = AudioCachePolicy.defaultLimitBytes,
@@ -91,6 +93,8 @@ class AppConfigState {
   /// 图片歌词背景亮度（写真和专辑封面共用）：0 最暗，1 原图（无遮罩）。
   final double lyricPhotoBrightness;
   final AppLyricAuxiliaryMode lyricAuxiliaryMode;
+  final bool enableReplayGain;
+  final bool writeDownloadReplayGainTags;
   final bool enablePlaybackAudioCache;
   final bool enableCellularAudioCache;
   final int audioCacheLimitBytes;
@@ -144,6 +148,8 @@ class AppConfigState {
     bool clearRefreshToken = false,
     double? lyricPhotoBrightness,
     AppLyricAuxiliaryMode? lyricAuxiliaryMode,
+    bool? enableReplayGain,
+    bool? writeDownloadReplayGainTags,
     bool? enablePlaybackAudioCache,
     bool? enableCellularAudioCache,
     int? audioCacheLimitBytes,
@@ -151,6 +157,9 @@ class AppConfigState {
     return AppConfigState(
       lyricPhotoBrightness: lyricPhotoBrightness ?? this.lyricPhotoBrightness,
       lyricAuxiliaryMode: lyricAuxiliaryMode ?? this.lyricAuxiliaryMode,
+      enableReplayGain: enableReplayGain ?? this.enableReplayGain,
+      writeDownloadReplayGainTags:
+          writeDownloadReplayGainTags ?? this.writeDownloadReplayGainTags,
       enablePlaybackAudioCache:
           enablePlaybackAudioCache ?? this.enablePlaybackAudioCache,
       enableCellularAudioCache:

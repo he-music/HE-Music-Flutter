@@ -30,6 +30,9 @@ const _monochromeKey = 'app_config.monochrome';
 const _localeKey = 'app_config.locale';
 const _legacyOnlineAudioQualityPreferenceKey =
     'app_config.online_audio_quality_preference';
+const _enableReplayGainKey = 'app_config.enable_replay_gain';
+const _writeDownloadReplayGainTagsKey =
+    'app_config.write_download_replay_gain_tags';
 const _wifiOnlineAudioQualityPreferenceKey =
     'app_config.wifi_online_audio_quality_preference';
 const _cellularOnlineAudioQualityPreferenceKey =
@@ -153,6 +156,12 @@ class AppConfigDataSource {
           AppConfigState.initial.showContentBackground,
       isMonochrome: prefs.getBool(_monochromeKey) ?? false,
       localeCode: _readLocaleCode(prefs.getString(_localeKey)),
+      enableReplayGain:
+          prefs.getBool(_enableReplayGainKey) ??
+          AppConfigState.initial.enableReplayGain,
+      writeDownloadReplayGainTags:
+          prefs.getBool(_writeDownloadReplayGainTagsKey) ??
+          AppConfigState.initial.writeDownloadReplayGainTags,
       wifiOnlineAudioQualityPreference: _readNetworkAudioQuality(
         prefs,
         _wifiOnlineAudioQualityPreferenceKey,
@@ -249,6 +258,11 @@ class AppConfigDataSource {
       state.cellularOnlineAudioQualityPreference.value,
     );
     await prefs.remove(_legacyOnlineAudioQualityPreferenceKey);
+    await prefs.setBool(_enableReplayGainKey, state.enableReplayGain);
+    await prefs.setBool(
+      _writeDownloadReplayGainTagsKey,
+      state.writeDownloadReplayGainTags,
+    );
     await prefs.setBool(_autoCheckUpdatesKey, state.autoCheckUpdates);
     await prefs.setBool(
       _githubDownloadProxyAutoUpdateEnabledKey,

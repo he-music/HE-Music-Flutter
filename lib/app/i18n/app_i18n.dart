@@ -419,6 +419,11 @@ abstract final class AppI18n {
       'settings.password.confirm.mismatch': '两次输入的新密码不一致',
       'settings.audio_quality': '在线播放音质',
       'settings.audio_quality.auto_hint': '优先使用上次选择的音质，不可用时自动选择',
+      'settings.download.replay_gain_tags': '写入响度均衡标签',
+      'settings.download.replay_gain_tags.desc':
+          '为 FLAC 下载写入 ReplayGain 标签，并保留已有的有效标签。',
+      'settings.replay_gain': '响度均衡',
+      'settings.replay_gain.desc': '缩小歌曲间的响度差异。仅对含响度数据的音源生效。',
       'settings.audio_quality.wifi': 'Wi-Fi 播放音质',
       'settings.audio_quality.cellular': '蜂窝网络播放音质',
       'settings.audio_quality.option.auto': '自动',
@@ -1560,6 +1565,12 @@ abstract final class AppI18n {
       'settings.audio_quality': 'Online Audio Quality',
       'settings.audio_quality.auto_hint':
           'Prefer your last selection, then choose an available quality',
+      'settings.download.replay_gain_tags': 'Write ReplayGain Tags',
+      'settings.download.replay_gain_tags.desc':
+          'Write ReplayGain tags to FLAC downloads and keep existing valid tags.',
+      'settings.replay_gain': 'Loudness Normalization',
+      'settings.replay_gain.desc':
+          'Reduce loudness differences between tracks with loudness data.',
       'settings.audio_quality.wifi': 'Wi-Fi Audio Quality',
       'settings.audio_quality.cellular': 'Cellular Audio Quality',
       'settings.audio_quality.option.auto': 'Auto',

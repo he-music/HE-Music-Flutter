@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/audio/song_audio_source.dart';
+import '../../../../core/audio/track_replay_gain.dart';
 import '../../../../app/app_navigation_service.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/router/app_routes.dart';
@@ -21,11 +22,13 @@ class SongUrlResolution {
     required this.url,
     required this.format,
     this.audioParams,
+    this.replayGain,
   });
 
   final String url;
   final String format;
   final String? audioParams;
+  final TrackReplayGain? replayGain;
 }
 
 class OnlineController extends Notifier<OnlineFeatureState> {
@@ -187,6 +190,7 @@ class OnlineController extends Notifier<OnlineFeatureState> {
       url: source.url,
       format: source.format,
       audioParams: source.audioParams,
+      replayGain: source.replayGain,
     );
   }
 

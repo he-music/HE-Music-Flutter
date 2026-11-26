@@ -1,5 +1,6 @@
 import 'package:just_audio/just_audio.dart';
 
+import '../track_replay_gain.dart';
 import 'audio_cache_entry.dart';
 import 'audio_cache_key.dart';
 
@@ -80,6 +81,7 @@ final class ResolvedAudioSourcePlan {
     required this.expectedBytes,
     required this.kind,
     required this.requiresNetwork,
+    this.replayGain,
     required PlaybackSourceLease sourceLease,
   }) : _sourceLease = sourceLease {
     final cache = sourceLease.cacheLease;
@@ -102,6 +104,7 @@ final class ResolvedAudioSourcePlan {
   final int? expectedBytes;
   final AudioSourceKind kind;
   final bool requiresNetwork;
+  final TrackReplayGain? replayGain;
   final PlaybackSourceLease _sourceLease;
   bool _commitAttempted = false;
   bool _disposeRequested = false;

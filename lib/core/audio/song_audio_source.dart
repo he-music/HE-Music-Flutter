@@ -1,4 +1,5 @@
 import 'decrypt/audio_transform_parameters.dart';
+import 'track_replay_gain.dart';
 
 /// The resolver's CDN source. Execution material is kept out of playback URLs
 /// and media metadata; only the source owner may hand it to the decryptor.
@@ -7,6 +8,7 @@ final class SongAudioSource {
     required this.url,
     required this.format,
     this.audioParams,
+    this.replayGain,
   });
 
   factory SongAudioSource.fromPayload(
@@ -42,10 +44,12 @@ final class SongAudioSource {
           ? format
           : (fallback.isEmpty ? 'mp3' : fallback),
       audioParams: audioParams,
+      replayGain: TrackReplayGain.tryParse(payload['replay_gain']),
     );
   }
 
   final String url;
   final String format;
   final String? audioParams;
+  final TrackReplayGain? replayGain;
 }

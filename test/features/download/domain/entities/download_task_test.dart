@@ -1,3 +1,4 @@
+import 'package:he_music_flutter/core/audio/track_replay_gain.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/features/download/domain/entities/download_state.dart';
 import 'package:he_music_flutter/features/download/domain/entities/download_task.dart';
@@ -14,6 +15,7 @@ void main() {
           ).copyWith(
             processingStage: DownloadProcessingStage.decrypting,
             audioParams: 'encoded',
+            replayGain: TrackReplayGain.tryParse({'track_gain_db': 0}),
             encryptedFilePath: '/private/cipher',
             decryptedFilePath: '/private/clear.flac',
             publicationSourcePath: '/private/song.flac',
@@ -21,12 +23,14 @@ void main() {
       final restored = DownloadTask.fromJson(task.toJson());
       expect(restored.processingStage, DownloadProcessingStage.decrypting);
       expect(restored.audioParams, 'encoded');
+      expect(restored.replayGain?.gainDb, 0);
       expect(restored.encryptedFilePath, '/private/cipher');
       expect(restored.decryptedFilePath, '/private/clear.flac');
       expect(restored.publicationSourcePath, '/private/song.flac');
       final reset = restored.copyWith(clearProcessing: true);
       expect(reset.processingStage, DownloadProcessingStage.transfer);
       expect(reset.audioParams, isNull);
+      expect(reset.replayGain, isNull);
       expect(reset.encryptedFilePath, isNull);
       expect(reset.decryptedFilePath, isNull);
       expect(reset.publicationSourcePath, isNull);

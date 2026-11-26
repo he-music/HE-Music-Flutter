@@ -1,3 +1,4 @@
+import '../track_replay_gain.dart';
 import 'audio_cache_format.dart';
 import 'audio_cache_key.dart';
 
@@ -22,6 +23,7 @@ abstract interface class AudioCacheSourceLease {
   AudioCacheKey get key;
   String get path;
   String get resolvedFormat;
+  TrackReplayGain? get replayGain;
   int get acquisitionEpoch;
   AudioCacheLeaseState get state;
   AudioCachePublication get publication;
@@ -46,6 +48,7 @@ final class AudioCacheMetadata {
     required this.resolvedFormat,
     required this.actualBytes,
     required this.completedAtMs,
+    this.replayGain,
   });
 
   final AudioCacheKey key;
@@ -53,6 +56,7 @@ final class AudioCacheMetadata {
   final String resolvedFormat;
   final int actualBytes;
   final int completedAtMs;
+  final TrackReplayGain? replayGain;
 
   Map<String, Object> toJson() => {
     'schema': key.schema,
@@ -61,6 +65,7 @@ final class AudioCacheMetadata {
     'resolved_format': resolvedFormat,
     'actual_bytes': actualBytes,
     'completed_at_ms': completedAtMs,
+    'replay_gain': ?replayGain?.toJson(),
   };
 
   static AudioCacheMetadata? tryParse(Object? value) {
@@ -109,6 +114,7 @@ final class AudioCacheMetadata {
       resolvedFormat: format,
       actualBytes: bytes,
       completedAtMs: completed,
+      replayGain: TrackReplayGain.tryParse(value['replay_gain']),
     );
   }
 }

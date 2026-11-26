@@ -5,6 +5,9 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/config/app_config_controller.dart';
+import '../../../../core/audio/flac_replay_gain.dart';
+import '../../../../core/audio/track_replay_gain.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../core/audio/audio_player_factory.dart';
 import '../../../../core/audio/decrypt/audio_transform_parameters.dart';
@@ -24,11 +27,13 @@ class _ResolvedDownloadSource {
     required this.url,
     required this.fileExtension,
     this.audioParams,
+    this.replayGain,
   });
 
   final String url;
   final String fileExtension;
   final String? audioParams;
+  final TrackReplayGain? replayGain;
 }
 
 class DownloadController extends Notifier<DownloadState> {
@@ -402,6 +407,7 @@ class DownloadController extends Notifier<DownloadState> {
           resolvedFileExtension: resolvedSource.fileExtension,
           url: resolvedSource.url,
           audioParams: resolvedSource.audioParams,
+          replayGain: resolvedSource.replayGain,
           encryptedFilePath: encryptedPath,
           decryptedFilePath: decryptedPath,
         ),
@@ -455,6 +461,7 @@ class DownloadController extends Notifier<DownloadState> {
         url: directUrl,
         fileExtension: task.effectiveFileExtension,
         audioParams: task.audioParams,
+        replayGain: task.replayGain,
       );
     }
     final songId = (task.songId ?? '').trim();
@@ -478,6 +485,9 @@ class DownloadController extends Notifier<DownloadState> {
       url: resolution.url,
       fileExtension: resolution.format.trim().toLowerCase(),
       audioParams: resolution.audioParams,
+      replayGain: resolution.format.trim().toLowerCase() == 'flac'
+          ? resolution.replayGain
+          : null,
     );
   }
 
@@ -760,21 +770,34 @@ class DownloadController extends Notifier<DownloadState> {
       );
     }
     DownloadMetadataWriteResult? metadata;
-    if (!publicationStarted && audioPath != null && _canWriteMetadata(task)) {
+    if (!publicationStarted && audioPath != null) {
       try {
-        metadata = await ref
-            .read(downloadMetadataWriterProvider)
-            .write(
-              DownloadMetadataRequest(
-                filePath: audioPath,
-                songId: task.songId!,
-                platform: task.platform!,
-                title: task.title,
-                artist: task.artist!,
-                album: task.album!,
-                artworkUrl: task.artworkUrl,
-              ),
-            );
+        TrackReplayGain? replayGain;
+        if (task.replayGain != null && task.effectiveFileExtension == 'flac') {
+          await ref.read(appConfigProvider.notifier).waitUntilHydrated();
+          if (!_canContinueProcessing(taskId)) return;
+          if (ref.read(appConfigProvider).writeDownloadReplayGainTags) {
+            replayGain = task.replayGain;
+          }
+        }
+        if (_canWriteMetadata(task)) {
+          metadata = await ref
+              .read(downloadMetadataWriterProvider)
+              .write(
+                DownloadMetadataRequest(
+                  filePath: audioPath,
+                  songId: task.songId!,
+                  platform: task.platform!,
+                  title: task.title,
+                  artist: task.artist!,
+                  album: task.album!,
+                  artworkUrl: task.artworkUrl,
+                  replayGain: replayGain,
+                ),
+              );
+        } else if (replayGain != null) {
+          await FlacReplayGain.update(File(audioPath), fallback: replayGain);
+        }
       } catch (error) {
         if (_canContinueProcessing(taskId)) {
           await _updateTask(

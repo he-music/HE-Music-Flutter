@@ -6,6 +6,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:he_music_flutter/core/audio/track_replay_gain.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:he_music_flutter/features/music_library/data/providers/local_library_providers.dart';
 import 'package:he_music_flutter/features/music_library/domain/repositories/local_music_repository.dart';
 import 'package:he_music_flutter/features/download/data/services/download_lyric_resolver.dart';
@@ -19,6 +21,73 @@ import 'package:he_music_flutter/features/online/presentation/controllers/online
 import 'package:he_music_flutter/features/online/presentation/providers/online_providers.dart';
 
 void main() {
+  for (final (enabled, format, shouldWrite) in [
+    (false, 'flac', false),
+    (true, 'flac', true),
+    (true, 'mp3', false),
+  ]) {
+    test('download ReplayGain setting=$enabled format=$format', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({
+        'app_config.write_download_replay_gain_tags': enabled,
+      });
+      final repository = _FakeDownloadRepository();
+      final writer = _FakeDownloadMetadataWriter();
+      final online = _FakeOnlineController(
+        resolvedFormat: format,
+        replayGain: TrackReplayGain.tryParse({
+          'track_gain_db': 0,
+          'track_peak': 0.5,
+        }),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          downloadRepositoryProvider.overrideWithValue(repository),
+          downloadMetadataWriterProvider.overrideWithValue(writer),
+          onlineControllerProvider.overrideWith(() => online),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container
+          .read(downloadControllerProvider.notifier)
+          .enqueue(
+            title: 'replay-gain',
+            songId: 'one',
+            platform: 'qq',
+            artist: 'artist',
+            album: 'album',
+          );
+      await Future<void>.delayed(Duration.zero);
+      final pending = container.read(downloadControllerProvider).tasks.single;
+      expect(pending.replayGain?.gainDb, format == 'flac' ? 0 : null);
+      final completed = Completer<void>();
+      final subscription = container.listen(downloadControllerProvider, (
+        _,
+        next,
+      ) {
+        if (next.tasks.single.status == DownloadTaskStatus.completed &&
+            !completed.isCompleted) {
+          completed.complete();
+        }
+      });
+      addTearDown(subscription.close);
+      repository.emit(
+        DownloadRunnerEvent(
+          pluginTaskId: repository.enqueueTaskRequests.single.pluginTaskId,
+          status: DownloadRunnerStatus.complete,
+          filePath: '/tmp/replay-gain.$format',
+        ),
+      );
+      await completed.future.timeout(const Duration(seconds: 3));
+      expect(writer.requests.single.replayGain?.gainDb, shouldWrite ? 0 : null);
+      expect(writer.requests.single.replayGain?.peak, shouldWrite ? 0.5 : null);
+      expect(
+        container.read(downloadControllerProvider).tasks.single.replayGain,
+        isNull,
+      );
+    });
+  }
+
   test(
     'encrypted source enqueues CDN ciphertext with backend extension',
     () async {
@@ -2020,11 +2089,16 @@ class _FakeDownloadMetadataWriter extends DownloadMetadataWriter {
 }
 
 class _FakeOnlineController extends OnlineController {
-  _FakeOnlineController({this.resolvedFormat, this.audioParams});
+  _FakeOnlineController({
+    this.resolvedFormat,
+    this.audioParams,
+    this.replayGain,
+  });
 
   int fetchSongUrlCalls = 0;
   final String? resolvedFormat;
   final String? audioParams;
+  final TrackReplayGain? replayGain;
 
   @override
   OnlineFeatureState build() {
@@ -2046,6 +2120,7 @@ class _FakeOnlineController extends OnlineController {
       url: 'https://example.com/song.$finalFormat',
       format: finalFormat,
       audioParams: audioParams,
+      replayGain: replayGain,
     );
   }
 }

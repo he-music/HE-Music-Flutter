@@ -631,6 +631,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ref.read(appConfigProvider.notifier).toggleMonochrome(),
         highlighted: _highlightedItemId == item.id,
       ),
+      SettingsItemIds.writeDownloadReplayGainTags => SettingsSwitchTile(
+        icon: item.icon,
+        iconRole: settingsItemIconRole(item.id),
+        title: AppI18n.t(config, item.titleKey),
+        subtitle: settingsItemSubtitle(item.id, config),
+        value: config.writeDownloadReplayGainTags,
+        onChanged: ref
+            .read(appConfigProvider.notifier)
+            .setWriteDownloadReplayGainTags,
+        highlighted: _highlightedItemId == item.id,
+      ),
+      SettingsItemIds.replayGain => SettingsSwitchTile(
+        icon: item.icon,
+        iconRole: settingsItemIconRole(item.id),
+        title: AppI18n.t(config, item.titleKey),
+        subtitle: settingsItemSubtitle(item.id, config),
+        value: config.enableReplayGain,
+        onChanged: ref.read(appConfigProvider.notifier).setEnableReplayGain,
+        highlighted: _highlightedItemId == item.id,
+      ),
       SettingsItemIds.wifiOnlineAudioQuality => SettingsSelectTile(
         icon: item.icon,
         iconRole: settingsItemIconRole(item.id),

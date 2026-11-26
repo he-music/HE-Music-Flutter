@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../../network/network_status_port.dart';
+import '../track_replay_gain.dart';
 import 'audio_cache_entry.dart';
 import 'audio_cache_key.dart';
 import 'audio_cache_policy.dart';
@@ -59,6 +60,7 @@ final class AudioCacheRuntime {
   Future<PlaybackSourceLease?> createCachingSource({
     required AudioCacheKey key,
     required String resolvedFormat,
+    TrackReplayGain? replayGain,
     required int? expectedBytes,
     required AudioCachePolicy frozenPolicy,
     required NetworkConnectionType frozenNetwork,
@@ -71,6 +73,7 @@ final class AudioCacheRuntime {
     final lease = await store.admitAndBeginWrite(
       key: key,
       resolvedFormat: resolvedFormat,
+      replayGain: replayGain,
       expectedBytes: expectedBytes,
       limitBytes: frozenPolicy.limitBytes,
     );

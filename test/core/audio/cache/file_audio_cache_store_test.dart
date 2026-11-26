@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:he_music_flutter/core/audio/track_replay_gain.dart';
 import 'package:he_music_flutter/core/audio/cache/audio_cache_entry.dart';
 import 'package:he_music_flutter/core/audio/cache/audio_cache_policy.dart';
 import 'package:he_music_flutter/core/audio/cache/file_audio_cache_store.dart';
@@ -90,11 +91,35 @@ void main() {
       final restarted = create();
       final hit = (await restarted.lookupAndPin(cacheKey()))!;
       expect(hit.path, lease.path);
+      expect(hit.replayGain, isNull);
       expect(hit.state, AudioCacheLeaseState.pinnedData);
       expect(capacity.calls, 1);
       await hit.dispose();
     },
   );
+
+  test('ReplayGain is restored from the sidecar of the pinned audio', () async {
+    final gain = TrackReplayGain.tryParse({
+      'track_gain_db': 0,
+      'track_peak': 2,
+    });
+    final lease = (await store.admitAndBeginWrite(
+      key: cacheKey(),
+      resolvedFormat: 'mp3',
+      replayGain: gain,
+      expectedBytes: 10,
+      limitBytes: AudioCachePolicy.defaultLimitBytes,
+    ))!;
+    await File(lease.path).writeAsBytes(List.filled(10, 1));
+    expect(await store.completeWrite(lease), AudioCachePublication.published);
+    await lease.dispose();
+    await store.dispose();
+
+    final hit = (await create().lookupAndPin(cacheKey()))!;
+    expect(hit.replayGain?.gainDb, 0);
+    expect(hit.replayGain?.scale, closeTo(0.5, 1e-9));
+    await hit.dispose();
+  });
 
   test(
     'repeated completion after published lease release never deletes indexed data',

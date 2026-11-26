@@ -1,3 +1,4 @@
+import '../track_replay_gain.dart';
 import 'audio_cache_entry.dart';
 import 'audio_cache_key.dart';
 
@@ -14,6 +15,7 @@ abstract interface class AudioCacheStore {
   Future<AudioCacheSourceLease?> admitAndBeginWrite({
     required AudioCacheKey key,
     required String resolvedFormat,
+    TrackReplayGain? replayGain,
     required int? expectedBytes,
     required int limitBytes,
   });

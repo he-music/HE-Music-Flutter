@@ -1,3 +1,5 @@
+import '../../../../core/audio/track_replay_gain.dart';
+
 enum DownloadTaskStatus {
   queued,
   preparing,
@@ -104,6 +106,7 @@ class DownloadTask {
     this.errorMessage,
     this.attempts = 0,
     this.audioParams,
+    this.replayGain,
     this.encryptedFilePath,
     this.decryptedFilePath,
     this.publicationSourcePath,
@@ -136,6 +139,7 @@ class DownloadTask {
   final String? errorMessage;
   final int attempts;
   final String? audioParams;
+  final TrackReplayGain? replayGain;
   final String? encryptedFilePath;
   final String? decryptedFilePath;
   final String? publicationSourcePath;
@@ -174,6 +178,7 @@ class DownloadTask {
     String? errorMessage,
     int? attempts,
     String? audioParams,
+    TrackReplayGain? replayGain,
     String? encryptedFilePath,
     String? decryptedFilePath,
     String? publicationSourcePath,
@@ -216,6 +221,7 @@ class DownloadTask {
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
       attempts: attempts ?? this.attempts,
       audioParams: clearProcessing ? null : audioParams ?? this.audioParams,
+      replayGain: clearProcessing ? null : replayGain ?? this.replayGain,
       encryptedFilePath: clearProcessing
           ? null
           : encryptedFilePath ?? this.encryptedFilePath,
@@ -259,6 +265,7 @@ class DownloadTask {
       'error_message': errorMessage,
       'attempts': attempts,
       'audio_params': audioParams,
+      if (replayGain != null) 'replay_gain': replayGain!.toJson(),
       'encrypted_file_path': encryptedFilePath,
       'decrypted_file_path': decryptedFilePath,
       'publication_source_path': publicationSourcePath,
@@ -306,6 +313,7 @@ class DownloadTask {
       errorMessage: _nullableString(json['error_message']),
       attempts: _toInt(json['attempts']),
       audioParams: _nullableString(json['audio_params']),
+      replayGain: TrackReplayGain.tryParse(json['replay_gain']),
       encryptedFilePath: _nullableString(json['encrypted_file_path']),
       decryptedFilePath: _nullableString(json['decrypted_file_path']),
       publicationSourcePath: _nullableString(json['publication_source_path']),
