@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../../app/app_message_service.dart';
 import '../../../../app/i18n/app_i18n.dart';
 import '../../../../app/theme/skin/app_skin_bottom_sheet.dart';
 import '../../../../app/theme/app_ui_theme.dart';
@@ -217,7 +218,7 @@ class _VideoFullscreenControlsState extends State<VideoFullscreenControls> {
       preserveSurface: true,
     );
     if (!mounted) return;
-    if (!success) _showMessage(_label('quality_failed'));
+    if (!success) AppMessageService.showError(_label('quality_failed'));
     _showControls();
   }
 
@@ -235,7 +236,10 @@ class _VideoFullscreenControlsState extends State<VideoFullscreenControls> {
     try {
       await widget.surface.setRate(rate);
     } catch (_) {
-      if (mounted) _showMessage(_label('setting_failed'));
+      if (mounted) {
+        AppMessageService.showError(_label('setting_failed'));
+        _showControls();
+      }
     }
   }
 
@@ -293,12 +297,10 @@ class _VideoFullscreenControlsState extends State<VideoFullscreenControls> {
       aspectRatio: widget.surface.state.aspectRatio,
       playing: widget.surface.state.isPlaying,
     );
-    if (!success && mounted) _showMessage(_label('pip_failed'));
-  }
-
-  void _showMessage(String message) {
-    setState(() => _hud = message);
-    _showControls();
+    if (!success && mounted) {
+      AppMessageService.showError(_label('pip_failed'));
+      _showControls();
+    }
   }
 
   void _toggleLock() {

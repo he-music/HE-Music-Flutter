@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/app_message_service.dart';
@@ -7,6 +5,7 @@ import 'package:he_music_flutter/app/app_navigation_service.dart';
 import 'package:he_music_flutter/app/config/app_ui_style.dart';
 import 'package:he_music_flutter/app/theme/app_ui_theme.dart';
 import 'package:he_music_flutter/shared/widgets/app_player_scaffold.dart';
+import 'package:toastification/toastification.dart';
 
 void main() {
   for (final hasPlayback in [false, true]) {
@@ -30,7 +29,6 @@ void main() {
           listenable: Listenable.merge([style, playback]),
           builder: (context, _) => MaterialApp(
             navigatorKey: rootNavigatorKey,
-            scaffoldMessengerKey: AppMessageService.messengerKey,
             theme: ThemeData(
               platform: TargetPlatform.android,
               extensions: [AppUiTheme(style: style.value)],
@@ -81,24 +79,15 @@ void main() {
       double chromeTop() => playback.value
           ? tester.getTopLeft(find.byKey(const ValueKey('playback'))).dy
           : tester.getTopLeft(find.byKey(const ValueKey('navigation'))).dy;
-      Rect messageSurface() => tester.getRect(
-        find
-            .descendant(
-              of: find.byType(SnackBar),
-              matching: find.byType(Material),
-            )
-            .first,
-      );
-      final restingBottom = messageSurface().bottom;
+      Rect messageSurface() => tester.getRect(find.byType(ToastificationTheme));
+      final restingTop = messageSurface().top;
       for (final keyboard in [360.0, 120.0, 0.0, 360.0]) {
         tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
         await tester.pumpAndSettle();
         final bottom = messageSurface().bottom;
         expect(bottom, lessThanOrEqualTo(900 - keyboard));
         expect(bottom, lessThanOrEqualTo(chromeTop()));
-        // Only the excess keyboard height is added; chrome is not counted twice.
-        final expectedShift = math.max(0.0, keyboard - (900 - chromeTop()));
-        expect(bottom, closeTo(restingBottom - expectedShift, 0.1));
+        expect(messageSurface().top, closeTo(restingTop, 0.1));
         expect(
           tester.getRect(find.byKey(const ValueKey('navigation'))),
           navigationBefore,
@@ -110,7 +99,7 @@ void main() {
           );
         }
       }
-      // Re-measure chrome changes while the keyboard and same message stay open.
+      // Keep the same toast above the keyboard while the shell changes.
       playback.value = !hasPlayback;
       await tester.pumpAndSettle();
       expect(messageSurface().bottom, lessThanOrEqualTo(540));
@@ -118,16 +107,8 @@ void main() {
       style.value = AppUiStyle.cupertino;
       await tester.pumpAndSettle();
       expect(find.byType(SnackBar), findsNothing);
-      expect(
-        find.byKey(const ValueKey('cupertino-app-message')),
-        findsOneWidget,
-      );
-      expect(
-        tester
-            .getBottomLeft(find.byKey(const ValueKey('cupertino-app-message')))
-            .dy,
-        lessThan(540),
-      );
+      expect(find.byType(ToastificationTheme), findsOneWidget);
+      expect(messageSurface().bottom, lessThan(540));
       expect(text.text, 'search draft');
       expect(focus.hasFocus, isTrue);
       style.value = AppUiStyle.material;

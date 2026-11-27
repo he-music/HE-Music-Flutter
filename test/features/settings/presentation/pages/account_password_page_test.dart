@@ -216,10 +216,6 @@ String _fieldText(WidgetTester tester, String key) {
 }
 
 Future<void> _dismissToasts(WidgetTester tester) async {
-  final context = rootNavigatorKey.currentContext;
-  if (context != null) {
-    ScaffoldMessenger.maybeOf(context)?.removeCurrentSnackBar();
-  }
   toastification.dismissAll(delayForAnimation: false);
   await tester.pump(const Duration(milliseconds: 700));
 }

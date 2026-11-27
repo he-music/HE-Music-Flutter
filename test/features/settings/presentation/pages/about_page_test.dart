@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/app_navigation_service.dart';
-import 'package:he_music_flutter/app/app_message_service.dart';
 import 'package:he_music_flutter/features/settings/presentation/pages/about_page.dart';
+import 'package:he_music_flutter/features/update/domain/entities/update_check_result.dart';
 import 'package:he_music_flutter/features/update/domain/entities/update_current_app_info.dart';
-import 'package:he_music_flutter/features/update/domain/entities/update_state.dart';
-import 'package:he_music_flutter/features/update/presentation/controllers/update_controller.dart';
+import 'package:he_music_flutter/features/update/domain/entities/update_version.dart';
+import 'package:he_music_flutter/features/update/domain/repositories/update_repository.dart';
 import 'package:he_music_flutter/features/update/presentation/providers/update_providers.dart';
 import 'package:toastification/toastification.dart';
 
@@ -17,30 +17,43 @@ void main() {
     expect(find.byKey(const ValueKey<String>('about-logo')), findsOneWidget);
   });
 
-  testWidgets('latest update status shows an adaptive message', (tester) async {
+  testWidgets('latest update status shows a Toastification message', (
+    tester,
+  ) async {
     await _pumpAboutPage(tester);
 
-    _controller(tester).emit(const UpdateState(status: UpdateStatus.latest));
-    await _pumpToast(tester);
+    await tester.tap(find.text('检查更新'));
+    await tester.pumpAndSettle();
 
-    expect(find.text('当前已是最新版本'), findsOneWidget);
+    _expectToast('当前已是最新版本');
     await _dismissToasts(tester);
   });
 
-  testWidgets('failed update status shows an adaptive error', (tester) async {
-    await _pumpAboutPage(tester);
+  testWidgets('failed update status shows a Toastification error', (
+    tester,
+  ) async {
+    await _pumpAboutPage(tester, failure: StateError('检查更新测试失败'));
 
-    _controller(tester).emit(
-      const UpdateState(status: UpdateStatus.failure, errorMessage: '检查更新测试失败'),
-    );
-    await _pumpToast(tester);
+    await tester.tap(find.text('检查更新'));
+    await tester.pumpAndSettle();
 
-    expect(find.text('检查更新测试失败'), findsOneWidget);
+    _expectToast('Bad state: 检查更新测试失败');
     await _dismissToasts(tester);
   });
 }
 
-Future<void> _pumpAboutPage(WidgetTester tester) async {
+void _expectToast(String message) {
+  expect(
+    find.descendant(
+      of: find.byType(ToastificationTheme),
+      matching: find.text(message),
+    ),
+    findsOneWidget,
+  );
+  expect(find.byType(SnackBar), findsNothing);
+}
+
+Future<void> _pumpAboutPage(WidgetTester tester, {StateError? failure}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -51,11 +64,11 @@ Future<void> _pumpAboutPage(WidgetTester tester) async {
             buildNumber: '1',
           ),
         ),
-        updateControllerProvider.overrideWith(_TestUpdateController.new),
+        updateRepositoryProvider.overrideWithValue(_UpdateRepository(failure)),
       ],
       child: MaterialApp(
         navigatorKey: rootNavigatorKey,
-        scaffoldMessengerKey: AppMessageService.messengerKey,
+        theme: ThemeData(platform: TargetPlatform.android),
         home: const Scaffold(body: AboutPage()),
       ),
     ),
@@ -63,30 +76,22 @@ Future<void> _pumpAboutPage(WidgetTester tester) async {
   await tester.pump();
 }
 
-_TestUpdateController _controller(WidgetTester tester) {
-  final container = ProviderScope.containerOf(
-    tester.element(find.byType(AboutPage)),
-    listen: false,
-  );
-  return container.read(updateControllerProvider.notifier)
-      as _TestUpdateController;
-}
-
-Future<void> _pumpToast(WidgetTester tester) async {
-  await tester.pump();
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 700));
-}
-
 Future<void> _dismissToasts(WidgetTester tester) async {
   toastification.dismissAll(delayForAnimation: false);
-  AppMessageService.messengerKey.currentState?.removeCurrentSnackBar();
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 700));
+  await tester.pumpAndSettle();
 }
 
-class _TestUpdateController extends UpdateController {
-  void emit(UpdateState next) {
-    state = next;
+class _UpdateRepository extends Fake implements UpdateRepository {
+  _UpdateRepository(this.failure);
+
+  final StateError? failure;
+
+  @override
+  Future<UpdateCheckResult> checkForUpdates({
+    required UpdateVersion currentVersion,
+  }) async {
+    final error = failure;
+    if (error != null) throw error;
+    return const UpdateCheckResult.latest();
   }
 }

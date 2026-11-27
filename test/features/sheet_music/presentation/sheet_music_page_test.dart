@@ -720,14 +720,11 @@ void main() {
       expect(
         find.ancestor(
           of: find.text('已保存 2 页到相册'),
-          matching: find.byType(SnackBar),
+          matching: find.byType(ToastificationTheme),
         ),
         findsOneWidget,
       );
       expect(readerBuilds, 0);
-      ScaffoldMessenger.of(
-        rootNavigatorKey.currentContext!,
-      ).removeCurrentSnackBar();
       toastification.dismissAll(delayForAnimation: false);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
@@ -772,27 +769,18 @@ void main() {
       await tester.tap(find.text('保存当前页'));
       await tester.pumpAndSettle();
       expect(downloads.pages, [1]);
-      final fullscreenRoute = ModalRoute.of(
-        tester.element(find.byKey(const ValueKey('sheet-fullscreen-pager'))),
+      expect(
+        find.byKey(const ValueKey('sheet-fullscreen-pager')),
+        findsOneWidget,
       );
-      final activeMessage = find
-          .byWidgetPredicate((widget) => widget is SnackBar)
-          .evaluate()
-          .where((element) => ModalRoute.of(element) == fullscreenRoute);
-      expect(activeMessage, hasLength(1));
       expect(
         find.descendant(
-          of: find.byElementPredicate(
-            (element) => identical(element, activeMessage.single),
-          ),
+          of: find.byType(ToastificationTheme),
           matching: find.text('已保存 1 页到相册'),
         ),
         findsOneWidget,
       );
       expect(find.text('已保存 1 页到相册').hitTestable(), findsOneWidget);
-      ScaffoldMessenger.of(
-        rootNavigatorKey.currentContext!,
-      ).removeCurrentSnackBar();
       toastification.dismissAll(delayForAnimation: false);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
@@ -1126,10 +1114,6 @@ Future<GoRouter> _pump(
   );
   addTearDown(router.dispose);
   addTearDown(() async {
-    final context = rootNavigatorKey.currentContext;
-    if (context != null) {
-      ScaffoldMessenger.maybeOf(context)?.removeCurrentSnackBar();
-    }
     toastification.dismissAll(delayForAnimation: false);
     await tester.pumpAndSettle();
   });

@@ -6,6 +6,7 @@ import 'package:he_music_flutter/app/config/app_ui_style.dart';
 import 'package:he_music_flutter/app/theme/app_ui_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:he_music_flutter/app/app_navigation_service.dart';
 import 'package:he_music_flutter/features/video/domain/entities/video_detail_content.dart';
 import 'package:he_music_flutter/features/video/playback/controllers/video_picture_in_picture_controller.dart';
 import 'package:he_music_flutter/features/video/playback/controllers/video_playback_controller.dart';
@@ -15,6 +16,7 @@ import 'package:he_music_flutter/features/video/playback/providers/video_playbac
 import 'package:he_music_flutter/features/video/presentation/widgets/video_fullscreen_controls.dart';
 import 'package:he_music_flutter/shared/models/he_music_models.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:toastification/toastification.dart';
 
 void main() {
   late _Factory factory;
@@ -64,6 +66,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
+        navigatorKey: rootNavigatorKey,
         theme: ThemeData.dark().copyWith(
           extensions: [
             AppUiTheme(
@@ -226,6 +229,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(factory.surface.state.rate, 1);
     expect(action('speed').hitTestable(), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ToastificationTheme),
+        matching: find.text('Unable to change setting. Please try again.'),
+      ),
+      findsOneWidget,
+    );
+    toastification.dismissAll(delayForAnimation: false);
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.tap(action('speed'));
     await tester.pumpAndSettle();
@@ -397,7 +409,7 @@ void main() {
     },
   );
 
-  testWidgets('PiP refusal restores controls and shows actionable feedback', (
+  testWidgets('PiP refusal restores controls and shows a shared toast', (
     tester,
   ) async {
     allowPip = false;
@@ -408,11 +420,18 @@ void main() {
     expect(pip.entering, isFalse);
     expect(action('pip'), findsOneWidget);
     expect(
-      find.text(
-        'Unable to open picture in picture. Check the system permission.',
-      ),
+      find
+          .descendant(
+            of: find.byType(ToastificationTheme),
+            matching: find.text(
+              'Unable to open picture in picture. Check the system permission.',
+            ),
+          )
+          .hitTestable(),
       findsOneWidget,
     );
+    toastification.dismissAll(delayForAnimation: false);
+    await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
   });
 
