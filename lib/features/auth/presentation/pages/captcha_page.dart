@@ -147,7 +147,7 @@ class _CaptchaPageState extends ConsumerState<CaptchaPage> {
       thumb: data.thumb,
       onConfirm: (dots, reset) => _verifyClick(dots, reset),
       onRefresh: _resetCaptcha,
-      onClose: () => context.pop(false),
+      onClose: () => context.pop<String>(),
     );
   }
 
@@ -167,7 +167,7 @@ class _CaptchaPageState extends ConsumerState<CaptchaPage> {
       thumbHeight: data.thumbHeight.toDouble(),
       onConfirm: (position, reset) => _verifySlide(position, reset),
       onRefresh: _resetCaptcha,
-      onClose: () => context.pop(false),
+      onClose: () => context.pop<String>(),
     );
   }
 
@@ -189,7 +189,7 @@ class _CaptchaPageState extends ConsumerState<CaptchaPage> {
       thumbHeight: data.thumbHeight.toDouble(),
       onConfirm: (position, reset) => _verifySlide(position, reset),
       onRefresh: _resetCaptcha,
-      onClose: () => context.pop(false),
+      onClose: () => context.pop<String>(),
     );
   }
 
@@ -207,7 +207,7 @@ class _CaptchaPageState extends ConsumerState<CaptchaPage> {
       angle: data.angle.toDouble(),
       onConfirm: (angle, reset) => _verifyRotate(angle, reset),
       onRefresh: _resetCaptcha,
-      onClose: () => context.pop(false),
+      onClose: () => context.pop<String>(),
     );
   }
 
@@ -337,7 +337,7 @@ class _CaptchaPageState extends ConsumerState<CaptchaPage> {
         return;
       }
       if (mounted) {
-        context.pop(result.ticket);
+        context.pop<String>(result.ticket);
       }
     } catch (error) {
       if (_isSessionExpired(error)) {
@@ -476,7 +476,7 @@ class _StatusPanel extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: AppButton.outlined(
-              onPressed: () => context.pop(false),
+              onPressed: () => context.pop<String>(),
               child: Text(cancelLabel),
             ),
           ),

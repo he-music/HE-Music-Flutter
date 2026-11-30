@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -509,7 +510,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
           .login(username: username, password: password);
       await _finishLoginFlow();
     } catch (error) {
-      if (!mounted) {
+      if (!mounted || (error is DioException && CancelToken.isCancel(error))) {
         return;
       }
       AppMessageService.showError(

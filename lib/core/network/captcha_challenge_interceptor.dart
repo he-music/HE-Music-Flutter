@@ -33,7 +33,12 @@ class CaptchaChallengeInterceptor extends Interceptor {
     }
     final ticket = await coordinator.open(challenge);
     if (ticket == null || ticket.isEmpty) {
-      handler.next(err);
+      handler.reject(
+        DioException.requestCancelled(
+          requestOptions: requestOptions,
+          reason: 'Captcha challenge dismissed',
+        ),
+      );
       return;
     }
     final body = requestOptions.data;
