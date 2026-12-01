@@ -103,6 +103,60 @@ void main() {
     );
   }
 
+  test('batch append does not cancel a pending next track', () async {
+    final h = await harness();
+    final controller = h.container.read(playerControllerProvider.notifier);
+    final pending = _waitForState(
+      h.container,
+      (s) => s.requestedTrack?.id == 'B',
+    );
+    await controller.playNext();
+    await pending;
+    await controller.appendTracks([_queue.first, _queue.last]);
+    await _waitForState(
+      h.container,
+      (s) => s.currentTrack?.id == 'B' && s.requestedTrackIndex == null,
+    );
+
+    final state = h.container.read(playerControllerProvider);
+    expect(state.queue.map((track) => track.id), ['A', 'B', 'C', 'A', 'C']);
+    expect(
+      h.handler.queue.value.map((item) => item.id),
+      state.queue.map((track) => track.id),
+    );
+    expect(h.handler.mediaItem.value?.id, 'B');
+  });
+
+  test('next track waits for an in-flight batch append', () async {
+    final h = await harness();
+    final controller = h.container.read(playerControllerProvider.notifier);
+    final gate = h.audio.holdNextQueue();
+    addTearDown(() {
+      if (!gate.release.isCompleted) gate.release.complete();
+    });
+    final append = controller.appendTracks([_queue.first, _queue.last]);
+    await gate.entered.future.timeout(const Duration(seconds: 3));
+    var nextDispatched = false;
+    final next = controller.playNext().then((_) => nextDispatched = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(nextDispatched, isFalse);
+
+    gate.release.complete();
+    await append;
+    await next;
+    await _waitForState(
+      h.container,
+      (s) => s.currentTrack?.id == 'B' && s.requestedTrackIndex == null,
+    );
+    expect(h.handler.queue.value.map((item) => item.id), [
+      'A',
+      'B',
+      'C',
+      'A',
+      'C',
+    ]);
+  });
+
   for (final next in [true, false]) {
     test(
       'real ${next ? 'next' : 'previous'} pending and debounced load finish before source reorder',

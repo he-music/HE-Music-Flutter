@@ -252,6 +252,7 @@ void main() {
     await tester.tap(find.text('Add to Queue'));
     await tester.pumpAndSettle();
 
+    expect(_TestPlayerController.appendCallCount, 1);
     expect(
       _TestPlayerController.appendedTracks
           .map((track) => track.title)
@@ -272,11 +273,13 @@ class _TestPlayerController extends PlayerController {
   static int replaceQueueCallCount = 0;
   static List<PlayerTrack> lastReplacedQueue = <PlayerTrack>[];
   static List<PlayerTrack> appendedTracks = <PlayerTrack>[];
+  static int appendCallCount = 0;
 
   static void reset() {
     replaceQueueCallCount = 0;
     lastReplacedQueue = <PlayerTrack>[];
     appendedTracks = <PlayerTrack>[];
+    appendCallCount = 0;
   }
 
   @override
@@ -301,9 +304,13 @@ class _TestPlayerController extends PlayerController {
   }
 
   @override
-  Future<void> appendTrack(PlayerTrack track) async {
-    appendedTracks = <PlayerTrack>[...appendedTracks, track];
-    state = PlayerPlaybackState.initial(<PlayerTrack>[...state.queue, track]);
+  Future<void> appendTracks(List<PlayerTrack> tracks) async {
+    appendCallCount += 1;
+    appendedTracks.addAll(tracks);
+    state = PlayerPlaybackState.initial(<PlayerTrack>[
+      ...state.queue,
+      ...tracks,
+    ]);
   }
 
   void replaceCurrentTrack(PlayerTrack track) {

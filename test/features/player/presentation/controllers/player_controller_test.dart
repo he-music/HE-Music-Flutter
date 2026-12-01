@@ -19,9 +19,12 @@ import 'package:he_music_flutter/core/audio/he_audio_handler.dart';
 import 'package:he_music_flutter/features/online/data/online_api_client.dart';
 import 'package:he_music_flutter/features/player/data/providers/player_progress_providers.dart';
 import 'package:he_music_flutter/features/player/data/datasources/player_queue_data_source.dart';
+import 'package:he_music_flutter/features/player/data/providers/player_queue_providers.dart'
+    show playerQueueDataSourceProvider;
 import 'package:he_music_flutter/features/player/presentation/providers/player_history_provider.dart';
 import 'package:he_music_flutter/features/player/domain/entities/player_history_item.dart';
 import 'package:he_music_flutter/features/player/domain/entities/player_play_mode.dart';
+import 'package:he_music_flutter/features/player/domain/entities/player_queue_snapshot.dart';
 import 'package:he_music_flutter/features/player/domain/entities/player_queue_source.dart';
 import 'package:he_music_flutter/features/player/domain/entities/player_track.dart';
 import 'package:he_music_flutter/features/player/presentation/providers/player_audio_provider.dart';
@@ -39,6 +42,191 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
+
+  test(
+    'append 100 tracks with one queue sync and one persisted snapshot',
+    () async {
+      final audio = _SourceReorderAudioPlayerPort();
+      final store = _CountingQueueDataSource();
+      final container = ProviderContainer(
+        overrides: [
+          appConfigProvider.overrideWith(_TestAppConfigController.new),
+          audioPlayerPortProvider.overrideWithValue(audio),
+          playerQueueDataSourceProvider.overrideWithValue(store),
+        ],
+      );
+      addTearDown(audio.dispose);
+      addTearDown(container.dispose);
+      final controller = container.read(playerControllerProvider.notifier);
+      PlayerTrack track(int n) => PlayerTrack(
+        id: 'track-$n',
+        title: 'Track $n',
+        path: '/fixtures/$n.wav',
+        platform: 'local',
+      );
+      final existing = List.generate(100, track);
+      final additions = [
+        existing[49].copyWith(title: 'Duplicate'),
+        ...List.generate(99, (index) => track(100 + index)),
+      ];
+      await controller.replaceQueue(existing, startIndex: 49, autoplay: false);
+      await controller.setPlayMode(PlayerPlayMode.shuffle);
+      audio.emitPlaying(true);
+      audio.emitPosition(Duration.zero);
+      audio.emitPosition(const Duration(seconds: 23));
+      audio.emitBufferedPosition(const Duration(seconds: 45));
+      await Future<void>.delayed(Duration.zero);
+      final syncs = audio.setQueueCallCount;
+      final saves = store.saveCount;
+      final plays = audio.playCallCount;
+      final pauses = audio.pauseCalls;
+      final seeks = audio.seekPositions.length;
+      final before = container.read(playerControllerProvider);
+
+      await controller.appendTracks(additions);
+
+      expect(audio.setQueueCallCount - syncs, 1);
+      expect(store.saveCount - saves, 1);
+      expect(audio.lastSetQueueForceReloadCurrent, isFalse);
+      expect(audio.playCallCount, plays);
+      expect(audio.pauseCalls, pauses);
+      expect(audio.seekPositions, hasLength(seeks));
+      final after = container.read(playerControllerProvider);
+      expect(after.currentTrack, same(before.currentTrack));
+      expect(after.currentIndex, 49);
+      expect(after.position, const Duration(seconds: 23));
+      expect(after.bufferedPosition, const Duration(seconds: 45));
+      expect(after.isPlaying, isTrue);
+      expect(after.playMode, PlayerPlayMode.shuffle);
+      final expected = [
+        ...existing,
+        ...additions,
+      ].map((track) => (track.id, track.title));
+      expect(
+        audio.lastQueueTracks.map((track) => (track.id, track.title)),
+        expected,
+      );
+      final restored = (await store.readQueue())!;
+      expect(restored.currentIndex, 49);
+      expect(restored.playMode, PlayerPlayMode.shuffle);
+      expect(restored.queue.map((track) => (track.id, track.title)), expected);
+    },
+  );
+
+  test('empty batch is a no-op and first batch stays paused', () async {
+    final audio = _FakeAudioPlayerPort();
+    final store = _CountingQueueDataSource();
+    final container = ProviderContainer(
+      overrides: [
+        appConfigProvider.overrideWith(_TestAppConfigController.new),
+        audioPlayerPortProvider.overrideWithValue(audio),
+        playerQueueDataSourceProvider.overrideWithValue(store),
+      ],
+    );
+    addTearDown(audio.dispose);
+    addTearDown(container.dispose);
+    final controller = container.read(playerControllerProvider.notifier);
+    await controller.appendTracks(const []);
+    expect(audio.setQueueCallCount, 0);
+    expect(store.saveCount, 0);
+    await controller.appendTracks(_buildQueue());
+    expect(audio.setQueueCallCount, 1);
+    expect(store.saveCount, 1);
+    expect(audio.playCallCount, 0);
+    expect(container.read(playerControllerProvider).isPlaying, isFalse);
+    expect((await store.readQueue())!.queue.map((track) => track.id), [
+      'song-1',
+      'song-2',
+    ]);
+  });
+
+  test(
+    'append a batch exits radio and restores the previous play mode',
+    () async {
+      final audio = _SourceReorderAudioPlayerPort();
+      final container = ProviderContainer(
+        overrides: [
+          appConfigProvider.overrideWith(_TestAppConfigController.new),
+          audioPlayerPortProvider.overrideWithValue(audio),
+        ],
+      );
+      addTearDown(audio.dispose);
+      addTearDown(container.dispose);
+      final controller = container.read(playerControllerProvider.notifier);
+      await controller.setPlayMode(PlayerPlayMode.shuffle);
+      final tracks = _buildQueue();
+      await controller.replaceQueue(
+        [tracks.first],
+        autoplay: false,
+        isRadioMode: true,
+        currentRadioId: 'radio',
+        currentRadioPlatform: 'qq',
+      );
+      expect(
+        container.read(playerControllerProvider).playMode,
+        PlayerPlayMode.sequence,
+      );
+      await controller.appendTracks(tracks);
+      final state = container.read(playerControllerProvider);
+      expect(state.isRadioMode, isFalse);
+      expect(state.currentRadioId, isNull);
+      expect(state.previousPlayModeBeforeRadio, isNull);
+      expect(state.playMode, PlayerPlayMode.shuffle);
+      expect(audio.shuffleValues.last, isTrue);
+      expect(state.queue.map((track) => track.id), [
+        'song-1',
+        'song-1',
+        'song-2',
+      ]);
+    },
+  );
+
+  test(
+    'append a batch keeps the paused position across queue restore',
+    () async {
+      ProviderContainer createContainer(_FakeAudioPlayerPort audio) {
+        final container = ProviderContainer(
+          overrides: [
+            appConfigProvider.overrideWith(_TestAppConfigController.new),
+            audioPlayerPortProvider.overrideWithValue(audio),
+          ],
+        );
+        addTearDown(audio.dispose);
+        addTearDown(container.dispose);
+        return container;
+      }
+
+      final audio = _FakeAudioPlayerPort();
+      final container = createContainer(audio);
+      final controller = container.read(playerControllerProvider.notifier);
+      final tracks = _buildQueue();
+      const position = Duration(seconds: 23);
+      await controller.replaceQueue([tracks.first], autoplay: false);
+      audio.emitPlaying(true);
+      audio.emitPosition(Duration.zero);
+      audio.emitPosition(position);
+      await Future<void>.delayed(Duration.zero);
+      await controller.togglePlayPause();
+      audio.emitPlaying(false);
+      await Future<void>.delayed(Duration.zero);
+      await controller.appendTracks([tracks.last, tracks.first]);
+      expect(container.read(playerControllerProvider).position, position);
+      expect(audio.playCallCount, 0);
+
+      final restartedAudio = _FakeAudioPlayerPort();
+      final restarted = createContainer(restartedAudio);
+      await restarted.read(playerControllerProvider.notifier).initialize();
+      final restored = restarted.read(playerControllerProvider);
+      expect(restored.queue.map((track) => track.id), [
+        'song-1',
+        'song-2',
+        'song-1',
+      ]);
+      expect(restored.position, position);
+      expect(restartedAudio.seekPositions, [position]);
+      expect(restartedAudio.playCallCount, 0);
+    },
+  );
 
   for (final currentAllowed in [true, false]) {
     test(
@@ -2277,6 +2465,38 @@ Map<String, dynamic> _trackEventMap(PlayerTrack track) {
     'sampleRate': track.sampleRate,
     'links': const <Map<String, dynamic>>[],
   };
+}
+
+class _CountingQueueDataSource extends PlayerQueueDataSource {
+  int saveCount = 0;
+
+  @override
+  Future<void> saveQueue({
+    required List<PlayerTrack> queue,
+    required int currentIndex,
+    required PlayerPlayMode playMode,
+    required bool isRadioMode,
+    String? currentRadioId,
+    String? currentRadioPlatform,
+    int? currentRadioPageIndex,
+    PlayerPlayMode? previousPlayModeBeforeRadio,
+    PlayerQueueSource? source,
+    PlayerQueueSnapshot? previousSnapshot,
+  }) {
+    saveCount += 1;
+    return super.saveQueue(
+      queue: queue,
+      currentIndex: currentIndex,
+      playMode: playMode,
+      isRadioMode: isRadioMode,
+      currentRadioId: currentRadioId,
+      currentRadioPlatform: currentRadioPlatform,
+      currentRadioPageIndex: currentRadioPageIndex,
+      previousPlayModeBeforeRadio: previousPlayModeBeforeRadio,
+      source: source,
+      previousSnapshot: previousSnapshot,
+    );
+  }
 }
 
 class _TestAppConfigController extends AppConfigController {

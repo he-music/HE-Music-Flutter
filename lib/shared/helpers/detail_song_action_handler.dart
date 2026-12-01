@@ -159,11 +159,10 @@ class DetailSongActionHandler {
       return;
     }
     final playerController = ref.read(playerControllerProvider.notifier);
-    for (final song in songs) {
-      await playerController.appendTrack(
+    await playerController.appendTracks([
+      for (final song in songs)
         _buildTrack(song: song, platformId: resolvePlatformId(song)),
-      );
-    }
+    ]);
   }
 
   Future<void> playNextSong(SongInfo song) {

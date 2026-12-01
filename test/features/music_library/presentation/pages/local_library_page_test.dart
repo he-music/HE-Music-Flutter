@@ -145,7 +145,7 @@ void main() {
   );
 
   testWidgets(
-    'multi-select appends all songs in order without overlapping queue updates',
+    'multi-select appends all selected local songs in order in one queue update',
     (tester) async {
       await tester.pumpWidget(
         _buildTestApp(controllerFactory: _PopulatedLocalLibraryController.new),
@@ -163,6 +163,7 @@ void main() {
       final player =
           container.read(playerControllerProvider.notifier)
               as _TestPlayerController;
+      expect(player.appendCallCount, 1);
       expect(player.appended.map((track) => track.path), [
         '/tmp/song-a.mp3',
         '/tmp/song-b.mp3',
@@ -432,19 +433,16 @@ class _TestPlayerController extends PlayerController {
   List<PlayerTrack> played = [];
   final appended = <PlayerTrack>[];
   final nextTracks = <PlayerTrack>[];
+  int appendCallCount = 0;
 
   @override
   Future<void> insertNextTrack(PlayerTrack track) async =>
       nextTracks.add(track);
-  bool _appending = false;
 
   @override
-  Future<void> appendTrack(PlayerTrack track) async {
-    if (_appending) throw StateError('overlapping queue updates');
-    _appending = true;
-    await Future<void>.delayed(Duration.zero);
-    appended.add(track);
-    _appending = false;
+  Future<void> appendTracks(List<PlayerTrack> tracks) async {
+    appendCallCount += 1;
+    appended.addAll(tracks);
   }
 
   @override

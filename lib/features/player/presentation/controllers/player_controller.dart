@@ -57,7 +57,7 @@ class PlayerController extends Notifier<PlayerPlaybackState>
   Completer<void>? _trackSwitchCompletion;
   ({int requestId, String trackKey, Duration duration})?
   _pendingTrackSwitchDuration;
-  Completer<void>? _sourceQueueReorderCompletion;
+  Completer<void>? _queueEditCompletion;
   Completer<void>? _manualSkipCompletion;
   int _lyricHighlightColorRequestId = 0;
   int _latestManualSkipTransitionId = -1;
@@ -540,12 +540,12 @@ class PlayerController extends Notifier<PlayerPlaybackState>
     if (state.queue.isEmpty) {
       return;
     }
-    // 分派与 pending 事件之间也要阻止来源重排；分派返回不代表加载完成。
+    // 分派与 pending 事件之间也要阻止队列编辑；分派返回不代表加载完成。
     final requestId = _beginTrackSwitchRequest();
     try {
-      final reorder = _sourceQueueReorderCompletion;
-      if (reorder != null) {
-        await reorder.future;
+      final edit = _queueEditCompletion;
+      if (edit != null) {
+        await edit.future;
       }
       if (state.queue.isEmpty) {
         return;
@@ -617,21 +617,14 @@ class PlayerController extends Notifier<PlayerPlaybackState>
     );
   }
 
-  Future<void> insertNextTrack(PlayerTrack track) async {
-    await _upsertQueueTrack(
-      track: track,
-      insertNext: true,
-      autoplayWhenQueueEmpty: true,
-    );
-  }
+  Future<void> insertNextTrack(PlayerTrack track) =>
+      _addQueueTracks([track], insertNext: true);
 
-  Future<void> appendTrack(PlayerTrack track) async {
-    await _upsertQueueTrack(
-      track: track,
-      insertNext: false,
-      autoplayWhenQueueEmpty: false,
-    );
-  }
+  Future<void> appendTrack(PlayerTrack track) => appendTracks([track]);
+
+  /// Append the selection in order without starting or replacing playback.
+  Future<void> appendTracks(List<PlayerTrack> tracks) =>
+      _addQueueTracks(tracks, insertNext: false);
 
   Future<void> removeTrackAt(int index) async {
     await _ensureInitialized();
@@ -811,13 +804,8 @@ class PlayerController extends Notifier<PlayerPlaybackState>
   }) async {
     await _ensureInitialized();
     // 被新请求取代时也会唤醒；必须重新检查最新切歌及其他来源重排。
-    while (_trackSwitchCompletion != null ||
-        _sourceQueueReorderCompletion != null ||
-        _manualSkipCompletion != null) {
-      await (_sourceQueueReorderCompletion ??
-              _trackSwitchCompletion ??
-              _manualSkipCompletion)!
-          .future;
+    while (_queueEditBlocker != null) {
+      await _queueEditBlocker!;
     }
     final indices = _queueManager.sourceReorderIndices(
       state,
@@ -829,7 +817,7 @@ class PlayerController extends Notifier<PlayerPlaybackState>
       return false;
     }
     final completion = Completer<void>();
-    _sourceQueueReorderCompletion = completion;
+    _queueEditCompletion = completion;
     try {
       final nextQueue = <PlayerTrack>[
         for (final index in indices) state.queue[index],
@@ -848,7 +836,7 @@ class PlayerController extends Notifier<PlayerPlaybackState>
       await _queueManager.persistQueueState(this);
       return true;
     } finally {
-      _sourceQueueReorderCompletion = null;
+      _queueEditCompletion = null;
       completion.complete();
     }
   }
@@ -975,9 +963,9 @@ class PlayerController extends Notifier<PlayerPlaybackState>
     final requestId = _beginTrackSwitchRequest();
     int? sessionTransitionId;
     try {
-      final reorder = _sourceQueueReorderCompletion;
-      if (reorder != null) {
-        await reorder.future;
+      final edit = _queueEditCompletion;
+      if (edit != null) {
+        await edit.future;
         _guardTrackSwitchRequest(requestId);
       }
       final index = _queueManager.safeCurrentIndex(state, state.queue.length);
@@ -1154,11 +1142,10 @@ class PlayerController extends Notifier<PlayerPlaybackState>
       _endPlaybackSession();
     }
     try {
-      // 来源重排已同步提交展示顺序，后发请求捕获的 queue/targetIndex
-      // 属于新顺序；等待音频队列同步完成后再切歌，避免旧 setQueue 晚到。
-      final reorder = _sourceQueueReorderCompletion;
-      if (reorder != null) {
-        await reorder.future;
+      // 后发切歌捕获的是编辑后的队列；等待音频队列同步完成，避免旧 setQueue 晚到。
+      final edit = _queueEditCompletion;
+      if (edit != null) {
+        await edit.future;
         _guardTrackSwitchRequest(requestId);
       }
       // 进度保存是尽力而为的后台操作，存储插件未返回时也必须能切歌。
@@ -1322,7 +1309,7 @@ class PlayerController extends Notifier<PlayerPlaybackState>
 
   int _beginTrackSwitchRequest() {
     _trackSwitchRequestId += 1;
-    // 唤醒等待旧请求的来源重排，使其改为等待最新请求。
+    // 唤醒等待旧请求的队列编辑，使其改为等待最新请求。
     _trackSwitchCompletion?.complete();
     _trackSwitchCompletion = Completer<void>();
     return _trackSwitchRequestId;
@@ -1692,7 +1679,7 @@ class PlayerController extends Notifier<PlayerPlaybackState>
     if (transitionId > _settledManualSkipTransitionId) {
       _settledManualSkipTransitionId = transitionId;
     }
-    // 只有最新 manual intent 的正式提交/清除才能释放来源排序。
+    // 只有最新 manual intent 的正式提交/清除才能释放队列编辑。
     if (settlesPending) {
       final completion = _manualSkipCompletion;
       _manualSkipCompletion = null;
@@ -1960,19 +1947,24 @@ class PlayerController extends Notifier<PlayerPlaybackState>
     return normalized;
   }
 
-  Future<void> _upsertQueueTrack({
-    required PlayerTrack track,
+  Future<void>? get _queueEditBlocker =>
+      (_queueEditCompletion ?? _trackSwitchCompletion ?? _manualSkipCompletion)
+          ?.future;
+
+  Future<void> _addQueueTracks(
+    List<PlayerTrack> tracks, {
     required bool insertNext,
-    required bool autoplayWhenQueueEmpty,
   }) async {
+    if (tracks.isEmpty) return;
+    final additions = List<PlayerTrack>.of(tracks);
     await _ensureInitialized();
+    // setQueue 会取消待处理的手动切歌，先等待切歌提交或回滚。
+    while (_queueEditBlocker != null) {
+      await _queueEditBlocker!;
+    }
     final currentQueue = state.queue;
     if (currentQueue.isEmpty) {
-      await replaceQueue(
-        <PlayerTrack>[track],
-        startIndex: PlayerQueueManager.defaultQueueIndex,
-        autoplay: autoplayWhenQueueEmpty,
-      );
+      await replaceQueue(additions, autoplay: insertNext);
       return;
     }
     final currentIndex = _queueManager.safeCurrentIndex(
@@ -1980,33 +1972,49 @@ class PlayerController extends Notifier<PlayerPlaybackState>
       currentQueue.length,
     );
     final nextQueue = <PlayerTrack>[...currentQueue];
-    if (insertNext) {
-      final targetIndex = (currentIndex + 1).clamp(0, nextQueue.length);
-      nextQueue.insert(targetIndex, track);
-    } else {
-      nextQueue.add(track);
-    }
-    state = state.copyWith(
-      queue: nextQueue,
-      currentIndex: currentIndex,
-      playMode: _queueManager.resolveNextPlayMode(state, isRadioMode: false),
-      isRadioMode: false,
-      clearQueueSource: true,
-      clearCurrentRadioId: true,
-      clearCurrentRadioPlatform: true,
-      clearCurrentRadioPageIndex: true,
-      clearPreviousPlayModeBeforeRadio: true,
-      clearError: true,
+    nextQueue.insertAll(
+      insertNext ? currentIndex + 1 : nextQueue.length,
+      additions,
     );
-    await _execute(() async {
-      await _audioPlayer.setQueue(
-        nextQueue.map(_toAudioTrack).toList(growable: false),
-        initialIndex: currentIndex,
-        forceReloadCurrent: false,
+    final completion = Completer<void>();
+    _queueEditCompletion = completion;
+    try {
+      state = state.copyWith(
+        queue: nextQueue,
+        currentIndex: currentIndex,
+        playMode: _queueManager.resolveNextPlayMode(state, isRadioMode: false),
+        isRadioMode: false,
+        clearQueueSource: true,
+        clearCurrentRadioId: true,
+        clearCurrentRadioPlatform: true,
+        clearCurrentRadioPageIndex: true,
+        clearPreviousPlayModeBeforeRadio: true,
+        clearError: true,
       );
-      await _applyPlayMode(state.playMode);
-    });
-    await _queueManager.persistQueueState(this);
+      await _execute(() async {
+        await _audioPlayer.setQueue(
+          nextQueue.map(_toAudioTrack).toList(growable: false),
+          initialIndex: currentIndex,
+          forceReloadCurrent: false,
+        );
+        await _applyPlayMode(state.playMode);
+      });
+      // 队列摘要变化后，用新队列关联当前进度；不阻塞后续播放操作。
+      if (state.position > Duration.zero) {
+        unawaited(
+          _progressManager.persistTrackProgress(
+            callback: this,
+            track: state.currentTrack,
+            position: state.position,
+            force: true,
+          ),
+        );
+      }
+      await _queueManager.persistQueueState(this);
+    } finally {
+      _queueEditCompletion = null;
+      completion.complete();
+    }
   }
 
   Future<void> playHistoryItem(PlayerHistoryItem item) async {

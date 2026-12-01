@@ -176,9 +176,7 @@ class _LocalLibraryPageState extends ConsumerState<LocalLibraryPage> {
               try {
                 final tracks = await localSongsToTracks(ref, songs);
                 if (!mounted) return;
-                for (final track in tracks) {
-                  await player.appendTrack(track);
-                }
+                await player.appendTracks(tracks);
               } catch (_) {
                 AppMessageService.showError(
                   AppI18n.tByLocaleCode(localeCode, 'local.queue_failed'),
