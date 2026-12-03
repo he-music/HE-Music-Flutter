@@ -9,6 +9,7 @@ import 'package:he_music_flutter/app/theme/skin/app_skin_background.dart';
 import 'package:he_music_flutter/app/theme/skin/app_skin_models.dart';
 import 'package:he_music_flutter/app/theme/skins/forest_sanctuary_skin.dart';
 import 'package:he_music_flutter/app/theme/skins/orbital_observatory_skin.dart';
+import 'package:he_music_flutter/app/theme/skins/prism_rain_skin.dart';
 import 'package:he_music_flutter/app/theme/skins/tidal_sanctuary_skin.dart';
 import 'package:rive/rive.dart' as rive;
 
@@ -17,6 +18,7 @@ void main() {
     forestSanctuarySkin(),
     tidalSanctuarySkin(),
     orbitalObservatorySkin(),
+    prismRainSkin(),
   ]) {
     for (final brightness in Brightness.values) {
       testWidgets(
@@ -30,6 +32,7 @@ void main() {
             'forest_sanctuary' => 'Forest',
             'tidal_sanctuary' => 'Tidal',
             'orbital_observatory' => 'Orbital',
+            'prism_rain' => 'PrismRain',
             _ => throw StateError('Missing artboard prefix'),
           };
           final descriptor =

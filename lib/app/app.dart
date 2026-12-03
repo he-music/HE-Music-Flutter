@@ -23,8 +23,8 @@ import 'startup/app_startup_provider.dart';
 import 'startup/app_auto_update_gate.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_ui_theme.dart';
-import 'theme/skin/app_skin_background.dart';
 import 'theme/skin/app_skin_registry.dart';
+import 'theme/skin/app_skin_scene.dart';
 
 class HeMusicApp extends ConsumerWidget {
   const HeMusicApp({super.key, this.enableStartupGateInTests = false});
@@ -91,15 +91,10 @@ class HeMusicApp extends ConsumerWidget {
             : content;
         final startupGated = _AppStartupGate(child: startupChild);
         final gated = enableStartupGates ? startupGated : content;
-        final skinned = Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            AppSkinBackgroundLayer(
-              skin: skin,
-              enableAnimation: appConfig.enableSkinAnimation,
-            ),
-            gated,
-          ],
+        final skinned = AppSkinScene(
+          skin: skin,
+          enableAnimation: appConfig.enableSkinAnimation,
+          child: gated,
         );
         final overlayChild = AnnotatedRegion<SystemUiOverlayStyle>(
           value: AppTheme.systemOverlayStyleForBrightness(

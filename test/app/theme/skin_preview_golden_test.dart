@@ -16,8 +16,8 @@ import 'package:he_music_flutter/app/config/app_theme_mode.dart';
 import 'package:he_music_flutter/app/router/app_router.dart';
 import 'package:he_music_flutter/app/router/app_routes.dart';
 import 'package:he_music_flutter/app/theme/app_theme.dart';
-import 'package:he_music_flutter/app/theme/skin/app_skin_background.dart';
 import 'package:he_music_flutter/app/theme/skin/app_skin_registry.dart';
+import 'package:he_music_flutter/app/theme/skin/app_skin_scene.dart';
 import 'package:he_music_flutter/features/home/domain/entities/recommend_song_list_info.dart';
 import 'package:he_music_flutter/features/home/domain/entities/recommend_song_list_request.dart';
 import 'package:he_music_flutter/features/home/domain/entities/recommend_song_list_state.dart';
@@ -58,6 +58,95 @@ final _previewHomePageFeatures =
 const _previewLongList = bool.fromEnvironment('MINI_PLAYER_PREVIEW_LONG_LIST');
 // 预览基准图在 macOS 生成；Linux 渲染存在稳定像素差异，不做逐像素比较。
 void main() {
+  testWidgets('export prism rain interactions', (tester) async {
+    await tester.runAsync(() => _loadPreviewFonts(useSystemCjk: true));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    addTearDown(tester.view.reset);
+    const directory = 'build/prism-rain/interactions';
+    final router = createAppRouter(AppRoutes.home);
+    await tester.pumpWidget(
+      _buildPreviewApp(
+        router,
+        Brightness.dark,
+        AppSkinRegistry.prismRainId,
+        longList: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _pumpUntilWallpaperDecoded(tester);
+    for (var frame = 0; frame < 32; frame++) {
+      if (frame == 4) await tester.tapAt(const Offset(345, 204));
+      await tester.pump(const Duration(microseconds: 33333));
+      await _saveCupertinoPreview(
+        tester,
+        'frame-$frame',
+        directory: '$directory/scene-tap',
+      );
+    }
+    final nav = find.byType(NavigationBar);
+    final navBounds = tester.getRect(nav);
+    final bottomPress = await tester.startGesture(
+      Offset(navBounds.left + navBounds.width / 2, navBounds.top + 29),
+    );
+    for (var frame = 0; frame < 32; frame++) {
+      if (frame == 5) await bottomPress.up();
+      await tester.pump(const Duration(microseconds: 33333));
+      await _saveCupertinoPreview(
+        tester,
+        'frame-$frame',
+        directory: '$directory/nav',
+      );
+    }
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      AppRoutes.collection,
+    );
+    router.go(AppRoutes.home);
+    await tester.pumpAndSettle();
+    final list = find.byType(CustomScrollView).first;
+    final scroll = await tester.startGesture(tester.getCenter(list));
+    for (var frame = 0; frame < 32; frame++) {
+      if (frame >= 4 && frame <= 15) await scroll.moveBy(const Offset(0, -16));
+      if (frame == 16) await scroll.up();
+      await tester.pump(const Duration(microseconds: 33333));
+      if (frame == 10) {
+        // Prove notifications from this real shell route reach the scene.
+        final layer = find.byWidgetPredicate(
+          (widget) =>
+              widget is RepaintBoundary &&
+              widget.child?.key == const ValueKey('prism-rain-scroll-depth'),
+        );
+        final boundary = tester.renderObject<RenderRepaintBoundary>(layer);
+        final visible = await tester.runAsync(() async {
+          final image = await boundary.toImage();
+          try {
+            final rgba = (await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            ))!;
+            for (var offset = 3; offset < rgba.lengthInBytes; offset += 4) {
+              if (rgba.getUint8(offset) > 0) return true;
+            }
+            return false;
+          } finally {
+            image.dispose();
+          }
+        });
+        expect(visible, isTrue);
+      }
+      await _saveCupertinoPreview(
+        tester,
+        'frame-$frame',
+        directory: '$directory/scroll',
+      );
+    }
+
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    router.dispose();
+  }, skip: true);
   const miniPlayerPreviewDirectory = String.fromEnvironment(
     'MINI_PLAYER_PREVIEW_DIR',
   );
@@ -150,6 +239,7 @@ void main() {
       AppSkinRegistry.tidalSanctuaryId,
       AppSkinRegistry.starlitMelodyId,
       AppSkinRegistry.citySoundCreatorId,
+      AppSkinRegistry.prismRainId,
     ]) {
       for (final style in AppUiStyle.values) {
         for (final brightness in Brightness.values) {
@@ -287,87 +377,117 @@ void main() {
       }
     }
   }, skip: true); // 仅在显式 --run-skipped 导出时写入资源。
+  testWidgets('export prism rain skin selection previews', (tester) async {
+    await tester.runAsync(_loadPreviewFonts);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = _previewSize;
+    addTearDown(tester.view.reset);
+    for (final brightness in Brightness.values) {
+      final router = createAppRouter(AppRoutes.home);
+      await tester.pumpWidget(
+        _buildPreviewApp(router, brightness, AppSkinRegistry.prismRainId),
+      );
+      await tester.pumpAndSettle();
+      await _pumpUntilWallpaperDecoded(tester);
+      expect(tester.takeException(), isNull);
+      await _saveCupertinoPreview(
+        tester,
+        'preview_${brightness.name}',
+        directory: 'assets/skins/prism_rain',
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      router.dispose();
+    }
+  }, skip: true);
   for (final motionSkinId in [
     AppSkinRegistry.forestSanctuaryId,
     AppSkinRegistry.tidalSanctuaryId,
     AppSkinRegistry.orbitalObservatoryId,
+    AppSkinRegistry.prismRainId,
   ]) {
-    final forest = motionSkinId == AppSkinRegistry.forestSanctuaryId;
-    final orbital = motionSkinId == AppSkinRegistry.orbitalObservatoryId;
-    final motionPreviewDirectory = orbital
-        ? '.artifacts/orbital-observatory/motion'
-        : forest
-        ? const String.fromEnvironment(
-            'FOREST_MOTION_PREVIEW_DIR',
-            defaultValue: '.artifacts/forest-sanctuary/motion',
-          )
-        : const String.fromEnvironment(
-            'TIDAL_MOTION_PREVIEW_DIR',
-            defaultValue: '.artifacts/tidal-sanctuary/motion',
-          );
+    final (name, motionPreviewDirectory, skip) = switch (motionSkinId) {
+      AppSkinRegistry.forestSanctuaryId => (
+        'forest',
+        const String.fromEnvironment(
+          'FOREST_MOTION_PREVIEW_DIR',
+          defaultValue: '.artifacts/forest-sanctuary/motion',
+        ),
+        !const bool.hasEnvironment('FOREST_MOTION_PREVIEW_DIR'),
+      ),
+      AppSkinRegistry.tidalSanctuaryId => (
+        'tidal',
+        const String.fromEnvironment(
+          'TIDAL_MOTION_PREVIEW_DIR',
+          defaultValue: '.artifacts/tidal-sanctuary/motion',
+        ),
+        !const bool.hasEnvironment('TIDAL_MOTION_PREVIEW_DIR'),
+      ),
+      AppSkinRegistry.orbitalObservatoryId => (
+        'orbital',
+        '.artifacts/orbital-observatory/motion',
+        true,
+      ),
+      AppSkinRegistry.prismRainId => (
+        'prism rain',
+        'build/prism-rain/motion',
+        true,
+      ),
+      _ => throw StateError('No motion preview for $motionSkinId'),
+    };
     for (final brightness in Brightness.values) {
-      testWidgets(
-        'export ${orbital
-            ? 'orbital'
-            : forest
-            ? 'forest'
-            : 'tidal'} ambient motion ${brightness.name}',
-        (tester) async {
-          await tester.runAsync(() => _loadPreviewFonts(useSystemCjk: true));
-          tester.view.devicePixelRatio = 1;
-          tester.view.physicalSize = const Size(390, 844);
-          tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
-          tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
-          addTearDown(tester.view.reset);
-          final router = createAppRouter(AppRoutes.home);
-          await tester.pumpWidget(
-            _buildPreviewApp(
-              router,
-              brightness,
-              motionSkinId,
-              localeCode: 'zh',
-              enableSkinAnimation: true,
-            ),
+      testWidgets('export $name ambient motion ${brightness.name}', (
+        tester,
+      ) async {
+        await tester.runAsync(() => _loadPreviewFonts(useSystemCjk: true));
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+        tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+        addTearDown(tester.view.reset);
+        final router = createAppRouter(AppRoutes.home);
+        await tester.pumpWidget(
+          _buildPreviewApp(
+            router,
+            brightness,
+            motionSkinId,
+            localeCode: 'zh',
+            enableSkinAnimation: true,
+          ),
+        );
+        await _pumpUntilWallpaperDecoded(tester);
+        final riveFinder = find.byKey(const ValueKey('app-skin-rive-widget'));
+        for (
+          var attempt = 0;
+          attempt < 150 && riveFinder.evaluate().isEmpty;
+          attempt++
+        ) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
           );
-          await _pumpUntilWallpaperDecoded(tester);
-          final riveFinder = find.byKey(const ValueKey('app-skin-rive-widget'));
-          for (
-            var attempt = 0;
-            attempt < 150 && riveFinder.evaluate().isEmpty;
-            attempt++
-          ) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 20)),
-            );
-            await tester.pump(const Duration(milliseconds: 16));
-          }
-          expect(riveFinder, findsOneWidget);
-          for (var frame = 0; frame < 240; frame++) {
-            await tester.pump(const Duration(microseconds: 33333));
-            expect(tester.takeException(), isNull);
-            await _saveCupertinoPreview(
-              tester,
-              'frame-$frame',
-              directory: brightness == Brightness.dark
-                  ? motionPreviewDirectory
-                  : '$motionPreviewDirectory-day',
-            );
-          }
-          await tester.pumpWidget(const SizedBox.shrink());
-          router.dispose();
-        },
-        skip: orbital
-            ? true
-            : forest
-            ? !const bool.hasEnvironment('FOREST_MOTION_PREVIEW_DIR')
-            : !const bool.hasEnvironment('TIDAL_MOTION_PREVIEW_DIR'),
-      );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(riveFinder, findsOneWidget);
+        for (var frame = 0; frame < 240; frame++) {
+          await tester.pump(const Duration(microseconds: 33333));
+          expect(tester.takeException(), isNull);
+          await _saveCupertinoPreview(
+            tester,
+            'frame-$frame',
+            directory: brightness == Brightness.dark
+                ? motionPreviewDirectory
+                : '$motionPreviewDirectory-day',
+          );
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        router.dispose();
+      }, skip: skip);
     }
   }
   for (final sceneSkinId in [
     AppSkinRegistry.forestSanctuaryId,
     AppSkinRegistry.tidalSanctuaryId,
     AppSkinRegistry.orbitalObservatoryId,
+    AppSkinRegistry.prismRainId,
   ]) {
     const configuredSkin = String.fromEnvironment('SCENE_PREVIEW_SKIN');
     if (configuredSkin.isNotEmpty && configuredSkin != sceneSkinId) continue;
@@ -377,6 +497,8 @@ void main() {
     );
     final roomPreviewDirectory = configuredDirectory.isNotEmpty
         ? configuredDirectory
+        : sceneSkinId == AppSkinRegistry.prismRainId
+        ? 'build/prism-rain/previews'
         : '.artifacts/${sceneSkinId.replaceAll('_', '-')}/previews';
     testWidgets(
       'export immersive skin scenes for $previewSkinId',
@@ -580,6 +702,12 @@ void main() {
           assetDirectory: 'orbital_observatory',
           hasWallpaper: true,
         ),
+        (
+          name: 'prism rain',
+          skinId: AppSkinRegistry.prismRainId,
+          assetDirectory: 'prism_rain',
+          hasWallpaper: true,
+        ),
       ];
 
   for (final previewCase in previewCases) {
@@ -766,6 +894,7 @@ Widget _buildPreviewApp(
   bool showContentBackground = false,
   String? localeCode,
   bool enableSkinAnimation = false,
+  bool longList = _previewLongList,
   double previewTextScale = 1,
 }) {
   final skin = AppSkinRegistry.builtIn(
@@ -849,7 +978,9 @@ Widget _buildPreviewApp(
       ),
       appRouterProvider.overrideWithValue(router),
       playerControllerProvider.overrideWith(_PreviewPlayerController.new),
-      homePageControllerProvider.overrideWith(_PreviewHomePageController.new),
+      homePageControllerProvider.overrideWith(
+        () => _PreviewHomePageController(longList: longList),
+      ),
       recommendSongListControllerProvider.overrideWith2(
         (_) => _PreviewRecommendSongListController(),
       ),
@@ -879,15 +1010,10 @@ Widget _buildPreviewApp(
         ).copyWith(textScaler: TextScaler.linear(previewTextScale)),
         child: RepaintBoundary(
           key: _previewKey,
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              AppSkinBackgroundLayer(
-                skin: skin,
-                enableAnimation: enableSkinAnimation,
-              ),
-              child ?? const SizedBox.shrink(),
-            ],
+          child: AppSkinScene(
+            skin: skin,
+            enableAnimation: enableSkinAnimation,
+            child: child ?? const SizedBox.shrink(),
           ),
         ),
       ),
@@ -1001,6 +1127,10 @@ class _PreviewRecommendSongListController extends RecommendSongListController {
 }
 
 class _PreviewHomePageController extends HomePageController {
+  _PreviewHomePageController({required this.longList});
+
+  final bool longList;
+
   @override
   HomePageState build() {
     return HomePageState(
@@ -1035,7 +1165,7 @@ class _PreviewHomePageController extends HomePageController {
             sectionType: HomeSectionType.newSongs,
             resourceType: HomeResourceType.song,
             title: '新歌速递',
-            songs: _previewSongs(),
+            songs: _previewSongs(longList: longList),
           ),
         ],
       ),
@@ -1077,13 +1207,13 @@ class _PreviewSearchPlaceholderController
   }
 }
 
-List<SongInfo> _previewSongs() {
+List<SongInfo> _previewSongs({bool longList = _previewLongList}) {
   const tracks = [
     ('城市回声', '林诺', '信号房间'),
     ('玻璃天台', '周河', '城市碎片'),
     ('低频大厅', '森', '凌晨之后'),
   ];
-  return List.generate(_previewLongList ? 24 : 3, (index) {
+  return List.generate(longList ? 24 : 3, (index) {
     final track = tracks[index % tracks.length];
     return _song('track-${index + 1}', track.$1, track.$2, track.$3);
   });

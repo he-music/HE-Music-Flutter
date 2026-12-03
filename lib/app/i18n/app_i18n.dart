@@ -495,6 +495,9 @@ abstract final class AppI18n {
       'settings.skin.orbital_observatory.name': '近地轨道 · 极光',
       'settings.skin.orbital_observatory.description':
           '悬浮于地球上空，俯瞰云海、城市灯火与大气边缘的极光。',
+      'settings.skin.prism_rain.name': '棱镜雨巷',
+      'settings.skin.prism_rain.description':
+          '经过一间雨中的唱片店。晨光落在湿漉漉的石板上，入夜后，连雨滴都染上霓虹。',
       'settings.skin.custom.name': '自定义皮肤',
       'settings.skin.custom.description': '使用个人图片生成的亮暗背景与主题色',
       'settings.skin.custom.create': '创建自定义皮肤',
@@ -1655,6 +1658,9 @@ abstract final class AppI18n {
       'settings.skin.orbital_observatory.name': 'Low Earth Orbit · Aurora',
       'settings.skin.orbital_observatory.description':
           'Float above Earth, overlooking sculpted clouds, city lights, and aurora along the atmosphere.',
+      'settings.skin.prism_rain.name': 'Prism Rain',
+      'settings.skin.prism_rain.description':
+          'Pass a record shop in the rain. Morning light pools on the cobbles; by night, even the raindrops catch the neon.',
       'settings.skin.custom.name': 'Custom Skin',
       'settings.skin.custom.description':
           'Light and dark backgrounds generated from your image',

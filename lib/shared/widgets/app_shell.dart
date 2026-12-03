@@ -8,7 +8,9 @@ import '../../../app/i18n/app_i18n.dart';
 import '../../../app/router/app_routes.dart';
 import '../../../app/theme/app_ui_theme.dart';
 import '../../../app/theme/skin/app_skin_icon.dart';
+import '../../../app/theme/skin/app_skin_input.dart';
 import '../../../app/theme/skin/app_skin_models.dart';
+import '../../../app/theme/skin/prism_rain_scroll_depth.dart';
 import '../constants/layout_tokens.dart';
 import '../../../features/player/presentation/widgets/mini_player_bar.dart';
 import 'app_bottom_navigation_bar.dart';
@@ -118,7 +120,11 @@ class _AppShellState extends ConsumerState<AppShell> {
           TargetPlatform.iOS || TargetPlatform.android => double.infinity,
           _ => LayoutTokens.maxContentWidth,
         },
-        child: widget.child ?? navigationShell!,
+        child: AppSkinInputSurface(
+          child: PrismRainScrollContent(
+            child: widget.child ?? navigationShell!,
+          ),
+        ),
       ),
       miniPlayer: AppContentWidth(
         maxWidth: LayoutTokens.miniPlayerMaxWidth,

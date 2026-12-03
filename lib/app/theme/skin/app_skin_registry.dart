@@ -7,6 +7,7 @@ import '../skins/classic_skin.dart';
 import '../skins/custom_image_skin.dart';
 import '../skins/forest_sanctuary_skin.dart';
 import '../skins/orbital_observatory_skin.dart';
+import '../skins/prism_rain_skin.dart';
 import '../skins/starlit_melody_skin.dart';
 import '../skins/tidal_sanctuary_skin.dart';
 import 'app_skin_models.dart';
@@ -23,6 +24,7 @@ class AppSkinRegistry {
       forestSanctuarySkin(),
       tidalSanctuarySkin(),
       orbitalObservatorySkin(),
+      prismRainSkin(),
     ]);
   }
 
@@ -37,6 +39,7 @@ class AppSkinRegistry {
       forestSanctuarySkin(),
       tidalSanctuarySkin(),
       orbitalObservatorySkin(),
+      prismRainSkin(),
       if (customSkin != null) customImageSkin(customSkin),
     ]);
   }
@@ -47,6 +50,7 @@ class AppSkinRegistry {
   static const String forestSanctuaryId = 'forest_sanctuary';
   static const String tidalSanctuaryId = 'tidal_sanctuary';
   static const String orbitalObservatoryId = 'orbital_observatory';
+  static const String prismRainId = 'prism_rain';
   static const String customImageId = 'custom_image';
   static const Set<String> builtInIds = <String>{
     classicId,
@@ -55,6 +59,7 @@ class AppSkinRegistry {
     forestSanctuaryId,
     tidalSanctuaryId,
     orbitalObservatoryId,
+    prismRainId,
   };
 
   final Map<String, AppSkinPackage> _skins;

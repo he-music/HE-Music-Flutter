@@ -36,7 +36,7 @@ abstract final class AppTheme {
     AppUiStyle uiStyle = AppUiStyle.material,
   }) => _buildTheme(
     config: skin.light,
-    isClassicSkin: skin.metadata.id == 'classic',
+    skinId: skin.metadata.id,
     icons: skin.icons,
     showContentBackground: showContentBackground,
     uiStyle: uiStyle,
@@ -48,7 +48,7 @@ abstract final class AppTheme {
     AppUiStyle uiStyle = AppUiStyle.material,
   }) => _buildTheme(
     config: skin.dark,
-    isClassicSkin: skin.metadata.id == 'classic',
+    skinId: skin.metadata.id,
     icons: skin.icons,
     showContentBackground: showContentBackground,
     uiStyle: uiStyle,
@@ -68,13 +68,13 @@ abstract final class AppTheme {
 
   static ThemeData _buildTheme({
     required AppSkinBrightnessConfig config,
-    required bool isClassicSkin,
+    required String skinId,
     required AppSkinIconCatalog icons,
     required bool showContentBackground,
     required AppUiStyle uiStyle,
   }) {
     final isCupertino = uiStyle == AppUiStyle.cupertino;
-    if (isCupertino && isClassicSkin) {
+    if (isCupertino && skinId == 'classic') {
       config = _cupertinoClassicConfig(config);
     }
     final brightness = config.colorScheme.brightness;
@@ -188,6 +188,7 @@ abstract final class AppTheme {
           );
     final overlayStyle = systemOverlayStyleForBrightness(brightness);
     final skinTheme = AppSkinTheme(
+      skinId: skinId,
       config: config,
       icons: icons,
       showContentBackground: showContentBackground,

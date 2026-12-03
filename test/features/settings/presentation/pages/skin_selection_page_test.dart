@@ -113,6 +113,10 @@ void main() {
       id: AppSkinRegistry.forestSanctuaryId,
       description: '在森林里，慢慢听。手绘树影、流雾与萤光，陪你走进林间。',
     ),
+    (
+      id: AppSkinRegistry.prismRainId,
+      description: '经过一间雨中的唱片店。晨光落在湿漉漉的石板上，入夜后，连雨滴都染上霓虹。',
+    ),
   ]) {
     testWidgets('detail shows both previews and applies ${skinCase.id}', (
       tester,
@@ -126,9 +130,9 @@ void main() {
 
       await tester.pumpWidget(_buildApp(container, const SkinSelectionPage()));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(ValueKey<String>('skin-choice-${skinCase.id}')),
-      );
+      final choice = find.byKey(ValueKey<String>('skin-choice-${skinCase.id}'));
+      await tester.ensureVisible(choice);
+      await tester.tap(choice);
       await tester.pumpAndSettle();
 
       expect(
@@ -563,9 +567,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final grid = find.byKey(const ValueKey('skin-selection-grid'));
+    final prismRain = find.byKey(const ValueKey('skin-choice-prism_rain'));
+    await tester.scrollUntilVisible(
+      prismRain,
+      180,
+      scrollable: find.descendant(of: grid, matching: find.byType(Scrollable)),
+    );
+    expect(prismRain.hitTestable(), findsOneWidget);
+    final position = tester
+        .state<ScrollableState>(
+          find.descendant(of: grid, matching: find.byType(Scrollable)),
+        )
+        .position;
+    position.jumpTo(position.minScrollExtent);
+    await tester.pumpAndSettle();
     expect(
-      find.byKey(const ValueKey<String>('skin-preview-light')),
-      findsNWidgets(AppSkinRegistry.builtInIds.length),
+      find.byKey(const ValueKey<String>('skin-preview-image-classic-light')),
+      findsOneWidget,
     );
     expect(
       find.byKey(const ValueKey<String>('skin-preview-dark')),

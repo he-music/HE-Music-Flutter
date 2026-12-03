@@ -5,11 +5,13 @@ import 'app_skin_models.dart';
 @immutable
 class AppSkinTheme extends ThemeExtension<AppSkinTheme> {
   const AppSkinTheme({
+    required this.skinId,
     required this.config,
     required this.icons,
     required this.showContentBackground,
   });
 
+  final String skinId;
   final AppSkinBrightnessConfig config;
   final AppSkinIconCatalog icons;
   final bool showContentBackground;
@@ -47,11 +49,13 @@ class AppSkinTheme extends ThemeExtension<AppSkinTheme> {
 
   @override
   AppSkinTheme copyWith({
+    String? skinId,
     AppSkinBrightnessConfig? config,
     AppSkinIconCatalog? icons,
     bool? showContentBackground,
   }) {
     return AppSkinTheme(
+      skinId: skinId ?? this.skinId,
       config: config ?? this.config,
       icons: icons ?? this.icons,
       showContentBackground:
@@ -65,6 +69,7 @@ class AppSkinTheme extends ThemeExtension<AppSkinTheme> {
       return this;
     }
     return AppSkinTheme(
+      skinId: t < 0.5 ? skinId : other.skinId,
       config: AppSkinBrightnessConfig.lerp(config, other.config, t),
       icons: t < 0.5 ? icons : other.icons,
       showContentBackground: t < 0.5

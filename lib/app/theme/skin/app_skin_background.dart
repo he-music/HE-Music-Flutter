@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app_skin_asset_resolver.dart';
+import 'app_skin_input.dart';
 import 'app_skin_models.dart';
 import 'app_skin_rive_animation.dart';
 import 'app_skin_theme.dart';
@@ -29,12 +31,14 @@ class AppSkinBackgroundLayer extends StatefulWidget {
     required this.skin,
     required this.enableAnimation,
     this.assetResolver,
+    this.taps,
     super.key,
   });
 
   final AppSkinPackage skin;
   final bool enableAnimation;
   final AppSkinAssetResolver? assetResolver;
+  final ValueListenable<AppSkinSceneTap?>? taps;
 
   @override
   State<AppSkinBackgroundLayer> createState() => _AppSkinBackgroundLayerState();
@@ -147,6 +151,22 @@ class _AppSkinBackgroundLayerState extends State<AppSkinBackgroundLayer> {
                     alpha: veilOpacity,
                   ),
                 ),
+              if ((widget.taps, widget.skin.sceneInteraction) case (
+                final taps?,
+                final interaction?,
+              ))
+                FutureBuilder<MemoryImage?>(
+                  future: interaction.samplesWallpaper ? _wallpaperLoad : null,
+                  builder: (context, snapshot) => _SceneInteractionLayer(
+                    key: ValueKey(widget.skin.metadata.id),
+                    provider: interaction.samplesWallpaper
+                        ? snapshot.data
+                        : null,
+                    interaction: interaction,
+                    config: config.background,
+                    taps: taps,
+                  ),
+                ),
             ],
           ),
         ),
@@ -172,4 +192,82 @@ class _AppSkinBackgroundLayerState extends State<AppSkinBackgroundLayer> {
       bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
     );
   }
+}
+
+class _SceneInteractionLayer extends StatefulWidget {
+  const _SceneInteractionLayer({
+    required this.provider,
+    required this.interaction,
+    required this.config,
+    required this.taps,
+    super.key,
+  });
+
+  final ImageProvider? provider;
+  final AppSkinSceneInteraction interaction;
+  final AppSkinBackgroundConfig config;
+  final ValueListenable<AppSkinSceneTap?> taps;
+
+  @override
+  State<_SceneInteractionLayer> createState() => _SceneInteractionLayerState();
+}
+
+class _SceneInteractionLayerState extends State<_SceneInteractionLayer> {
+  ImageInfo? _wallpaper;
+  ImageStream? _stream;
+  late final _listener = ImageStreamListener(_onImage, onError: (_, _) {});
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _connect();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SceneInteractionLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.provider != oldWidget.provider) _connect();
+  }
+
+  void _connect() {
+    // The displayed wallpaper and the effect resolve the same provider/key.
+    final stream = widget.provider?.resolve(
+      createLocalImageConfiguration(context),
+    );
+    if (stream?.key == _stream?.key) return;
+    _stream?.removeListener(_listener);
+    _stream = stream;
+    _wallpaper?.dispose();
+    _wallpaper = null;
+    _stream?.addListener(_listener);
+  }
+
+  void _onImage(ImageInfo image, bool synchronous) {
+    _wallpaper?.dispose();
+    if (synchronous) {
+      _wallpaper = image;
+    } else {
+      setState(() => _wallpaper = image);
+    }
+  }
+
+  @override
+  void dispose() {
+    _stream?.removeListener(_listener);
+    _wallpaper?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: widget.interaction.build(
+      context,
+      AppSkinSceneInput(
+        taps: widget.taps,
+        wallpaper: _wallpaper?.image,
+        fit: widget.config.fit,
+        alignment: widget.config.alignment,
+      ),
+    ),
+  );
 }

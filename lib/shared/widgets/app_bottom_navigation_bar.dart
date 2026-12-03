@@ -2,8 +2,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_ui_theme.dart';
+import '../../app/theme/skin/app_skin_registry.dart';
 import '../../app/theme/skin/app_skin_surface.dart';
 import '../../app/theme/skin/app_skin_theme.dart';
+import '../../app/theme/skin/prism_rain_touch_effect.dart';
 
 class AppBottomNavigationBar extends StatelessWidget {
   const AppBottomNavigationBar({required this.child, super.key});
@@ -12,16 +14,27 @@ class AppBottomNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!AppUiTheme.usesCupertino(context)) {
-      return AppSkinSurface(
-        role: AppSkinSurfaceRole.navigation,
-        borderRadius: BorderRadius.zero,
-        showDecoration: false,
-        child: child,
-      );
-    }
-    final colors = Theme.of(context).colorScheme;
     final skinTheme = Theme.of(context).extension<AppSkinTheme>();
+    final usesCupertino = AppUiTheme.usesCupertino(context);
+    final bar = usesCupertino
+        ? _cupertinoBar(context, skinTheme)
+        : AppSkinSurface(
+            role: AppSkinSurfaceRole.navigation,
+            borderRadius: BorderRadius.zero,
+            showDecoration: false,
+            child: child,
+          );
+    if (skinTheme?.skinId != AppSkinRegistry.prismRainId) return bar;
+    return PrismRainTouchEffect(
+      bottomInset: usesCupertino || child.maintainBottomViewPadding
+          ? MediaQuery.viewPaddingOf(context).bottom
+          : MediaQuery.paddingOf(context).bottom,
+      child: bar,
+    );
+  }
+
+  Widget _cupertinoBar(BuildContext context, AppSkinTheme? skinTheme) {
+    final colors = Theme.of(context).colorScheme;
     return CupertinoTabBar(
       currentIndex: child.selectedIndex,
       onTap: child.onDestinationSelected,

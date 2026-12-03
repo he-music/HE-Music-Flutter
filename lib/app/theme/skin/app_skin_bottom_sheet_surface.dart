@@ -158,7 +158,31 @@ class _SkinSheetDecorationPainter extends CustomPainter {
     if (motif == AppSkinSheetMotif.starlit) _paintStarlit(canvas, size);
     if (motif == AppSkinSheetMotif.urban) _paintUrban(canvas, size);
     if (motif == AppSkinSheetMotif.tidal) _paintTidal(canvas, size);
+    if (motif == AppSkinSheetMotif.prismRain) _paintPrismRain(canvas, size);
     canvas.restore();
+  }
+
+  void _paintPrismRain(Canvas canvas, Size size) {
+    final center = Offset(size.width - 22, 45);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9;
+    for (var band = 0; band < 3; band++) {
+      final color = band.isEven ? primary : secondary;
+      final bounds = Rect.fromCenter(
+        center: center.translate(band * 4.0, band * 7.0),
+        width: 76 + band * 15.0,
+        height: 16 + band * 5.0,
+      );
+      paint.shader = LinearGradient(
+        colors: [
+          color.withValues(alpha: 0),
+          color.withValues(alpha: dark ? 0.30 : 0.23),
+          color.withValues(alpha: 0),
+        ],
+      ).createShader(bounds);
+      canvas.drawOval(bounds, paint);
+    }
   }
 
   void _paintStarlit(Canvas canvas, Size size) {

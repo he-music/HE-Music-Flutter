@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'app_skin_input.dart';
+
 enum AppSkinAssetType { rasterImage, svg, rive }
 
 enum AppSkinAssetSource { bundled, applicationSupport }
@@ -756,7 +758,7 @@ class AppSkinBackgroundConfig {
 }
 
 /// Decorative theme data; application and player sheets render it separately.
-enum AppSkinSheetMotif { none, woodland, starlit, urban, tidal }
+enum AppSkinSheetMotif { none, woodland, starlit, urban, tidal, prismRain }
 
 enum AppSkinVisualStyle { standard, woodland }
 
@@ -1009,24 +1011,28 @@ class AppSkinPackage {
     required this.light,
     required this.dark,
     required this.icons,
+    this.sceneInteraction,
   });
 
   final AppSkinMetadata metadata;
   final AppSkinBrightnessConfig light;
   final AppSkinBrightnessConfig dark;
   final AppSkinIconCatalog icons;
+  final AppSkinSceneInteraction? sceneInteraction;
 
   AppSkinPackage copyWith({
     AppSkinMetadata? metadata,
     AppSkinBrightnessConfig? light,
     AppSkinBrightnessConfig? dark,
     AppSkinIconCatalog? icons,
+    AppSkinSceneInteraction? sceneInteraction,
   }) {
     return AppSkinPackage(
       metadata: metadata ?? this.metadata,
       light: light ?? this.light,
       dark: dark ?? this.dark,
       icons: icons ?? this.icons,
+      sceneInteraction: sceneInteraction ?? this.sceneInteraction,
     );
   }
 
@@ -1040,11 +1046,13 @@ class AppSkinPackage {
         other.metadata == metadata &&
         other.light == light &&
         other.dark == dark &&
-        other.icons == icons;
+        other.icons == icons &&
+        other.sceneInteraction == sceneInteraction;
   }
 
   @override
-  int get hashCode => Object.hash(metadata, light, dark, icons);
+  int get hashCode =>
+      Object.hash(metadata, light, dark, icons, sceneInteraction);
 }
 
 bool _isOpacity(double value) => value >= 0 && value <= 1;

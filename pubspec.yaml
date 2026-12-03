@@ -176,6 +176,12 @@ flutter:
     - assets/skins/orbital_observatory/preview_dark.png
     - assets/skins/orbital_observatory/ambient.riv
     - assets/skins/orbital_observatory/icons/
+    - assets/skins/prism_rain/wallpaper_light.webp
+    - assets/skins/prism_rain/wallpaper_dark.webp
+    - assets/skins/prism_rain/preview_light.png
+    - assets/skins/prism_rain/preview_dark.png
+    - assets/skins/prism_rain/ambient.riv
+    - assets/skins/prism_rain/icons/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
