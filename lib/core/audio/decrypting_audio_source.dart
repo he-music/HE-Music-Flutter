@@ -11,6 +11,8 @@ import 'package:path_provider/path_provider.dart';
 
 import 'audio_player_factory.dart';
 import 'decrypt/audio_decryptor.dart';
+import 'decrypt/audio_sample_input.dart';
+import 'decrypt/audio_samples.dart' show SampleAudioStreamDecoder;
 import 'decrypt/audio_transform_parameters.dart';
 
 /// Fetches and decrypts CDN bytes directly. Only just_audio's StreamAudioSource
@@ -36,7 +38,6 @@ final class DecryptingAudioSource extends StreamAudioSource {
     }
   }
 
-  static const maxAudioBytes = 128 * 1024 * 1024;
   static Future<Directory>? _workspace;
   static Future<void> _sampleTail = Future.value();
   final Uri _upstream;
@@ -147,15 +148,108 @@ final class DecryptingAudioSource extends StreamAudioSource {
   }
 
   Future<StreamAudioResponse> _requestSamples(int? start, int? end) async {
+    final cached = _sampleFile;
+    if (cached != null) return _sampleFileResponse(cached, start, end);
+    final read = _beginRead();
     try {
-      final file = await (_sampleFile ??= _loadSamplesSerial());
+      final response = await _fetch(read); // SampleCTR starts at byte zero.
+      _ensureActive();
+      if (response.statusCode != HttpStatus.ok ||
+          response.contentLength > maxAudioSampleFileSize) {
+        throw const FormatException('Invalid sample audio response');
+      }
+      final (_, length) = _responseRange(response);
+      final input = SampleAudioInput(
+        response.timeout(const Duration(seconds: 30)),
+        length: length,
+      );
+      read.cancelInput = input.close;
+      final header = await input.readHeader();
+      _ensureActive();
+      final mediaBytes = header.mediaBytes;
+      if (mediaBytes == null) {
+        final pending = _sampleFile;
+        if (pending != null) {
+          await read.close();
+          return _sampleFileResponse(pending, start, end);
+        }
+        final fallback = _loadSamplesSerial(read, header.bytes, input);
+        _sampleFile = fallback;
+        return await _sampleFileResponse(fallback, start, end);
+      }
+
+      final begin = length == null ? 0 : (start ?? 0);
+      final finish = length == null ? null : min(end ?? length, length);
+      if (finish != null && begin >= finish) {
+        throw const FormatException('Invalid audio range');
+      }
+      final worker = await _TransformWorker.startSamples(
+        _encodedParameters,
+        header.bytes,
+        mediaBytes,
+      );
+      read.worker = worker;
+      if (read.isClosed || _disposed) {
+        await worker.dispose();
+        throw StateError('Audio source released');
+      }
+      final chunks = _decodeSampleChunks(input, worker);
+      read.bind(_sampleWindow(chunks, begin, finish == length ? null : finish));
+      return StreamAudioResponse(
+        rangeRequestsSupported: length != null,
+        sourceLength: length,
+        contentLength: finish == null ? null : finish - begin,
+        offset: length == null || (start == null && end == null) ? null : begin,
+        contentType: _mimeTypes[_format]!,
+        stream: read.stream,
+      );
+    } catch (_) {
+      await read.close();
+      throw const FormatException('Sample audio unavailable');
+    }
+  }
+
+  Stream<Uint8List> _decodeSampleChunks(
+    SampleAudioInput input,
+    _TransformWorker worker,
+  ) async* {
+    yield worker.sampleHeader!;
+    await for (final chunk in input.remainingChunks()) {
+      yield await worker.transform(chunk);
+    }
+    await worker.finishSamples();
+  }
+
+  Stream<List<int>> _sampleWindow(
+    Stream<Uint8List> chunks,
+    int start,
+    int? end,
+  ) async* {
+    var offset = 0;
+    await for (final chunk in chunks) {
+      final next = offset + chunk.length;
+      final begin = max(start, offset);
+      final finish = min(end ?? next, next);
+      if (finish > begin) {
+        yield Uint8List.sublistView(chunk, begin - offset, finish - offset);
+      }
+      offset = next;
+      if (end != null && offset >= end) return;
+    }
+  }
+
+  Future<StreamAudioResponse> _sampleFileResponse(
+    Future<File> cached,
+    int? start,
+    int? end,
+  ) async {
+    try {
+      final file = await cached;
       _ensureActive();
       final length = await file.length();
       final begin = start ?? 0;
       final finish = min(end ?? length, length);
-      if (begin >= length || finish <= begin) {
-        throw const FormatException('Invalid audio range');
-      }
+      if (begin >= finish) throw const FormatException('Invalid audio range');
       return StreamAudioResponse(
         sourceLength: length,
         contentLength: finish - begin,
@@ -168,68 +262,52 @@ final class DecryptingAudioSource extends StreamAudioSource {
     }
   }
 
-  Future<File> _loadSamplesSerial() async {
+  Future<File> _loadSamplesSerial(
+    _AudioRead read,
+    Uint8List prefix,
+    SampleAudioInput input,
+  ) async {
     final previous = _sampleTail;
     final done = Completer<void>();
     _sampleTail = done.future;
     try {
       await previous;
       _ensureActive();
-      return await _loadSamples();
+      return await _loadSamples(prefix, input);
     } finally {
-      done.complete();
+      try {
+        await read.close();
+      } finally {
+        done.complete();
+      }
     }
   }
 
-  Future<File> _loadSamples() async {
+  Future<File> _loadSamples(Uint8List prefix, SampleAudioInput input) async {
     final root =
         _temporaryDirectory ?? await (_workspace ??= _prepareWorkspace());
     final directory = await root.createTemp('source-');
     _directory = directory;
     _ensureActive();
-    final input = File('${directory.path}/source.part');
+    final encrypted = File('${directory.path}/source.part');
     final output = File('${directory.path}/audio.$_format');
-    final read = _beginRead();
+    final sink = encrypted.openWrite();
     try {
-      final response = await _fetch(read);
-      if (response.statusCode != HttpStatus.ok ||
-          response.contentLength > maxAudioBytes ||
-          !_identityEncoding(response)) {
-        throw const FormatException('Invalid sample audio response');
-      }
-      final sink = input.openWrite();
-      var bytes = 0;
-      try {
-        await sink.addStream(
-          response.timeout(const Duration(seconds: 30)).map((chunk) {
-            bytes += chunk.length;
-            _ensureActive();
-            if (bytes > maxAudioBytes) {
-              throw const FormatException('Sample audio unavailable');
-            }
-            return chunk;
-          }),
-        );
-        await sink.flush();
-      } finally {
-        await sink.close();
-      }
-      if (bytes == 0 ||
-          (response.contentLength >= 0 && bytes != response.contentLength)) {
-        throw const FormatException('Incomplete sample audio response');
-      }
-      _ensureActive();
-      await decryptAudioFile(
-        input: input,
-        output: output,
-        encodedParameters: _encodedParameters,
-      );
-      await input.delete();
-      _ensureActive();
-      return output;
+      sink.add(prefix);
+      await sink.addStream(input.remainingChunks());
+      await sink.flush();
     } finally {
-      await read.close();
+      await sink.close();
     }
+    _ensureActive();
+    await decryptAudioFile(
+      input: encrypted,
+      output: output,
+      encodedParameters: _encodedParameters,
+    );
+    await encrypted.delete();
+    _ensureActive();
+    return output;
   }
 
   static Future<Directory> _prepareWorkspace() async {
@@ -282,6 +360,7 @@ final class _AudioRead {
   Stream<List<int>>? _input;
   StreamSubscription<List<int>>? _subscription;
   _TransformWorker? worker;
+  Future<void> Function()? cancelInput;
   bool isClosed = false;
   Future<void>? _closing;
 
@@ -316,8 +395,11 @@ final class _AudioRead {
 
   Future<void> _close() async {
     isClosed = true;
+    final stopStream = _subscription?.cancel();
+    final stopInput = cancelInput?.call();
     client.close(force: true);
-    await _subscription?.cancel();
+    await stopStream;
+    await stopInput;
     await worker?.dispose();
     if (_controller.hasListener && !_controller.isClosed) {
       unawaited(_controller.close());
@@ -374,29 +456,61 @@ bool _identityEncoding(HttpClientResponse response) {
 /// One worker per upstream response keeps transforms off the UI isolate and
 /// transfers bounded chunks with backpressure, rather than spawning per chunk.
 final class _TransformWorker {
-  _TransformWorker(this._isolate, this._messages, this._send);
+  _TransformWorker(
+    this._isolate,
+    this._receive,
+    this._messages,
+    this._send,
+    this.sampleHeader,
+  );
 
   final Isolate _isolate;
+  final ReceivePort _receive;
   final StreamIterator<dynamic> _messages;
   final SendPort _send;
+  final Uint8List? sampleHeader;
   bool _disposed = false;
 
-  static Future<_TransformWorker> start(String parameters, int offset) async {
+  static Future<_TransformWorker> start(String parameters, int offset) =>
+      _start(parameters, offset, null);
+
+  static Future<_TransformWorker> startSamples(
+    String parameters,
+    Uint8List header,
+    int mediaBytes,
+  ) => _start(parameters, 0, (
+    TransferableTypedData.fromList([header]),
+    mediaBytes,
+  ));
+
+  static Future<_TransformWorker> _start(
+    String parameters,
+    int offset,
+    _SampleWorkerInit? sample,
+  ) async {
     final receive = ReceivePort();
     final messages = StreamIterator<dynamic>(receive);
-    final isolate = await Isolate.spawn(
-      _transformEntry,
-      (receive.sendPort, parameters, offset),
-      onExit: receive.sendPort,
-      onError: receive.sendPort,
-    );
+    Isolate? isolate;
     try {
-      if (!await messages.moveNext() || messages.current is! SendPort) {
+      isolate = await Isolate.spawn(
+        _transformEntry,
+        (receive.sendPort, parameters, offset, sample),
+        onExit: receive.sendPort,
+        onError: receive.sendPort,
+      );
+      final ready = await messages.moveNext() ? messages.current : null;
+      if (ready is! (SendPort, TransferableTypedData?)) {
         throw const FormatException('Audio transform unavailable');
       }
-      return _TransformWorker(isolate, messages, messages.current as SendPort);
+      return _TransformWorker(
+        isolate,
+        receive,
+        messages,
+        ready.$1,
+        ready.$2?.materialize().asUint8List(),
+      );
     } catch (_) {
-      isolate.kill(priority: Isolate.immediate);
+      isolate?.kill(priority: Isolate.immediate);
       await messages.cancel();
       receive.close();
       rethrow;
@@ -415,28 +529,57 @@ final class _TransformWorker {
         .asUint8List();
   }
 
+  Future<void> finishSamples() async {
+    if (_disposed) throw StateError('Audio transform disposed');
+    _send.send(null);
+    if (!await _messages.moveNext() || _messages.current != true) {
+      throw const FormatException('Incomplete sample audio stream');
+    }
+  }
+
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
     _isolate.kill(priority: Isolate.immediate);
     await _messages.cancel();
+    _receive.close();
   }
 }
 
-void _transformEntry((SendPort, String, int) arguments) {
-  final (send, encoded, initialOffset) = arguments;
+typedef _SampleWorkerInit = (TransferableTypedData, int);
+
+void _transformEntry((SendPort, String, int, _SampleWorkerInit?) arguments) {
+  final (send, encoded, initialOffset, sample) = arguments;
   final receive = ReceivePort();
   try {
     final parameters = AudioTransformParameters.parse(encoded);
     var offset = initialOffset;
-    send.send(receive.sendPort);
+    final header = sample?.$1.materialize().asUint8List();
+    final decoder = sample == null
+        ? null
+        : SampleAudioStreamDecoder.fromHeader(header!, sample.$2, parameters);
+    send.send((
+      receive.sendPort,
+      header == null ? null : TransferableTypedData.fromList([header]),
+    ));
     receive.listen((message) {
       try {
+        if (message == null && decoder != null) {
+          decoder.finish();
+          send.send(true);
+          return;
+        }
         final input = (message as TransferableTypedData)
             .materialize()
             .asUint8List();
-        final output = transformAudioBytes(input, parameters, offset: offset);
-        offset += input.length;
+        Uint8List output;
+        if (decoder != null) {
+          decoder.transformInPlace(input);
+          output = input;
+        } else {
+          output = transformAudioBytes(input, parameters, offset: offset);
+          offset += input.length;
+        }
         send.send(TransferableTypedData.fromList([output]));
       } catch (_) {
         send.send(null);

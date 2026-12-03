@@ -21,6 +21,8 @@ void main() {
   late List<int> encrypted;
   late bool ignoreRange;
   late int fetches;
+  late int slowOriginPrefix;
+  late String? upstreamRange;
   late String? userAgent;
   late HttpOverrides? previousHttpOverrides;
   late Completer<void> finishSlowOrigin;
@@ -37,6 +39,8 @@ void main() {
     );
     ignoreRange = false;
     fetches = 0;
+    slowOriginPrefix = 4096;
+    upstreamRange = null;
     finishSlowOrigin = Completer<void>();
     origin = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     origin.listen((request) async {
@@ -46,17 +50,20 @@ void main() {
         final response = request.response;
         response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
         final rawRange = request.headers.value(HttpHeaders.rangeHeader);
+        upstreamRange = rawRange;
         if (request.uri.path == '/slow') {
           response.contentLength = encrypted.length;
           response.bufferOutput = false;
-          response.add(encrypted.sublist(0, 4096));
+          response.add(encrypted.sublist(0, slowOriginPrefix));
           await response.flush();
           await finishSlowOrigin.future;
-          response.add(encrypted.sublist(4096));
+          response.add(encrypted.sublist(slowOriginPrefix));
           await response.close();
           return;
         }
-        if (request.uri.path == '/bad') {
+        if (request.uri.path == '/unknown-length') {
+          response.add(encrypted);
+        } else if (request.uri.path == '/bad') {
           response.statusCode = HttpStatus.partialContent;
           response.headers.set(HttpHeaders.contentRangeHeader, 'bytes invalid');
           response.contentLength = 1;
@@ -251,7 +258,7 @@ void main() {
   );
 
   test(
-    'concurrent sample requests share one decoded file and cleanup',
+    'faststart sample requests return plaintext ranges without staging files',
     () async {
       final vector = _sampleVector();
       encrypted = _hex(vector['input'] as String);
@@ -269,6 +276,112 @@ void main() {
         await _bytes(responses[1]),
         expected.sublist(expected.length - 23),
       );
+      expect(fetches, 2);
+      expect(upstreamRange, isNull);
+      expect(await temporary.list().toList(), isEmpty);
+    },
+  );
+
+  test(
+    'faststart sample request yields audio while CDN still has a tail',
+    () async {
+      final vector = _sampleVector();
+      encrypted = _hex(vector['input'] as String);
+      final expected = _hex(vector['output'] as String);
+      final mdat = _boxOffset(encrypted, 'mdat') + 8;
+      slowOriginPrefix = mdat + 20;
+      final source = create(
+        path: '/slow',
+        parameters: vector['parameters'] as String,
+        format: 'm4a',
+      );
+      final stream = await source.request().timeout(const Duration(seconds: 2));
+      final iterator = StreamIterator(stream.stream);
+      final decoded = <int>[];
+      try {
+        while (decoded.length <= mdat) {
+          expect(
+            await iterator.moveNext().timeout(const Duration(seconds: 2)),
+            isTrue,
+          );
+          decoded.addAll(iterator.current);
+        }
+        expect(decoded, expected.sublist(0, decoded.length));
+        expect(finishSlowOrigin.isCompleted, isFalse);
+        finishSlowOrigin.complete();
+        while (await iterator.moveNext()) {
+          decoded.addAll(iterator.current);
+        }
+      } finally {
+        await iterator.cancel();
+      }
+      expect(decoded, expected);
+      expect(fetches, 1);
+      expect(await temporary.list().toList(), isEmpty);
+    },
+  );
+
+  test(
+    'faststart seek stops at the requested end without waiting for CDN',
+    () async {
+      final vector = _sampleVector();
+      encrypted = _hex(vector['input'] as String);
+      final expected = _hex(vector['output'] as String);
+      final begin = _boxOffset(encrypted, 'mdat') + 12;
+      final end = begin + 9;
+      slowOriginPrefix = end;
+      final source = create(
+        path: '/slow',
+        parameters: vector['parameters'] as String,
+        format: 'm4a',
+      );
+      final range = await source.request(begin, end);
+      expect(range.rangeRequestsSupported, isTrue);
+      expect(range.offset, begin);
+      expect(range.sourceLength, encrypted.length);
+      expect(range.contentLength, end - begin);
+      expect(
+        await _bytes(range).timeout(const Duration(seconds: 2)),
+        expected.sublist(begin, end),
+      );
+      expect(finishSlowOrigin.isCompleted, isFalse);
+      expect(upstreamRange, isNull);
+    },
+  );
+
+  test(
+    'unknown sample length returns a full response without claiming Range',
+    () async {
+      final vector = _sampleVector();
+      encrypted = _hex(vector['input'] as String);
+      final source = create(
+        path: '/unknown-length',
+        parameters: vector['parameters'] as String,
+        format: 'm4a',
+      );
+      final stream = await source.request(10, 15);
+      expect(stream.rangeRequestsSupported, isFalse);
+      expect(stream.contentLength, isNull);
+      expect(stream.offset, isNull);
+      expect(await _bytes(stream), _hex(vector['output'] as String));
+    },
+  );
+
+  test(
+    'non-faststart fallback reconstructs and reuses the decoded file',
+    () async {
+      final vector = _sampleVector();
+      encrypted = _moveMoovAfterMdat(_hex(vector['input'] as String));
+      final expected = _moveMoovAfterMdat(_hex(vector['output'] as String));
+      final source = create(
+        parameters: vector['parameters'] as String,
+        format: 'm4a',
+      );
+      expect(
+        await _bytes(await source.request(0, 32)),
+        expected.sublist(0, 32),
+      );
+      expect(await _bytes(await source.request()), expected);
       expect(fetches, 1);
       final files = await temporary
           .list(recursive: true)
@@ -293,10 +406,67 @@ void main() {
     expect(await temporary.list().toList(), isEmpty);
   });
 
-  for (final cacheEnabled in [false, true]) {
+  test(
+    'native proxy reports a truncated unknown-length SampleCTR body',
+    () async {
+      final vector = _sampleVector();
+      encrypted = _hex(vector['input'] as String);
+      encrypted.removeLast();
+      final original = JustAudioPlatform.instance;
+      final native = NativeAudioTestPlatform();
+      JustAudioPlatform.instance = native;
+      const channel = MethodChannel('com.ryanheise.audio_session');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => null);
+      final player = AudioPlayer(handleAudioSessionActivation: false);
+      final client = HttpClient();
+      final source = create(
+        path: '/unknown-length',
+        parameters: vector['parameters'] as String,
+        format: 'm4a',
+      );
+      try {
+        await player.setAudioSource(source);
+        final message =
+            (native.current.lastLoad!.audioSourceMessage
+                        as ConcatenatingAudioSourceMessage)
+                    .children
+                    .single
+                as ProgressiveAudioSourceMessage;
+        final response = await (await client.getUrl(
+          Uri.parse(message.uri),
+        )).close();
+        expect(response.statusCode, HttpStatus.ok);
+        await expectLater(
+          response.drain<void>().timeout(const Duration(seconds: 2)),
+          throwsA(isA<HttpException>()),
+        );
+      } finally {
+        client.close(force: true);
+        await player.dispose();
+        await source.dispose();
+        JustAudioPlatform.instance = original;
+        messenger.setMockMethodCallHandler(channel, null);
+      }
+    },
+  );
+
+  for (final (cacheEnabled, samples) in [
+    (false, false),
+    (true, false),
+    (false, true),
+    (true, true),
+  ]) {
     test(
-      'native source has one proxy registration with cache=$cacheEnabled',
+      'one native proxy and playable Range with cache=$cacheEnabled sample=$samples',
       () async {
+        final sample = samples ? _sampleVector() : null;
+        if (sample != null) encrypted = _hex(sample['input'] as String);
+        final expected = sample == null
+            ? plaintext
+            : _hex(sample['output'] as String);
+        final format = samples ? 'm4a' : 'mp3';
         final previous = JustAudioPlatform.instance;
         final platform = NativeAudioTestPlatform();
         JustAudioPlatform.instance = platform;
@@ -305,11 +475,14 @@ void main() {
             .setMockMethodCallHandler(channel, (_) async => null);
         final player = AudioPlayer(handleAudioSessionActivation: false);
         final client = HttpClient();
-        final upstream = create();
+        final upstream = create(
+          parameters: sample?['parameters'] as String?,
+          format: format,
+        );
         final AudioSource playback = cacheEnabled
             ? LockCachingAudioSource(
                 Uri.parse('https://unused.invalid/audio'),
-                cacheFile: File('${temporary.path}/native.mp3'),
+                cacheFile: File('${temporary.path}/native.$format'),
                 streamSource: upstream,
               )
             : upstream;
@@ -331,15 +504,33 @@ void main() {
             [],
             (all, chunk) => all..addAll(chunk),
           );
-          expect(bytes, plaintext);
+          expect(bytes, expected);
           expect(fetches, 1);
           expect(player.debugProxyHandlerCount, 1);
           if (playback is LockCachingAudioSource) {
             expect(
               await (await playback.completedFile).readAsBytes(),
-              plaintext,
+              expected,
             );
           }
+          final start = sample == null ? 9 : _boxOffset(expected, 'mdat') + 16;
+          final end = start + 16;
+          final seek = await client.getUrl(proxy);
+          seek.headers.set(HttpHeaders.rangeHeader, 'bytes=$start-${end - 1}');
+          final sought = await seek.close();
+          expect(sought.statusCode, HttpStatus.partialContent);
+          expect(
+            sought.headers.value(HttpHeaders.contentRangeHeader),
+            'bytes $start-${end - 1}/${expected.length}',
+          );
+          expect(
+            await sought.fold<List<int>>(
+              [],
+              (all, chunk) => all..addAll(chunk),
+            ),
+            expected.sublist(start, end),
+          );
+          expect(fetches, cacheEnabled ? 1 : 2);
           await player.setAudioSources([], preload: false);
           await player.releaseAudioSource(playback);
           await upstream.dispose();
@@ -413,6 +604,19 @@ List<int> _hex(String value) => [
   for (var index = 0; index < value.length; index += 2)
     int.parse(value.substring(index, index + 2), radix: 16),
 ];
+
+int _boxOffset(List<int> bytes, String kind) =>
+    latin1.decode(bytes).indexOf(kind) - 4;
+
+List<int> _moveMoovAfterMdat(List<int> bytes) {
+  final moov = _boxOffset(bytes, 'moov');
+  final mdat = _boxOffset(bytes, 'mdat');
+  return [
+    ...bytes.sublist(0, moov),
+    ...bytes.sublist(mdat),
+    ...bytes.sublist(moov, mdat),
+  ];
+}
 
 String _parameters() => base64Url
     .encode(

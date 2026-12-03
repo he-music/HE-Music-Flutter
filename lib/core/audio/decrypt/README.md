@@ -17,6 +17,7 @@
 - `AudioTransformParameters.parse(String encoded)`：解析无填充 Base64URL JSON；返回不可变 key/box 与 `int kind`、`String? userAgent`。字段为 `v/kind/key/box/hash/period/bias/first/segment/user_agent`，未知字段同 Go 一样忽略。非法参数抛出不包含执行材料的 `FormatException`。
 - `transformAudioBytes(Uint8List bytes, AudioTransformParameters parameters, {int offset = 0})`：kind 1 减法、kind 2 平方索引 XOR、kind 3 分段状态流，返回副本。offset 是实际密文绝对偏移；offset 与末尾不得超过 `1 << 40`。每块结果与整段执行一致。
 - `decryptAudioSamples(Uint8List bytes, AudioTransformParameters parameters)`：kind 4 完整 MP4 AES-CTR，返回副本；从 `audio_decryptor.dart` 导出。支持 8/16 字节 IV、16/24/32 字节 AES key、子样本、不加密区、`frma` 原格式与 `mp4a` 回退。每个样本重置 CTR，子样本的 clear 区不消耗密钥流。
+- `SampleAudioInput` 顺序读取 MP4 前置 box，最多探测 4 MiB 头部；`SampleAudioStreamDecoder` 使用相同样本表原地解密分块，保留跨 chunk 的 CTR 和子样本位置。共享边界行为对应后端 `04bee64c` 的 SampleCTR 流式执行器。
 - `decryptAudioFile({required File input, required File output, required String encodedParameters})`：返回 `Future<void>`；独立 worker isolate 执行参数解析、文件 I/O 与解密。kind 1–3 每次读取 64 KiB；kind 4 完整读取，输入限制为 `maxAudioSampleFileSize = 128 MiB`。同一文件（含符号链接和硬链接别名）拒绝执行。输出父目录须存在。
 
 临时文件建在输出同目录下的独占临时目录，完成 flush/close 后通过 rename 发布。失败不主动删除输入或现有输出，并清理临时文件；调用者须避免在执行期间并发修改输入或替换路径。成功时允许替换已有输出文件。平台行为依赖 Dart/文件系统的同卷 rename 语义。
@@ -25,7 +26,7 @@
 
 验证对应 Go JSON v2：版本、类型、key/box 长度、uint32 hash、每类必需/禁用字段、period/bias/first/segment 范围、User-Agent 的 UTF-8 字节长度与 CR/LF/NUL。重复 JSON 成员（包括未知成员）和非法 Unicode 拒绝。外层 RawURL 严格检查尾部位、不接受 `=`，但与 Go Base64 解码器一致忽略 CR/LF；内层 JSON 字节串使用有填充的标准 Base64、不接受 CR/LF，与 Go 一样容许非零未用尾部位。
 
-MP4 保留 Go 执行器的连续 `mdat` 样本布局，不额外解析 chunk offset、多轨选择或 fragmented MP4。样本总数限制 `1 << 20`，box 嵌套最多 32 层；全部样本边界和样本表先验证，再复制输出。两遍扫描 senc，不构造逐样本/子样本对象图。128 MiB 限制作用于完整 MP4 输入；副本 API 的峰值缓冲内存约为两份输入加最多 4 MiB 样本尺寸表和 AES 状态，因此不等于总进程 128 MiB 内存限制。
+MP4 保留 Go 执行器的连续 `mdat` 样本布局，不额外解析 chunk offset、多轨选择或 fragmented MP4。样本总数限制 `1 << 20`，box 嵌套最多 32 层；先验证全部样本边界和样本表，再开始解密。用两个定长整数表表示样本大小和加密表偏移，不构造逐样本/子样本对象图。128 MiB 限制作用于完整 MP4 输入；整文件副本 API 仍需要两份输入及样本元数据，不等于总进程 128 MiB 内存限制。
 
 AES 使用新增直接依赖 `pointycastle: ^4.0.0` 的 AES/SIC（CTR）；已有依赖 `crypto` 仅提供摘要，原 lock 没有可复用的 AES 传递依赖。
 

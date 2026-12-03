@@ -81,6 +81,11 @@ HE Music carries eleven changes on top of that commit:
     source attaches to the player's proxy, so local decryption and caching do
     not introduce an additional HTTP hop. Direct responses retain positive full
     length, range offset/total, terminal byte-count and staging validation.
+    A direct stream without a known length reports a separate startup failure
+    so the application can play the same source without caching it. The proxy
+    uses chunked framing for unknown lengths on HTTP/1.1, or closes HTTP/1.0.
+    An error after sending audio aborts the connection instead of completing a
+    truncated chunked response successfully.
     Cancellation owns pending responses even before their streams are consumed;
     auxiliary range transfers propagate pause/resume and cancel upstream reads.
     The application owns disposal of the upstream source after native detach.

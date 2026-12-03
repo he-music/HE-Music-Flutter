@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/core/audio/decrypt/audio_decryptor.dart';
+import 'package:he_music_flutter/core/audio/decrypt/audio_samples.dart'
+    show SampleAudioStreamDecoder;
 import 'package:he_music_flutter/core/audio/decrypt/audio_transform_parameters.dart';
 
 Uint8List _hex(String text) => Uint8List.fromList([
@@ -78,6 +81,42 @@ void main() {
     for (final fixed in [false, true]) {
       final decoded = decryptAudioSamples(fixture(fixed: fixed), p);
       expect(body(decoded, 'mdat'), [...plain, ...plain]);
+    }
+  });
+  test('streaming SampleCTR matches Go vectors across chunk boundaries', () {
+    for (final sample in vectors.cast<Map<String, dynamic>>().where(
+      (vector) => vector.containsKey('ivSize'),
+    )) {
+      final input = _hex(sample['input'] as String);
+      final expected = _hex(sample['output'] as String);
+      final parameters = AudioTransformParameters.parse(
+        sample['parameters'] as String,
+      );
+      final data = ByteData.sublistView(input);
+      final mdat = latin1.decode(input).indexOf('mdat') - 4;
+      final size32 = data.getUint32(mdat);
+      final headerSize = size32 == 1 ? 16 : 8;
+      final size = size32 == 1 ? data.getUint64(mdat + 8) : size32;
+      final start = mdat + headerSize;
+      for (final stride in [1, 17, 64]) {
+        final output = Uint8List.fromList(input);
+        final decoder = SampleAudioStreamDecoder.fromHeader(
+          Uint8List.sublistView(output, 0, start),
+          size - headerSize,
+          parameters,
+        );
+        for (var pos = start; pos < output.length; pos += stride) {
+          decoder.transformInPlace(
+            Uint8List.sublistView(
+              output,
+              pos,
+              min(pos + stride, output.length),
+            ),
+          );
+        }
+        decoder.finish();
+        expect(output, expected);
+      }
     }
   });
   test('rejects truncated subsample entries and excessive MP4 nesting', () {

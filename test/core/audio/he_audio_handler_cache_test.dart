@@ -293,6 +293,122 @@ void main() {
   );
 
   test(
+    'unknown SampleCTR length bypasses caching and resumes streaming',
+    () async {
+      final native = _installNativePlatform();
+      final vectors =
+          jsonDecode(
+                await File(
+                  'test/core/audio/decrypt/fixtures/go_vectors.json',
+                ).readAsString(),
+              )
+              as List;
+      final sample = vectors.cast<Map<String, dynamic>>().firstWhere(
+        (value) => value['ivSize'] == 16 && value['subsamples'] == true,
+      );
+      List<int> decodeHex(String value) => [
+        for (var i = 0; i < value.length; i += 2)
+          int.parse(value.substring(i, i + 2), radix: 16),
+      ];
+      final ciphertext = decodeHex(sample['input'] as String);
+      final expected = decodeHex(sample['output'] as String);
+      final origin = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => origin.close(force: true));
+      origin.listen((request) async {
+        try {
+          request.response.add(ciphertext); // No Content-Length on the origin.
+          await request.response.close();
+        } on HttpException {
+          // The rejected cache source can cancel without consuming its body.
+        }
+      });
+      final fixture = await _CacheFixture.create();
+      addTearDown(fixture.dispose);
+      final network = _FakeNetworkStatusPort(NetworkConnectionType.wifi);
+      addTearDown(network.dispose);
+      final loaded = <AudioSource>[];
+      final statuses = <int>[];
+      var fetches = 0;
+      native.beforeLoad = (request) async {
+        final message =
+            (request.audioSourceMessage as ConcatenatingAudioSourceMessage)
+                    .children
+                    .single
+                as UriAudioSourceMessage;
+        final client = HttpClient();
+        try {
+          final response = await (await client.getUrl(
+            Uri.parse(message.uri),
+          )).close();
+          statuses.add(response.statusCode);
+          if (response.statusCode != HttpStatus.ok) {
+            await response.drain<void>();
+            throw PlatformException(
+              code: '500',
+              message: 'native proxy failure',
+            );
+          }
+          expect(await response.expand((chunk) => chunk).toList(), expected);
+        } finally {
+          client.close(force: true);
+        }
+      };
+      final handler = _handler(
+        fixture: fixture,
+        network: network,
+        loaded: loaded,
+        player: AudioPlayer(handleAudioSessionActivation: false),
+        realNative: true,
+        realCachingBuilder:
+            ({required uri, required cacheFile, required tag, streamSource}) =>
+                LockCachingAudioSource(
+                  uri,
+                  cacheFile: cacheFile,
+                  tag: tag,
+                  streamSource: streamSource,
+                ),
+        fetch: ({required songId, required platform, quality, format}) async {
+          fetches++;
+          return {
+            'url': 'http://127.0.0.1:${origin.port}/audio',
+            'format': 'm4a',
+            'audio_params': sample['parameters'],
+          };
+        },
+      );
+      addTearDown(handler.disposeHandler);
+      await _syncConfig(handler);
+      await HttpOverrides.runZoned(
+        () => handler.setQueueData([
+          const AudioTrack(
+            id: 'soda',
+            title: 'Sample',
+            url: '',
+            platform: 'soda',
+            links: [
+              LinkInfo(
+                name: 'AAC',
+                quality: 320,
+                format: 'aac',
+                size: '1KB',
+                url: '',
+              ),
+            ],
+          ),
+        ]),
+        createHttpClient: _RealHttpOverrides().createHttpClient,
+      );
+      expect(fetches, 1);
+      expect(statuses, [HttpStatus.internalServerError, HttpStatus.ok]);
+      expect(loaded.first, isA<LockCachingAudioSource>());
+      expect(loaded.last, isA<DecryptingAudioSource>());
+      expect(handler.currentSourceKindForTesting, AudioSourceKind.plainRemote);
+      expect(fixture.runtime.snapshot.entryCount, 0);
+      expect(fixture.runtime.writeHealth, AudioCacheWriteHealth.ready);
+    },
+  );
+
+  test(
     'real vendor errorStream delivers native cached decode failure once',
     () async {
       final native = _installNativePlatform();

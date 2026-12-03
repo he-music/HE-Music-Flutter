@@ -3724,6 +3724,7 @@ enum LockCachingAudioSourceFailure {
   cancelled,
   invalidHttpResponse,
   originStream,
+  unknownContentLength,
   contentLength,
   fileSystem,
 }
@@ -3967,8 +3968,13 @@ class LockCachingAudioSource extends StreamAudioSource {
     }
     _pendingOriginStream = response.stream;
     final length = response.contentLength;
-    if (length == null ||
-        length <= 0 ||
+    if (length == null) {
+      // The direct source may still be playable without a persistent cache.
+      throw const LockCachingAudioSourceException(
+        LockCachingAudioSourceFailure.unknownContentLength,
+      );
+    }
+    if (length <= 0 ||
         (response.offset != null && response.offset != 0) ||
         (response.sourceLength != null && response.sourceLength != length)) {
       throw const LockCachingAudioSourceException(
@@ -4708,20 +4714,35 @@ _ProxyHandler _proxyHandlerForSource(StreamAudioSource source) {
           .set(HttpHeaders.contentRangeHeader, range.header);
       request.response.statusCode = 206;
     } else {
-      request.response.contentLength = sourceResponse.contentLength ?? -1;
+      final length = sourceResponse.contentLength;
+      if (length != null) {
+        request.response.contentLength = length;
+      } else if (request.protocolVersion == '1.1') {
+        // Clearing the default headers also clears chunked transfer framing.
+        request.response.headers.chunkedTransferEncoding = true;
+      } else {
+        request.response.persistentConnection = false;
+      }
       request.response.statusCode = 200;
     }
     request.response.bufferOutput = false;
+    var started = false;
     try {
       await for (final chunk in stream) {
+        started = true;
         request.response.add(chunk);
         await request.response.flush();
       }
     } catch (_) {
-      // Closing the response also cancels the source stream subscription.
-    } finally {
-      await request.response.close();
+      if (started) {
+        // Do not write a normal final chunk for an incomplete audio body.
+        request.response.deadline = Duration.zero;
+        return;
+      }
+      request.response.headers.clear();
+      request.response.statusCode = HttpStatus.internalServerError;
     }
+    await request.response.close();
   }
 
   return handler;

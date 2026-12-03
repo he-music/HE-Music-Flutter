@@ -1596,10 +1596,12 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
               ? null
               : await prepared.cacheCompletion;
           _guardTransition(transitionId);
+          final cacheFailure = cacheTerminal?.failure;
           if (prepared.plan.kind == AudioSourceKind.cachingRemote &&
               (_isCacheWriteFailure(error) ||
-                  cacheTerminal?.failure ==
-                      LockCachingAudioSourceFailure.fileSystem) &&
+                  cacheFailure == LockCachingAudioSourceFailure.fileSystem ||
+                  cacheFailure ==
+                      LockCachingAudioSourceFailure.unknownContentLength) &&
               !cachePlainReloadAttempted &&
               prepared.remotePayload != null) {
             if (_isStructuralProxyFailure(error)) {
