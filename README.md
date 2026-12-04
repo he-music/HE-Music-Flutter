@@ -174,6 +174,17 @@ make analyze
 make test
 ```
 
+### Android 清理构建缓存后缺少原生库
+
+Flutter 3.41.9 下，如果只清理 `build/` 而保留 `.dart_tool/flutter_build/`，增量构建可能跳过原生库的重新拷贝，导致 APK 缺少 `libsqlite3.so` 或 `libicu_capi.so`。请用项目的清理命令同步清理构建产物和 Flutter 缓存，再重新运行：
+
+```bash
+make clean && make get
+make run
+```
+
+这是本地构建产物的问题，不需要清除手机上的应用数据或卸载应用。
+
 ## 配置说明
 
 应用基础配置位于 `assets/app_config.json`。仓库中的 `api_base_url` 只保留占位值，不要提交真实接口地址：

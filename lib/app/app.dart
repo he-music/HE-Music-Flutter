@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../shared/widgets/app_activity_indicator.dart';
 import '../shared/widgets/app_button.dart';
@@ -15,6 +16,7 @@ import '../features/lyrics/presentation/providers/lyrics_providers.dart';
 import '../core/network/unauthorized_redirect_interceptor.dart';
 import '../features/lyrics_overlay/presentation/providers/overlay_lyrics_provider.dart';
 import '../features/online/presentation/providers/online_providers.dart';
+import '../features/player/presentation/providers/playback_widget_controls_provider.dart';
 import 'i18n/app_i18n.dart';
 import 'router/app_router.dart';
 import 'router/app_routes.dart';
@@ -37,6 +39,11 @@ class HeMusicApp extends ConsumerWidget {
     final isTestBinding = bindingName.contains('TestWidgetsFlutterBinding');
     if (!isTestBinding) ref.watch(lyricsPrefetchBindingProvider);
     if (!isTestBinding) ref.watch(overlayLyricsBindingProvider);
+    if (!isTestBinding &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      ref.watch(playbackWidgetControlsBindingProvider);
+    }
     final appRouter = ref.watch(appRouterProvider);
     final appConfig = ref.watch(
       appConfigProvider.select(

@@ -35,6 +35,7 @@ class SongInfoListSection extends StatelessWidget {
     this.subtitleTextBuilder,
     this.initialLoading = false,
     this.scrollController,
+    this.enableLocateCurrent = false,
     this.errorMessage,
     this.onRetry,
     this.enablePaging = false,
@@ -69,6 +70,7 @@ class SongInfoListSection extends StatelessWidget {
   final SongInfoTextBuilder? subtitleTextBuilder;
   final bool initialLoading;
   final ScrollController? scrollController;
+  final bool enableLocateCurrent;
   final String? errorMessage;
   final Future<void> Function()? onRetry;
   final bool enablePaging;
@@ -126,6 +128,7 @@ class SongInfoListSection extends StatelessWidget {
       controller: scrollController,
       initialLoading: initialLoading,
       itemCount: songs.length,
+      locateCurrentIndex: enableLocateCurrent ? _locateCurrentIndex : null,
       enablePaging: enablePaging,
       loadingMore: loadingMore,
       hasMore: hasMore,
@@ -170,6 +173,25 @@ class SongInfoListSection extends StatelessWidget {
         );
       },
     );
+  }
+
+  int? _locateCurrentIndex(CurrentTrackIdentity? track) {
+    if (batchMode || track == null || track.id.isEmpty) return null;
+    int? match;
+    for (var index = 0; index < songs.length; index++) {
+      final song = songs[index];
+      if (song.id.trim() != track.id) continue;
+      final platform = resolvePlatformId(song).trim();
+      if (platform.isNotEmpty &&
+          track.platform.isNotEmpty &&
+          platform != track.platform) {
+        continue;
+      }
+      // Playback identity doesn't distinguish two occurrences of the same song.
+      if (match != null) return null;
+      match = index;
+    }
+    return match;
   }
 }
 

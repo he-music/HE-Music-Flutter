@@ -286,6 +286,7 @@ class _UserPlaylistDetailPageState
         ),
         child: SongInfoListSection(
           songs: songs,
+          enableLocateCurrent: true,
           initialLoading: songsLoading && songs.isEmpty,
           errorMessage: songsErrorMessage,
           onRetry: onRetrySongs,

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_widget_name">Playback controls</string>
+    <string name="playback_widget_expanded_name">Playback controls (large)</string>
+    <string name="playback_widget_empty">No track</string>
+    <string name="playback_widget_previous">Previous track</string>
+    <string name="playback_widget_play">Play</string>
+    <string name="playback_widget_pause">Pause</string>
+    <string name="playback_widget_next">Next track</string>
+    <string name="playback_widget_favorite">Favorite</string>
+    <string name="playback_widget_unfavorite">Remove from favorites</string>
+    <string name="playback_widget_favorite_failed">Could not update favorites. Try again.</string>
+    <string name="playback_widget_mode_sequence">In order</string>
+    <string name="playback_widget_mode_shuffle">Shuffle</string>
+    <string name="playback_widget_mode_single">Repeat one</string>
+    <string name="playback_widget_mode_unavailable">Playback mode unavailable</string>
+    <string name="playback_widget_mode_failed">Could not change playback mode. Try again.</string>
+</resources>

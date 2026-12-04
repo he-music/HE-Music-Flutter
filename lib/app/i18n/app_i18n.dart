@@ -859,6 +859,7 @@ abstract final class AppI18n {
       'player.playback.error.track_unavailable': '播放失败，当前歌曲暂无可用音源',
       'player.playback.error.retryable': '播放失败，请检查网络后重试',
       'playlist.track_count': '{count}首',
+      'playlist.locate_current_song': '定位当前歌曲',
       'player.full': '正在播放',
       'player.queue': '播放队列',
       'player.queue.current': '当前播放',
@@ -2079,6 +2080,7 @@ abstract final class AppI18n {
       'player.playback.error.retryable':
           'Playback failed. Check your connection and try again.',
       'playlist.track_count': '{count} Tracks',
+      'playlist.locate_current_song': 'Locate current song',
       'player.full': 'Now Playing',
       'player.queue': 'Queue',
       'player.queue.current': 'Current',

@@ -69,8 +69,9 @@ final class SampleAudioStreamDecoder {
     var pos = 0;
     while (pos < chunk.length) {
       if (_remaining == 0) {
-        if (_nextSample == _layout.sizes.length)
+        if (_nextSample == _layout.sizes.length) {
           return; // Leave MP4 tail intact.
+        }
         _startSample();
         continue;
       }

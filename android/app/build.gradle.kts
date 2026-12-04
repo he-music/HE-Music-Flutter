@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("kotlin-android")
+    id("org.jetbrains.kotlin.plugin.compose")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -41,6 +42,10 @@ android {
         jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
+    buildFeatures {
+        compose = true
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId =
@@ -49,6 +54,7 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
+        testInstrumentationRunner = "com.hemusic.music.flutter.widget.PlaybackWidgetInstrumentation"
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         resValue(
@@ -71,6 +77,11 @@ android {
             }
         }
     }
+}
+
+dependencies {
+    implementation("androidx.glance:glance-appwidget:1.2.0")
+    implementation("androidx.palette:palette:1.0.0")
 }
 
 flutter {

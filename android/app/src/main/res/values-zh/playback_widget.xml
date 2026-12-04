@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_widget_name">播放控制</string>
+    <string name="playback_widget_expanded_name">播放控制（大）</string>
+    <string name="playback_widget_empty">暂无歌曲</string>
+    <string name="playback_widget_previous">上一首</string>
+    <string name="playback_widget_play">播放</string>
+    <string name="playback_widget_pause">暂停</string>
+    <string name="playback_widget_next">下一首</string>
+    <string name="playback_widget_favorite">收藏</string>
+    <string name="playback_widget_unfavorite">取消收藏</string>
+    <string name="playback_widget_favorite_failed">未能更新收藏，请重试</string>
+    <string name="playback_widget_mode_sequence">顺序播放</string>
+    <string name="playback_widget_mode_shuffle">随机播放</string>
+    <string name="playback_widget_mode_single">单曲循环</string>
+    <string name="playback_widget_mode_unavailable">播放模式不可切换</string>
+    <string name="playback_widget_mode_failed">未能切换播放模式，请重试</string>
+</resources>

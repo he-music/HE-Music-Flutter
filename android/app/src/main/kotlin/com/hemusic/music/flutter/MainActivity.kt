@@ -1,20 +1,47 @@
 package com.hemusic.music.flutter
 
 import com.ryanheise.audioservice.AudioServiceActivity
+import android.content.Intent
 import android.os.StatFs
 import android.content.res.Configuration
+import android.os.Bundle
+import com.hemusic.music.flutter.widget.PlaybackWidget
+import com.hemusic.music.flutter.widget.PlaybackWidgetControls
+import com.hemusic.music.flutter.widget.withoutGlanceLaunchData
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : AudioServiceActivity() {
+    private var playbackWidgetChannel: MethodChannel? = null
     private var videoPip: VideoPictureInPictureHandler? = null
     private var localAudioQuery: LocalAudioQueryHandler? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        intent?.let { setIntent(it.withoutGlanceLaunchData()) }
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent.withoutGlanceLaunchData())
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        PlaybackWidgetControls.bind(applicationContext, messenger)
         videoPip = VideoPictureInPictureHandler(this, messenger)
         localAudioQuery = LocalAudioQueryHandler(applicationContext, messenger)
+        playbackWidgetChannel = MethodChannel(messenger, "com.hemusic/playback_widget").apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "audioServiceReady") {
+                    attachPlaybackWidget()
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
         MethodChannel(
             messenger,
             "com.hemusic/audio_cache_capacity",
@@ -50,12 +77,24 @@ class MainActivity : AudioServiceActivity() {
         videoPip?.onModeChanged(active)
     }
 
+    override fun onResume() {
+        super.onResume()
+        attachPlaybackWidget()
+    }
+
+    private fun attachPlaybackWidget() {
+        // audio_service sets this controller from its explicit in-app MediaBrowser connection.
+        mediaController?.sessionToken?.let { PlaybackWidget.attach(applicationContext, it) }
+    }
+
     override fun onStop() {
         super.onStop()
         videoPip?.onStopped()
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        playbackWidgetChannel?.setMethodCallHandler(null)
+        playbackWidgetChannel = null
         localAudioQuery?.dispose()
         localAudioQuery = null
         videoPip?.dispose()

@@ -44,6 +44,40 @@ void main() {
   });
 
   test(
+    'cycles and persists play mode without starting paused playback',
+    () async {
+      final audio = _SourceReorderAudioPlayerPort();
+      final store = _CountingQueueDataSource();
+      final container = ProviderContainer.test(
+        overrides: [
+          appConfigProvider.overrideWith(_TestAppConfigController.new),
+          audioPlayerPortProvider.overrideWithValue(audio),
+          playerQueueDataSourceProvider.overrideWithValue(store),
+        ],
+      );
+      addTearDown(audio.dispose);
+      final controller = container.read(playerControllerProvider.notifier);
+      await controller.replaceQueue(_buildQueue(), autoplay: false);
+      expect(
+        container.read(playerControllerProvider).playMode,
+        PlayerPlayMode.sequence,
+      );
+
+      for (final mode in [
+        PlayerPlayMode.shuffle,
+        PlayerPlayMode.single,
+        PlayerPlayMode.sequence,
+      ]) {
+        await controller.cyclePlayMode();
+        expect(container.read(playerControllerProvider).playMode, mode);
+        expect((await store.readQueue())!.playMode, mode);
+        expect(audio.shuffleValues.last, mode == PlayerPlayMode.shuffle);
+        expect(audio.playCallCount, 0);
+      }
+    },
+  );
+
+  test(
     'append 100 tracks with one queue sync and one persisted snapshot',
     () async {
       final audio = _SourceReorderAudioPlayerPort();

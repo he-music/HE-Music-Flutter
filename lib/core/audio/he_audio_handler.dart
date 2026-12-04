@@ -8,6 +8,7 @@ import 'dart:math';
 import 'package:audio_service/audio_service.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -3408,6 +3409,8 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       artUri: artwork.isEmpty ? null : _localPathToUri(artwork),
       duration: _safeTrack(_committedIndex)?.id == track.id ? _duration : null,
       extras: <String, dynamic>{
+        if ((track.platform ?? '').trim().isNotEmpty)
+          'he_music.platform': track.platform!.trim(),
         if ((track.format ?? '').trim().isNotEmpty)
           'format': track.format!.trim(),
         if ((track.bitrate ?? 0) > 0) 'bitrate': track.bitrate,
@@ -4662,4 +4665,19 @@ Future<void> initHeAudioHandler({
       androidResumeOnClick: true,
     ),
   );
+  if (defaultTargetPlatform == TargetPlatform.android && !kIsWeb) {
+    unawaited(_attachAndroidPlaybackWidget());
+  }
+}
+
+Future<void> _attachAndroidPlaybackWidget() async {
+  try {
+    await const MethodChannel(
+      'com.hemusic/playback_widget',
+    ).invokeMethod<void>('audioServiceReady');
+  } on MissingPluginException {
+    // audio_service can initialize headlessly, before MainActivity attaches.
+  } on PlatformException catch (error) {
+    developer.log('Unable to attach playback widget: ${error.code}');
+  }
 }
