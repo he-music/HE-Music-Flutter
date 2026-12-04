@@ -63,24 +63,25 @@ final class DecryptingAudioSource extends StreamAudioSource {
     try {
       final response = await _fetch(read, start: start, end: end);
       _ensureActive();
-      final (offset, total) = _responseRange(response);
-      final worker = await _TransformWorker.start(_encodedParameters, offset);
+      final range = _responseRange(response);
+      final worker = await _TransformWorker.start(
+        _encodedParameters,
+        range.offset,
+      );
       read.worker = worker;
       if (read.isClosed || _disposed) {
         await worker.dispose();
         throw StateError('Audio source released');
       }
       final partial = response.statusCode == HttpStatus.partialContent;
-      read.bind(_transformStream(response, worker));
+      read.bind(_transformStream(response, worker, range.contentLength));
       return StreamAudioResponse(
         rangeRequestsSupported:
             (start == null && end == null || partial) &&
             response.headers.value(HttpHeaders.acceptRangesHeader) != 'none',
-        sourceLength: total,
-        contentLength: response.contentLength >= 0
-            ? response.contentLength
-            : null,
-        offset: partial ? offset : null,
+        sourceLength: range.sourceLength,
+        contentLength: range.contentLength,
+        offset: partial ? range.offset : null,
         contentType: _mimeTypes[_format]!,
         stream: read.stream,
       );
@@ -126,13 +127,14 @@ final class DecryptingAudioSource extends StreamAudioSource {
   Stream<List<int>> _transformStream(
     HttpClientResponse response,
     _TransformWorker worker,
+    int? contentLength,
   ) async* {
     final pending = BytesBuilder(copy: false);
     var received = 0;
     var firstChunk = true;
     await for (final chunk in response.timeout(const Duration(seconds: 30))) {
       received += chunk.length;
-      if (response.contentLength >= 0 && received > response.contentLength) {
+      if (contentLength != null && received > contentLength) {
         throw const FormatException('Invalid audio length');
       }
       pending.add(chunk);
@@ -141,7 +143,7 @@ final class DecryptingAudioSource extends StreamAudioSource {
         yield await worker.transform(pending.takeBytes());
       }
     }
-    if (response.contentLength >= 0 && received != response.contentLength) {
+    if (contentLength != null && received != contentLength) {
       throw const FormatException('Incomplete audio stream');
     }
     if (pending.isNotEmpty) yield await worker.transform(pending.takeBytes());
@@ -158,7 +160,7 @@ final class DecryptingAudioSource extends StreamAudioSource {
           response.contentLength > maxAudioSampleFileSize) {
         throw const FormatException('Invalid sample audio response');
       }
-      final (_, length) = _responseRange(response);
+      final length = _responseRange(response).sourceLength;
       final input = SampleAudioInput(
         response.timeout(const Duration(seconds: 30)),
         length: length,
@@ -425,15 +427,23 @@ bool _identityEncoding(HttpClientResponse response) {
   return encoding == null || encoding == 'identity';
 }
 
-(int, int?) _responseRange(HttpClientResponse response) {
+({int offset, int? sourceLength, int? contentLength}) _responseRange(
+  HttpClientResponse response,
+) {
   if (!_identityEncoding(response) ||
       (response.headers.contentType?.mimeType.startsWith('multipart/') ??
           false)) {
     throw const FormatException('Invalid audio response');
   }
   final range = response.headers.value(HttpHeaders.contentRangeHeader);
+  final headerLength = response.contentLength;
+  final declaredLength = headerLength < 0 ? null : headerLength;
   if (response.statusCode == HttpStatus.ok && range == null) {
-    return (0, response.contentLength >= 0 ? response.contentLength : null);
+    return (
+      offset: 0,
+      sourceLength: declaredLength,
+      contentLength: declaredLength,
+    );
   }
   if (response.statusCode != HttpStatus.partialContent || range == null) {
     throw const FormatException('Invalid audio response');
@@ -443,14 +453,14 @@ bool _identityEncoding(HttpClientResponse response) {
   final start = int.parse(match[1]!);
   final end = int.parse(match[2]!);
   final total = match[3] == '*' ? null : int.parse(match[3]!);
+  final length = end - start + 1;
   if (end < start ||
       end > 1 << 40 ||
       (total != null && total <= end) ||
-      (response.contentLength >= 0 &&
-          response.contentLength != end - start + 1)) {
+      (declaredLength != null && declaredLength != length)) {
     throw const FormatException('Invalid audio range');
   }
-  return (start, total);
+  return (offset: start, sourceLength: total, contentLength: length);
 }
 
 /// One worker per upstream response keeps transforms off the UI isolate and

@@ -822,8 +822,11 @@ void main() {
     ], initialIndex: 0);
     await Future<void>.delayed(Duration.zero);
 
+    final nextPlayable = handler.mediaItem.firstWhere(
+      (item) => item?.id == 'song-3',
+    );
     await handler.skipToNext();
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await nextPlayable.timeout(const Duration(seconds: 5));
 
     expect(requestedSongIds, containsAllInOrder(<String>['song-2', 'song-3']));
     expect(handler.mediaItem.value?.id, 'song-3');

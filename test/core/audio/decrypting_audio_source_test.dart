@@ -93,8 +93,14 @@ void main() {
               HttpHeaders.contentRangeHeader,
               'bytes $start-${end - 1}/${encrypted.length}',
             );
-            response.contentLength = end - start;
-            response.add(encrypted.sublist(start, end));
+            final truncated = request.uri.path == '/truncated-range';
+            if (truncated ||
+                request.uri.path == '/chunked-range' && start > 0) {
+              response.headers.chunkedTransferEncoding = true;
+            } else {
+              response.contentLength = end - start;
+            }
+            response.add(encrypted.sublist(start, truncated ? end - 1 : end));
           }
         } else {
           response.contentLength = encrypted.length;
@@ -216,6 +222,11 @@ void main() {
 
   test('truncated CDN body fails the returned stream', () async {
     final response = await create(path: '/truncated').request();
+    await expectLater(_bytes(response), throwsFormatException);
+  });
+
+  test('truncated chunked range fails the returned stream', () async {
+    final response = await create(path: '/truncated-range').request(9, 25);
     await expectLater(_bytes(response), throwsFormatException);
   });
 
@@ -452,14 +463,16 @@ void main() {
     },
   );
 
-  for (final (cacheEnabled, samples) in [
-    (false, false),
-    (true, false),
-    (false, true),
-    (true, true),
+  for (final (cacheEnabled, samples, chunkedSeek) in [
+    (false, false, false),
+    (true, false, false),
+    (false, true, false),
+    (true, true, false),
+    (false, false, true),
   ]) {
     test(
-      'one native proxy and playable Range with cache=$cacheEnabled sample=$samples',
+      'one native proxy and playable Range with '
+      'cache=$cacheEnabled sample=$samples chunkedSeek=$chunkedSeek',
       () async {
         final sample = samples ? _sampleVector() : null;
         if (sample != null) encrypted = _hex(sample['input'] as String);
@@ -476,6 +489,7 @@ void main() {
         final player = AudioPlayer(handleAudioSessionActivation: false);
         final client = HttpClient();
         final upstream = create(
+          path: chunkedSeek ? '/chunked-range' : '/audio',
           parameters: sample?['parameters'] as String?,
           format: format,
         );
@@ -519,6 +533,7 @@ void main() {
           seek.headers.set(HttpHeaders.rangeHeader, 'bytes=$start-${end - 1}');
           final sought = await seek.close();
           expect(sought.statusCode, HttpStatus.partialContent);
+          expect(sought.contentLength, end - start);
           expect(
             sought.headers.value(HttpHeaders.contentRangeHeader),
             'bytes $start-${end - 1}/${expected.length}',
