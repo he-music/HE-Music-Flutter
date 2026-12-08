@@ -951,10 +951,7 @@ class _DiscoverHomeTabState extends ConsumerState<DiscoverHomeTab> {
         song: song,
       ),
       onViewComment:
-          platformSupportsSongComment(
-            platformId: platformId,
-            platforms: platforms,
-          )
+          platformSupportsComments(platformId: platformId, platforms: platforms)
           ? () => _openSongComments(
               context: context,
               ref: ref,

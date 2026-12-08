@@ -119,14 +119,11 @@ void main() {
 
     test('comment detail follows getCommentList', () {
       expect(
-        platformSupportsSongComment(platformId: 'qq', platforms: platforms),
+        platformSupportsComments(platformId: 'qq', platforms: platforms),
         isTrue,
       );
       expect(
-        platformSupportsSongComment(
-          platformId: 'netease',
-          platforms: platforms,
-        ),
+        platformSupportsComments(platformId: 'netease', platforms: platforms),
         isFalse,
       );
     });

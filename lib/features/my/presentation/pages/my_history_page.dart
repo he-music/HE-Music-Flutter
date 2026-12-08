@@ -311,7 +311,7 @@ class _HistoryListState extends ConsumerState<_HistoryList> {
     final platformLabel = resolvePlatformLabel(platform, platforms: platforms);
     final canViewComment =
         isOnline &&
-        platformSupportsSongComment(platformId: platform, platforms: platforms);
+        platformSupportsComments(platformId: platform, platforms: platforms);
     return showSongActionsSheet(
       context: context,
       coverUrl: coverUrl,

@@ -1163,7 +1163,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
             : null,
         onViewComment:
             online &&
-                platformSupportsSongComment(
+                platformSupportsComments(
                   platformId: platform,
                   platforms: platforms,
                 )

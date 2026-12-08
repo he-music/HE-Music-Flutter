@@ -865,7 +865,7 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
         platformSupportsArtistDetail(platformId: platform, platforms: platforms)
         ? songArtistActionLabel(artists, localeCode: config.localeCode)
         : null;
-    final canViewComment = platformSupportsSongComment(
+    final canViewComment = platformSupportsComments(
       platformId: platform,
       platforms: platforms,
     );

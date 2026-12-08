@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../app/app_message_service.dart';
 import '../../../../app/config/app_config_controller.dart';
@@ -12,7 +13,9 @@ import '../../../../shared/constants/layout_tokens.dart';
 import '../../../../shared/helpers/detail_cover_preview_helper.dart';
 import '../../../../shared/helpers/detail_song_action_handler.dart';
 import '../../../../shared/helpers/song_batch_helpers.dart';
+import '../../../../shared/helpers/song_detail_navigation_helper.dart';
 import '../../../../shared/providers/song_sort_providers.dart';
+import '../../../../shared/widgets/adaptive_action_menu.dart';
 import '../../../../shared/widgets/song_sort_button.dart';
 import '../../../../shared/utils/compact_number_formatter.dart';
 import '../../../../shared/widgets/detail_description_sheet.dart';
@@ -194,6 +197,14 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage> {
       ),
     );
     final metaItems = _buildMetaItems(context, content, songs.length);
+    final canViewComments = ref.watch(
+      onlinePlatformsProvider.select(
+        (platforms) => platformSupportsComments(
+          platformId: widget.platform,
+          platforms: platforms.value ?? const [],
+        ),
+      ),
+    );
 
     return SongDetailScrollView(
       batchMode: _isBatchMode,
@@ -233,6 +244,7 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage> {
                         'detail.favorite.add_playlist',
                       ),
               ),
+              if (canViewComments) _buildPlaylistActions(context, title),
             ],
             onPreviewCover: () => _previewCover(title, coverUrl),
             onBack: _isBatchMode
@@ -325,6 +337,34 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage> {
           onToggleSongSelection: _toggleSongSelection,
         ),
       ),
+    );
+  }
+
+  Widget _buildPlaylistActions(BuildContext context, String title) {
+    final config = ref.read(appConfigProvider);
+    return AdaptiveActionMenu<VoidCallback>(
+      menuKey: const ValueKey('playlist-detail-actions'),
+      tooltip: AppI18n.t(config, 'common.more'),
+      icon: const Icon(Icons.more_horiz_rounded),
+      items: [
+        AdaptiveActionMenuItem(
+          value: () {
+            final uri = Uri(
+              path: AppRoutes.onlineComments,
+              queryParameters: {
+                'id': widget.id,
+                'resource_type': 'playlist',
+                'platform': widget.platform,
+                'title': title,
+              },
+            );
+            context.push(uri.toString());
+          },
+          label: AppI18n.t(config, 'comments.title'),
+          icon: Icons.mode_comment_outlined,
+        ),
+      ],
+      onSelected: (action) => action(),
     );
   }
 

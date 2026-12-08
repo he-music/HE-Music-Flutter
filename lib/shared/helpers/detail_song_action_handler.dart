@@ -430,7 +430,7 @@ class DetailSongActionHandler {
         )
         ? songArtistActionLabel(song.artists, localeCode: config.localeCode)
         : null;
-    final canViewComment = platformSupportsSongComment(
+    final canViewComment = platformSupportsComments(
       platformId: platformId,
       platforms: platforms,
     );
@@ -703,7 +703,7 @@ class DetailSongActionHandler {
   }) {
     final platforms =
         ref.read(onlinePlatformsProvider).value ?? const <OnlinePlatform>[];
-    if (!platformSupportsSongComment(
+    if (!platformSupportsComments(
       platformId: platformId,
       platforms: platforms,
     )) {

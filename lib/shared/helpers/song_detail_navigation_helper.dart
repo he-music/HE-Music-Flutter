@@ -42,7 +42,7 @@ bool platformSupportsArtistDetail({
   );
 }
 
-bool platformSupportsSongComment({
+bool platformSupportsComments({
   required String platformId,
   required List<OnlinePlatform> platforms,
 }) {

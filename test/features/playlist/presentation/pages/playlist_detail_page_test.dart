@@ -3,8 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:he_music_flutter/app/config/app_config_controller.dart';
 import 'package:he_music_flutter/app/config/app_config_state.dart';
+import 'package:he_music_flutter/app/config/app_ui_style.dart';
+import 'package:he_music_flutter/app/router/app_routes.dart';
+import 'package:he_music_flutter/app/theme/app_ui_theme.dart';
 import 'package:he_music_flutter/features/my/domain/entities/favorite_collection_status_state.dart';
 import 'package:he_music_flutter/features/my/domain/entities/favorite_song_status_state.dart';
 import 'package:he_music_flutter/features/my/presentation/providers/favorite_collection_status_providers.dart';
@@ -31,6 +35,86 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  for (final (style, supportsComments) in [
+    (AppUiStyle.material, true),
+    (AppUiStyle.cupertino, true),
+    (AppUiStyle.material, false),
+  ]) {
+    testWidgets('playlist comments in $style (flag: $supportsComments)', (
+      tester,
+    ) async {
+      Uri? commentsUri;
+      final router = GoRouter(
+        initialLocation: AppRoutes.playlistDetail,
+        routes: [
+          GoRoute(
+            path: AppRoutes.playlistDetail,
+            builder: (_, _) => const PlaylistDetailPage(
+              id: 'playlist-1',
+              platform: 'qq',
+              title: '列表标题',
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.onlineComments,
+            builder: (_, state) {
+              commentsUri = state.uri;
+              return const Scaffold(body: Text('Comments route'));
+            },
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appConfigProvider.overrideWith(_TestAppConfigController.new),
+            playerControllerProvider.overrideWith(_TestPlayerController.new),
+            onlinePlatformsProvider.overrideWith(
+              () => _TestOnlinePlatformsController(
+                supportsComments: supportsComments,
+              ),
+            ),
+            playlistDetailRepositoryProvider.overrideWithValue(
+              _FakePlaylistDetailRepository(),
+            ),
+            favoriteSongStatusProvider.overrideWith(
+              _TestFavoriteSongStatusController.new,
+            ),
+            favoriteCollectionStatusProvider.overrideWith(
+              _LikedPlaylistCollectionStatusController.new,
+            ),
+          ],
+          child: MaterialApp.router(
+            theme: ThemeData(extensions: [AppUiTheme(style: style)]),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final more = find.byKey(const ValueKey('playlist-detail-actions'));
+      expect(find.text('测试歌单'), findsWidgets);
+      if (!supportsComments) {
+        expect(more, findsNothing);
+        return;
+      }
+
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('评论'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Comments route'), findsOneWidget);
+      expect(commentsUri?.queryParameters, {
+        'id': 'playlist-1',
+        'resource_type': 'playlist',
+        'platform': 'qq',
+        'title': '测试歌单',
+      });
+    });
+  }
 
   testWidgets(
     'chapter order is shared by playlist display, playback and queue sync',
@@ -451,6 +535,10 @@ class _RecordingPlaylistPlayerController extends _TestPlayerController {
 }
 
 class _TestOnlinePlatformsController extends OnlinePlatformsController {
+  _TestOnlinePlatformsController({this.supportsComments = false});
+
+  final bool supportsComments;
+
   @override
   Future<List<OnlinePlatform>> build() async {
     return <OnlinePlatform>[
@@ -459,7 +547,9 @@ class _TestOnlinePlatformsController extends OnlinePlatformsController {
         name: 'QQ 音乐',
         shortName: 'QQ',
         status: 1,
-        featureSupportFlag: BigInt.zero,
+        featureSupportFlag: supportsComments
+            ? PlatformFeatureSupportFlag.getCommentList
+            : BigInt.zero,
       ),
     ];
   }
