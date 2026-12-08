@@ -150,11 +150,31 @@ void main() {
             showReference.value = false;
             await tester.pumpAndSettle();
             final detailView = find.byType(CustomScrollView);
+            final topBar = find.byKey(
+              const ValueKey<String>('song-detail-top-bar'),
+            );
+            final initialBarRect = tester.getRect(topBar);
             await scrollToEnd(detailView);
             final viewport = tester.getRect(detailView);
             final lastItem = find.widgetWithText(ListTile, '曲谱 13');
             final lastRect = tester.getRect(lastItem);
-            expect(viewport, referenceViewport);
+            expect(tester.getRect(topBar), initialBarRect);
+            expect(viewport.top, initialBarRect.bottom);
+            expect(viewport.left, referenceViewport.left);
+            expect(viewport.right, referenceViewport.right);
+            expect(viewport.bottom, referenceViewport.bottom);
+            expect(
+              find.descendant(of: topBar, matching: find.text('测试歌曲')),
+              findsOneWidget,
+            );
+            expect(
+              find.byIcon(Icons.arrow_back_rounded).hitTestable(),
+              findsOneWidget,
+            );
+            expect(
+              find.byIcon(Icons.more_horiz_rounded).hitTestable(),
+              findsOneWidget,
+            );
             expect(viewport.bottom, 800);
             // Keep the existing 18px section spacing, then the same playback clearance
             // used by the album/playlist song list. No extra page spacer.
@@ -952,6 +972,111 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  }
+
+  testWidgets('tapping the song thumbnail opens the shared cover preview', (
+    tester,
+  ) async {
+    final song = SongInfo.fromMap({
+      'id': 'song-1',
+      'name': '测试歌曲',
+      'platform': 'qq',
+      'cover': 'https://example.com/cover-{x}.jpg',
+    });
+    await tester.pumpWidget(
+      _buildTestApp(
+        repository: _FakeSongDetailRepository(
+          detail: SongDetailContent(song: song),
+        ),
+        playerController: playerController,
+        child: const SongDetailPage(
+          id: 'song-1',
+          platform: 'qq',
+          title: '测试歌曲',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('预览封面'));
+    await tester.pumpAndSettle();
+
+    final viewer = find.byType(InteractiveViewer);
+    expect(viewer, findsOneWidget);
+    final image = tester.widget<Image>(
+      find.descendant(of: viewer, matching: find.byType(Image)),
+    );
+    expect(
+      (image.image as NetworkImage).url,
+      'https://example.com/cover-1000.jpg',
+    );
+    expect(find.byIcon(Icons.download_rounded).hitTestable(), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close_rounded).hitTestable());
+    await tester.pumpAndSettle();
+    expect(viewer, findsNothing);
+    expect(find.byTooltip('预览封面'), findsOneWidget);
+  });
+
+  for (final wallpaper in [false, true]) {
+    testWidgets('Cupertino song art backdrop respects wallpaper=$wallpaper', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(400, 400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final song = SongInfo.fromMap({
+        'id': 'song-1',
+        'name': '测试歌曲',
+        'platform': 'qq',
+        'cover': 'https://example.com/artwork.jpg',
+      });
+      await tester.pumpWidget(
+        _buildTestApp(
+          repository: _FakeSongDetailRepository(
+            detail: SongDetailContent(song: song, sections: _buildSections()),
+          ),
+          playerController: playerController,
+          child: Theme(
+            data: ThemeData(
+              scaffoldBackgroundColor: wallpaper ? Colors.transparent : null,
+              extensions: const [AppUiTheme(style: AppUiStyle.cupertino)],
+            ),
+            child: const SongDetailPage(
+              id: 'song-1',
+              platform: 'qq',
+              title: '测试歌曲',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final backdrop = find.byKey(
+        const ValueKey<String>('song-detail-cover-backdrop'),
+      );
+      final cover = find.byKey(const ValueKey<String>('song-detail-cover'));
+      final topBar = find.byKey(const ValueKey<String>('song-detail-top-bar'));
+      final initialBarRect = tester.getRect(topBar);
+      final initialCoverTop = tester.getTopLeft(cover).dy;
+      expect(backdrop, wallpaper ? findsNothing : findsOneWidget);
+      if (!wallpaper) {
+        expect(tester.getTopLeft(backdrop).dy, initialBarRect.bottom);
+      }
+
+      final scroll = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      expect(scroll.position.maxScrollExtent, greaterThanOrEqualTo(80));
+      scroll.position.jumpTo(80);
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(topBar), initialBarRect);
+      expect(tester.getTopLeft(cover).dy, initialCoverTop - 80);
+      if (!wallpaper) {
+        expect(tester.getTopLeft(backdrop).dy, initialBarRect.bottom - 80);
+      }
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('song detail keeps compact header on wide width', (tester) async {

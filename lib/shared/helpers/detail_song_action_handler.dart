@@ -69,15 +69,7 @@ class DetailSongActionHandler {
     return resolved.trim();
   }
 
-  String resolveCoverUrl(SongInfo song) {
-    return _resolveCoverUrl(song, size: 300);
-  }
-
-  String _resolvePlayerCoverUrl(SongInfo song) {
-    return _resolveCoverUrl(song, size: maxCoverSize);
-  }
-
-  String _resolveCoverUrl(SongInfo song, {required int size}) {
+  String resolveCoverUrl(SongInfo song, {int size = 300}) {
     final platformId = resolvePlatformId(song);
     if (platformId.isEmpty) {
       return song.cover;
@@ -570,7 +562,7 @@ class DetailSongActionHandler {
     required SongInfo song,
     required String platformId,
   }) {
-    final coverUrl = _resolvePlayerCoverUrl(song);
+    final coverUrl = resolveCoverUrl(song, size: maxCoverSize);
     return PlayerTrack(
       id: song.id,
       title: song.title,

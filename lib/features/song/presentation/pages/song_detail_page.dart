@@ -16,6 +16,7 @@ import '../../../../core/network/network_error_message.dart';
 import '../../../../shared/layout/adaptive_media_grid_spec.dart';
 import '../../../../shared/helpers/album_id_helper.dart';
 import '../../../../shared/helpers/current_track_helper.dart';
+import '../../../../shared/helpers/detail_cover_preview_helper.dart';
 import '../../../../shared/helpers/detail_song_action_handler.dart';
 import '../../../../shared/helpers/platform_label_helper.dart';
 import '../../../../shared/helpers/song_artist_navigation_helper.dart';
@@ -146,40 +147,43 @@ class _SongDetailPageState extends ConsumerState<SongDetailPage> {
       ),
     );
     final coverUrl = _songActions.resolveCoverUrl(song);
+    final title = song.title.trim().isEmpty ? widget.title : song.title;
 
-    return LayoutBuilder(
-      builder: (context, constraints) => SafeArea(
-        bottom: false,
-        child: CustomScrollView(
-          slivers: <Widget>[
-            SliverPadding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.paddingOf(context).bottom,
-              ),
-              sliver: SliverMainAxisGroup(
-                slivers: <Widget>[
-                  SliverToBoxAdapter(
-                    child: _SongDetailAppBar(
-                      title: song.title.trim().isEmpty
-                          ? widget.title
-                          : song.title,
-                      config: config,
-                      onBack: () => context.appPopOrGo(),
-                      onMore: (anchorContext) =>
-                          _showMoreSongActions(anchorContext, song, coverUrl),
-                    ),
-                  ),
-                  SliverToBoxAdapter(
+    final scrollView = LayoutBuilder(
+      builder: (context, constraints) => CustomScrollView(
+        slivers: <Widget>[
+          SliverPadding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.paddingOf(context).bottom,
+            ),
+            sliver: SliverMainAxisGroup(
+              slivers: <Widget>[
+                SliverToBoxAdapter(
+                  child: _SongHeroBackdrop(
+                    coverUrl: coverUrl,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       child: _SongHeroCard(
                         key: const ValueKey<String>(
                           'song-detail-header-compact',
                         ),
-                        title: song.title.trim().isEmpty
-                            ? widget.title
-                            : song.title,
+                        title: title,
                         coverUrl: coverUrl,
+                        coverPreviewLabel: AppI18n.t(
+                          config,
+                          'cover.preview.open',
+                        ),
+                        onPreviewCover: () => unawaited(
+                          showDetailCoverPreview(
+                            context: context,
+                            ref: ref,
+                            title: title,
+                            imageUrl: _songActions.resolveCoverUrl(
+                              song,
+                              size: maxCoverSize,
+                            ),
+                          ),
+                        ),
                         artistLabel: song.artist,
                         albumLabel: song.album?.name.trim() ?? '',
                         actions: _buildPrimaryActions(song, config),
@@ -205,41 +209,52 @@ class _SongDetailPageState extends ConsumerState<SongDetailPage> {
                       ),
                     ),
                   ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
-                      child: SongDetailInfoCards(
-                        source: resolvePlatformLabel(
-                          song.platform.trim().isEmpty
-                              ? widget.platform
-                              : song.platform,
-                          platforms: platforms,
-                        ),
-                        duration: formatDurationSecondsLabel(
-                          '${song.duration}',
-                        ),
-                        fields: content.fields,
-                        sourceLabel: AppI18n.t(
-                          config,
-                          'song.detail.meta.source',
-                        ),
-                        durationLabel: AppI18n.t(
-                          config,
-                          'song.detail.meta.duration',
-                        ),
+                ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+                    child: SongDetailInfoCards(
+                      source: resolvePlatformLabel(
+                        song.platform.trim().isEmpty
+                            ? widget.platform
+                            : song.platform,
+                        platforms: platforms,
+                      ),
+                      duration: formatDurationSecondsLabel('${song.duration}'),
+                      fields: content.fields,
+                      sourceLabel: AppI18n.t(config, 'song.detail.meta.source'),
+                      durationLabel: AppI18n.t(
+                        config,
+                        'song.detail.meta.duration',
                       ),
                     ),
                   ),
-                  ..._buildSectionSlivers(
-                    sections: content.sections,
-                    song: song,
-                    gridWidth: constraints.maxWidth - 32,
-                  ),
-                ],
-              ),
+                ),
+                ..._buildSectionSlivers(
+                  sections: content.sections,
+                  song: song,
+                  gridWidth: constraints.maxWidth - 32,
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
+    );
+
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        children: <Widget>[
+          _SongDetailAppBar(
+            title: title,
+            config: config,
+            onBack: () => context.appPopOrGo(),
+            onMore: (anchorContext) =>
+                _showMoreSongActions(anchorContext, song, coverUrl),
+          ),
+          Expanded(child: scrollView),
+        ],
       ),
     );
   }
@@ -472,10 +487,57 @@ class _SongDetailAppBar extends StatelessWidget {
   }
 }
 
+const int _songArtworkCacheWidth = 480;
+
+class _SongHeroBackdrop extends StatelessWidget {
+  const _SongHeroBackdrop({required this.coverUrl, required this.child});
+
+  final String coverUrl;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // On wallpaper skins, leave the skin visible instead of layering artwork.
+    if (coverUrl.trim().isEmpty ||
+        Theme.of(context).scaffoldBackgroundColor.a == 0) {
+      return child;
+    }
+
+    return Stack(
+      children: <Widget>[
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[Color(0x29FFFFFF), Colors.transparent],
+                ).createShader(bounds),
+                child: AppNetworkImage(
+                  key: const ValueKey<String>('song-detail-cover-backdrop'),
+                  url: coverUrl,
+                  fit: BoxFit.cover,
+                  cacheWidth: _songArtworkCacheWidth,
+                  fallback: const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
 class _SongHeroCard extends StatelessWidget {
   const _SongHeroCard({
     required this.title,
     required this.coverUrl,
+    required this.coverPreviewLabel,
+    required this.onPreviewCover,
     required this.artistLabel,
     required this.albumLabel,
     required this.actions,
@@ -486,6 +548,8 @@ class _SongHeroCard extends StatelessWidget {
 
   final String title;
   final String coverUrl;
+  final String coverPreviewLabel;
+  final VoidCallback onPreviewCover;
   final String artistLabel;
   final String albumLabel;
   final Widget actions;
@@ -508,7 +572,12 @@ class _SongHeroCard extends StatelessWidget {
               key: const ValueKey<String>('song-detail-hero-row'),
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                _HeroCover(coverUrl: coverUrl, size: coverSize),
+                _HeroCover(
+                  coverUrl: coverUrl,
+                  size: coverSize,
+                  previewLabel: coverPreviewLabel,
+                  onPreview: onPreviewCover,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -551,10 +620,17 @@ class _SongHeroCard extends StatelessWidget {
 }
 
 class _HeroCover extends StatelessWidget {
-  const _HeroCover({required this.coverUrl, required this.size});
+  const _HeroCover({
+    required this.coverUrl,
+    required this.size,
+    required this.previewLabel,
+    required this.onPreview,
+  });
 
   final String coverUrl;
   final double size;
+  final String previewLabel;
+  final VoidCallback onPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -575,13 +651,32 @@ class _HeroCover extends StatelessWidget {
       key: const ValueKey<String>('song-detail-cover'),
       child: coverUrl.trim().isEmpty
           ? fallback
-          : AppNetworkImage(
-              url: coverUrl,
-              width: size,
-              height: size,
-              fit: BoxFit.cover,
-              cacheWidth: 480,
-              fallback: fallback,
+          : Tooltip(
+              message: previewLabel,
+              child: Semantics(
+                button: true,
+                child: Stack(
+                  children: <Widget>[
+                    AppNetworkImage(
+                      url: coverUrl,
+                      width: size,
+                      height: size,
+                      fit: BoxFit.cover,
+                      cacheWidth: _songArtworkCacheWidth,
+                      fallback: fallback,
+                    ),
+                    Positioned.fill(
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: onPreview,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
     );
   }
