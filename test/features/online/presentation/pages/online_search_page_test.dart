@@ -848,7 +848,7 @@ void main() {
     expect(tester.getSize(typeBar).height, greaterThanOrEqualTo(48));
     expect(
       tester.getTopLeft(platformBar).dy - tester.getBottomLeft(typeBar).dy,
-      10,
+      4,
     );
     expect(
       tester.getSemantics(find.text('QQ')),

@@ -81,7 +81,7 @@ class OnlineSearchResultPage extends StatelessWidget {
           types: availableTypes,
           onChanged: onTypeChanged,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 4),
         SearchPlatformBar(
           loading: loadingPlatforms,
           platforms: platforms,
@@ -89,8 +89,7 @@ class OnlineSearchResultPage extends StatelessWidget {
           selectedPlatformId: selectedPlatformId,
           onChanged: onPlatformChanged,
         ),
-        const SizedBox(height: 10),
-        const SizedBox(height: 2),
+        const SizedBox(height: 8),
         Expanded(
           child: selectedType == SearchType.comprehensive
               ? _buildComprehensive()

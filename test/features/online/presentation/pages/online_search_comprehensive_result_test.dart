@@ -146,6 +146,11 @@ void main() {
 
       expect(find.byType(PlazaPlatformTabsSkeleton), findsOneWidget);
       expect(find.byType(OnlineSearchComprehensiveSkeleton), findsOneWidget);
+      final platforms = tester.getRect(find.byType(SearchPlatformBar));
+      final results = tester.getRect(
+        find.byType(OnlineSearchComprehensiveSkeleton),
+      );
+      expect(results.top - platforms.bottom, closeTo(8, 0.01));
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(tester.takeException(), isNull);
     },
