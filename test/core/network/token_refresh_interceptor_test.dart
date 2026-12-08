@@ -75,6 +75,7 @@ void main() {
             throwsA(isA<DioException>()),
           );
           expect(unauthorizedCount, scenario.clear ? 1 : 0);
+          expect(server.refreshRequestCount, scenario.status == 503 ? 2 : 1);
           expect(holder.accessToken, scenario.clear ? isNull : 'expired-token');
           expect(
             holder.refreshToken,
@@ -128,11 +129,78 @@ void main() {
           expect(holder.accessToken, 'expired-token');
           expect(holder.refreshToken, 'refresh-token');
           expect(refreshedTokens, isEmpty);
-          expect(server.refreshRequestCount, 1);
+          expect(server.refreshRequestCount, 2);
         } finally {
           dio.close(force: true);
           await server.close();
         }
+      });
+    }
+
+    test('收到刷新响应前断开时用同一份凭据补试并重放原请求', () async {
+      final server = await _TokenRefreshTestServer.start(
+        initialRequestTarget: 1,
+        disconnectFirstRefresh: true,
+      );
+      final holder = TokenHolder(
+        accessToken: 'expired-token',
+        refreshToken: 'refresh-token',
+      );
+      final refreshed = <String>[];
+      final dio = _createDio(
+        server.baseUrl,
+        holder,
+        TokenRefreshCoordinator(holder),
+        refreshed,
+      );
+      addTearDown(server.close);
+      addTearDown(() => dio.close(force: true));
+
+      final response = await dio.get<dynamic>('/v1/user/info');
+
+      expect(response.statusCode, 200);
+      expect(server.refreshRequestCount, 2);
+      expect(
+        server.refreshRequestBodies.first,
+        server.refreshRequestBodies.last,
+      );
+      expect(holder.refreshToken, 'fresh-refresh-token');
+      expect(refreshed, ['fresh-token|fresh-refresh-token']);
+    });
+
+    for (final sessionChanged in [false, true]) {
+      test('刷新期间${sessionChanged ? '切换会话' : '超过补试预算'}后不补试旧凭据', () async {
+        final holder = TokenHolder(
+          accessToken: 'expired-token',
+          refreshToken: 'refresh-token',
+        );
+        var now = DateTime(2026);
+        final server = await _TokenRefreshTestServer.start(
+          initialRequestTarget: 1,
+          disconnectFirstRefresh: true,
+          onFirstRefresh: () {
+            if (sessionChanged) {
+              holder.sessionRevision++;
+            } else {
+              now = now.add(const Duration(minutes: 1));
+            }
+          },
+        );
+        final dio = _createDio(
+          server.baseUrl,
+          holder,
+          TokenRefreshCoordinator(holder, now: () => now),
+          [],
+        );
+        addTearDown(server.close);
+        addTearDown(() => dio.close(force: true));
+
+        await expectLater(
+          dio.get<dynamic>('/v1/user/info'),
+          throwsA(isA<DioException>()),
+        );
+
+        expect(server.refreshRequestCount, 1);
       });
     }
 
@@ -445,6 +513,8 @@ class _TokenRefreshTestServer {
     this.refreshBody,
     this.stallRefresh = false,
     this.disconnectRefresh = false,
+    this.disconnectFirstRefresh = false,
+    this.onFirstRefresh,
     this.protectedResponseStatus,
     this.stallRetriedRequest = false,
     this.retriedResponseStatus = 200,
@@ -457,6 +527,8 @@ class _TokenRefreshTestServer {
   final Map<String, dynamic>? refreshBody;
   final bool stallRefresh;
   final bool disconnectRefresh;
+  final bool disconnectFirstRefresh;
+  final void Function()? onFirstRefresh;
   final int? protectedResponseStatus;
   final bool stallRetriedRequest;
   final int retriedResponseStatus;
@@ -478,6 +550,8 @@ class _TokenRefreshTestServer {
     Map<String, dynamic>? refreshBody,
     bool stallRefresh = false,
     bool disconnectRefresh = false,
+    bool disconnectFirstRefresh = false,
+    void Function()? onFirstRefresh,
     int? protectedResponseStatus,
     bool stallRetriedRequest = false,
     int retriedResponseStatus = 200,
@@ -491,6 +565,8 @@ class _TokenRefreshTestServer {
       refreshBody: refreshBody,
       stallRefresh: stallRefresh,
       disconnectRefresh: disconnectRefresh,
+      disconnectFirstRefresh: disconnectFirstRefresh,
+      onFirstRefresh: onFirstRefresh,
       protectedResponseStatus: protectedResponseStatus,
       stallRetriedRequest: stallRetriedRequest,
       retriedResponseStatus: retriedResponseStatus,
@@ -521,8 +597,10 @@ class _TokenRefreshTestServer {
         decoded.map((key, value) => MapEntry('$key', value)),
       );
     }
+    final isFirst = refreshRequestCount == 1;
+    if (isFirst) onFirstRefresh?.call();
     if (stallRefresh) return;
-    if (disconnectRefresh) {
+    if (disconnectRefresh || (isFirst && disconnectFirstRefresh)) {
       (await request.response.detachSocket()).destroy();
       return;
     }

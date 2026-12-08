@@ -291,40 +291,30 @@ class AppConfigController extends Notifier<AppConfigState> {
   }
 
   void setAuthToken(String token) {
-    final accessToken = token.trim();
-    globalTokenHolder
-      ..accessToken = accessToken
-      ..refreshToken = null
-      ..expiresAt = null;
-    _update(state.copyWith(authToken: accessToken, clearRefreshToken: true));
-    ref.read(authSessionRevisionProvider.notifier).advance();
+    _replaceSession(token.trim(), null, null);
   }
 
   /// 一次性设置 access_token、refresh_token 和过期时间。
   void setTokens(String accessToken, String refreshToken, int expiresAt) {
-    final normalizedAccess = accessToken.trim();
-    final normalizedRefresh = refreshToken.trim();
-    globalTokenHolder
-      ..accessToken = normalizedAccess
-      ..refreshToken = normalizedRefresh
-      ..expiresAt = expiresAt;
-    _update(
-      state.copyWith(
-        authToken: normalizedAccess,
-        refreshToken: normalizedRefresh,
-        tokenExpiresAt: expiresAt,
-      ),
-    );
-    ref.read(authSessionRevisionProvider.notifier).advance();
+    _replaceSession(accessToken.trim(), refreshToken.trim(), expiresAt);
   }
 
   void clearAuthToken() {
-    globalTokenHolder
-      ..accessToken = null
-      ..refreshToken = null
-      ..expiresAt = null;
-    _update(state.copyWith(clearToken: true, clearRefreshToken: true));
+    _replaceSession(null, null, null);
+  }
+
+  void _replaceSession(
+    String? accessToken,
+    String? refreshToken,
+    int? expiresAt,
+  ) {
+    final write = _storeSessionTokens(accessToken, refreshToken, expiresAt);
     ref.read(authSessionRevisionProvider.notifier).advance();
+    unawaited(
+      write.catchError((Object _) {
+        debugPrint('Failed to persist auth session');
+      }),
+    );
   }
 
   /// refresh 后同步内存状态并定向持久化，不触发 apiDioProvider 重建。
@@ -332,21 +322,22 @@ class AppConfigController extends Notifier<AppConfigState> {
     String accessToken,
     String refreshToken,
     int expiresAt,
+  ) => _storeSessionTokens(accessToken.trim(), refreshToken.trim(), expiresAt);
+
+  Future<void> _storeSessionTokens(
+    String? accessToken,
+    String? refreshToken,
+    int? expiresAt,
   ) {
-    final normalizedAccess = accessToken.trim();
-    final normalizedRefresh = refreshToken.trim();
-    globalTokenHolder
-      ..accessToken = normalizedAccess
-      ..refreshToken = normalizedRefresh
-      ..expiresAt = expiresAt;
-    state = state.copyWith(
-      authToken: normalizedAccess,
-      refreshToken: normalizedRefresh,
-      tokenExpiresAt: expiresAt,
-    );
-    return ref
+    final write = ref
         .read(appConfigDataSourceProvider)
-        .saveTokens(normalizedAccess, normalizedRefresh, expiresAt);
+        .saveTokens(accessToken, refreshToken, expiresAt);
+    globalTokenHolder
+      ..accessToken = accessToken
+      ..refreshToken = refreshToken
+      ..expiresAt = expiresAt;
+    state = _withLiveTokens(state);
+    return write;
   }
 
   void _update(AppConfigState next, {bool persist = true}) {
@@ -383,12 +374,13 @@ class AppConfigController extends Notifier<AppConfigState> {
     if (!ref.mounted) {
       return;
     }
-    // 刷新拦截器可能已更新全局 token，水合时必须优先保留实时值。
-    globalTokenHolder.accessToken ??= loaded.authToken;
-    globalTokenHolder.refreshToken ??= loaded.refreshToken;
-    globalTokenHolder.expiresAt ??= loaded.tokenExpiresAt;
-    final accessToken = globalTokenHolder.accessToken ?? loaded.authToken;
-    final refreshToken = globalTokenHolder.refreshToken ?? loaded.refreshToken;
+    globalTokenHolder.restoreStoredSession(
+      loaded.authToken,
+      loaded.refreshToken,
+      loaded.tokenExpiresAt,
+    );
+    final accessToken = globalTokenHolder.accessToken;
+    final refreshToken = globalTokenHolder.refreshToken;
     state = state.copyWith(
       uiStylePreference: loaded.uiStylePreference,
       uiStyle: loaded.uiStyle,
@@ -435,7 +427,7 @@ class AppConfigController extends Notifier<AppConfigState> {
       clearToken: accessToken == null,
       refreshToken: refreshToken,
       clearRefreshToken: refreshToken == null,
-      tokenExpiresAt: globalTokenHolder.expiresAt ?? loaded.tokenExpiresAt,
+      tokenExpiresAt: globalTokenHolder.expiresAt,
     );
     try {
       await store.cleanupOrphans(customSkin);
@@ -468,9 +460,7 @@ class AppConfigController extends Notifier<AppConfigState> {
         if (!ref.mounted) {
           return;
         }
-        await ref
-            .read(appConfigDataSourceProvider)
-            .save(_withLiveTokens(state));
+        await ref.read(appConfigDataSourceProvider).save(state);
       }).catchError((_) {}),
     );
   }

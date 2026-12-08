@@ -20,7 +20,35 @@ void main() {
     globalTokenHolder
       ..accessToken = null
       ..refreshToken = null
-      ..expiresAt = null;
+      ..expiresAt = null
+      ..sessionRevision = 0;
+  });
+
+  test('login, refresh and logout use the dedicated token writer', () async {
+    final source = _RecordingAppConfigDataSource(AppConfigState.initial);
+    final container = ProviderContainer(
+      overrides: [appConfigDataSourceProvider.overrideWithValue(source)],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(appConfigProvider.notifier);
+    await controller.waitUntilHydrated();
+
+    controller.setTokens('access', 'refresh', 1);
+    expect(source.saved.refreshToken, 'refresh');
+    final revision = globalTokenHolder.sessionRevision;
+    await controller.persistTokens('new-access', 'new-refresh', 2);
+    expect(source.saved.refreshToken, 'new-refresh');
+    expect(globalTokenHolder.sessionRevision, revision);
+
+    controller.setAuthToken('access-only');
+    expect(source.saved.authToken, 'access-only');
+    expect(source.saved.refreshToken, isNull);
+    expect(source.saved.tokenExpiresAt, isNull);
+
+    controller.clearAuthToken();
+    expect(source.saved.authToken, isNull);
+    expect(container.read(appConfigProvider).authToken, isNull);
+    expect(source.settingsSaves, 0);
   });
 
   test(
@@ -315,6 +343,7 @@ class _RecordingAppConfigDataSource extends AppConfigDataSource {
 
   final AppConfigState loaded;
   AppConfigState saved;
+  int settingsSaves = 0;
   bool invalidCustomCleared = false;
 
   @override
@@ -322,18 +351,21 @@ class _RecordingAppConfigDataSource extends AppConfigDataSource {
 
   @override
   Future<void> save(AppConfigState state) async {
+    settingsSaves++;
     saved = state;
   }
 
   @override
   Future<void> saveTokens(
-    String accessToken,
-    String refreshToken,
-    int expiresAt,
+    String? accessToken,
+    String? refreshToken,
+    int? expiresAt,
   ) async {
     saved = saved.copyWith(
       authToken: accessToken,
+      clearToken: accessToken == null,
       refreshToken: refreshToken,
+      clearRefreshToken: refreshToken == null,
       tokenExpiresAt: expiresAt,
     );
   }

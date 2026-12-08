@@ -32,19 +32,18 @@ void main() {
     globalTokenHolder
       ..accessToken = null
       ..refreshToken = null
-      ..expiresAt = null;
+      ..expiresAt = null
+      ..sessionRevision = 0;
   });
 
   test(
     'loadHeAudioHandlerRuntimeConfig should restore persisted playback config',
     () async {
       const dataSource = AppConfigDataSource();
+      await dataSource.saveTokens('token-123', 'refresh-123', 123);
       await dataSource.save(
         (await dataSource.load()).copyWith(
           apiBaseUrl: 'https://example.com/',
-          authToken: 'token-123',
-          refreshToken: 'refresh-123',
-          tokenExpiresAt: 123,
           wifiOnlineAudioQualityPreference: AppOnlineAudioQuality.flac,
           cellularOnlineAudioQualityPreference: AppOnlineAudioQuality.mp3192,
           lastSelectedOnlineAudioQualityName: 'FLAC',
@@ -64,6 +63,41 @@ void main() {
       expect(config.lastSelectedQualityName, 'FLAC');
     },
   );
+
+  test('首次播放不会从启动快照恢复已登出的会话', () async {
+    final handler = HeAudioHandler(
+      initialConfig: AppConfigState.initial.copyWith(
+        authToken: 'old-access',
+        refreshToken: 'old-refresh',
+        tokenExpiresAt: 123,
+      ),
+      fetchLyricsOverride:
+          ({
+            required String trackId,
+            String? platform,
+            String? localPath,
+          }) async => const LyricDocument.empty(),
+      setAudioSourceOverride: (source, player) async => null,
+      playOverride: (player) async {},
+    );
+    addTearDown(handler.disposeHandler);
+    globalTokenHolder.sessionRevision++;
+
+    await handler.setQueueData(const [
+      AudioTrack(
+        id: 'local',
+        title: 'Local track',
+        url: '',
+        path: '/music/one.mp3',
+        platform: 'local',
+      ),
+    ], initialIndex: 0);
+    await handler.playIndex(0);
+
+    expect(globalTokenHolder.accessToken, isNull);
+    expect(globalTokenHolder.refreshToken, isNull);
+    expect(globalTokenHolder.expiresAt, isNull);
+  });
 
   test('本地歌曲切换回来后 queueState 仍保留音质信息', () async {
     final queueEvents = <Map<String, dynamic>>[];

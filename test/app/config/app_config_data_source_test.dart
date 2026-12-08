@@ -167,7 +167,6 @@ void main() {
         lyricHighlightCustomColor: 0xFF123456,
         lyricFontPreset: AppLyricFontPreset.large,
         enableWordByWordLyric: true,
-        authToken: 'token',
       ),
     );
 
@@ -195,7 +194,6 @@ void main() {
     expect(state.lyricHighlightCustomColor, 0xFF123456);
     expect(state.lyricFontPreset, AppLyricFontPreset.large);
     expect(state.enableWordByWordLyric, isTrue);
-    expect(state.authToken, 'token');
   });
 
   test(
@@ -430,24 +428,53 @@ void main() {
     );
   });
 
-  test('saveTokens only updates the token triplet', () async {
-    const dataSource = AppConfigDataSource();
-    await dataSource.save(
-      AppConfigState.initial.copyWith(
-        themeMode: AppThemeMode.dark,
-        authToken: 'expired-token',
-        refreshToken: 'old-refresh-token',
-        tokenExpiresAt: 1,
-      ),
-    );
+  test(
+    'settings saved from a stale snapshot cannot overwrite rotated tokens',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'app_config.auth_token': 'expired-token',
+        'app_config.refresh_token': 'old-refresh-token',
+        'app_config.token_expires_at': 1,
+      });
+      const dataSource = AppConfigDataSource();
+      final stale = await dataSource.load();
+      expect(stale.authToken, 'expired-token');
+      expect(stale.refreshToken, 'old-refresh-token');
+      expect(stale.tokenExpiresAt, 1);
 
-    await dataSource.saveTokens('fresh-token', 'fresh-refresh-token', 123);
-    final state = await dataSource.load();
+      await dataSource.saveTokens('fresh-token', 'fresh-refresh-token', 123);
+      await dataSource.save(stale.copyWith(themeMode: AppThemeMode.dark));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      final state = await dataSource.load();
 
-    expect(state.themeMode, AppThemeMode.dark);
-    expect(state.authToken, 'fresh-token');
-    expect(state.refreshToken, 'fresh-refresh-token');
-    expect(state.tokenExpiresAt, 123);
+      expect(state.themeMode, AppThemeMode.dark);
+      expect(state.authToken, 'fresh-token');
+      expect(state.refreshToken, 'fresh-refresh-token');
+      expect(state.tokenExpiresAt, 123);
+      expect(prefs.containsKey('app_config.auth_token'), isFalse);
+      expect(prefs.containsKey('app_config.refresh_token'), isFalse);
+      expect(prefs.containsKey('app_config.token_expires_at'), isFalse);
+    },
+  );
+
+  test('queued logout wins over refresh from another data source', () async {
+    final playerSource = AppConfigDataSource();
+    final uiSource = AppConfigDataSource();
+    await Future.wait([
+      playerSource.saveTokens('fresh-token', 'fresh-refresh-token', 123),
+      uiSource.saveTokens(null, null, null),
+    ]);
+    final prefs = await SharedPreferences.getInstance();
+    // Even if legacy keys reappear, never restore them after explicit logout.
+    await prefs.setString('app_config.auth_token', 'old-token');
+    await prefs.setString('app_config.refresh_token', 'old-refresh-token');
+    await prefs.reload();
+
+    final state = await uiSource.load();
+    expect(state.authToken, isNull);
+    expect(state.refreshToken, isNull);
+    expect(state.tokenExpiresAt, isNull);
   });
 
   test('new installs use separate Wi-Fi and cellular defaults', () async {

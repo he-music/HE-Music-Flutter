@@ -41,9 +41,11 @@ final apiDioProvider = Provider<Dio>((ref) {
 
   final tokenHolder = globalTokenHolder;
   final initialConfig = ref.read(appConfigProvider);
-  tokenHolder.accessToken ??= initialConfig.authToken;
-  tokenHolder.refreshToken ??= initialConfig.refreshToken;
-  tokenHolder.expiresAt ??= initialConfig.tokenExpiresAt;
+  tokenHolder.restoreStoredSession(
+    initialConfig.authToken,
+    initialConfig.refreshToken,
+    initialConfig.tokenExpiresAt,
+  );
   // 监听登录/登出但不重建 Dio；请求拦截器会动态读取 holder。
   ref.listen<(String?, String?, int?)>(
     appConfigProvider.select(

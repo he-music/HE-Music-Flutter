@@ -2917,10 +2917,12 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     );
     if (!_configRecovered) _enableReplayGain = config.enableReplayGain;
     _apiBaseUrl = config.apiBaseUrl;
-    _authToken = config.authToken;
-    globalTokenHolder.accessToken ??= config.authToken;
-    globalTokenHolder.refreshToken ??= config.refreshToken;
-    globalTokenHolder.expiresAt ??= config.tokenExpiresAt;
+    globalTokenHolder.restoreStoredSession(
+      config.authToken,
+      config.refreshToken,
+      config.tokenExpiresAt,
+    );
+    _authToken = globalTokenHolder.accessToken;
     _wifiQualityPreference = config.wifiQualityPreference;
     _cellularQualityPreference = config.cellularQualityPreference;
     _lastSelectedQualityName = config.lastSelectedQualityName;

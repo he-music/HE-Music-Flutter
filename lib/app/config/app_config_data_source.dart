@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_player_appearance.dart';
 import 'package:flutter/foundation.dart';
@@ -61,6 +63,7 @@ const _enableDesktopLyricLockKey = 'app_config.enable_desktop_lyric_lock';
 const _authTokenKey = 'app_config.auth_token';
 const _refreshTokenKey = 'app_config.refresh_token';
 const _tokenExpiresAtKey = 'app_config.token_expires_at';
+const _authSessionKey = 'app_config.auth_session';
 const _playbackAudioCacheKey = 'app_config.enable_playback_audio_cache';
 const _cellularAudioCacheKey = 'app_config.enable_cellular_audio_cache';
 const _audioCacheLimitKey = 'app_config.audio_cache_limit_bytes';
@@ -75,17 +78,12 @@ bool _defaultPlaybackAudioCacheEnabled() {
 class AppConfigDataSource {
   const AppConfigDataSource();
 
+  // 前台和后台音频可能使用不同的数据源实例，但必须按同一顺序写凭据。
+  static Future<void> _tokenWrites = Future<void>.value();
+
   Future<AppConfigState> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final authToken = _readAuthToken(
-      prefs.getString(_authTokenKey),
-      hasStoredValue: prefs.containsKey(_authTokenKey),
-    );
-    final refreshToken = _readAuthToken(
-      prefs.getString(_refreshTokenKey),
-      hasStoredValue: prefs.containsKey(_refreshTokenKey),
-    );
-    final tokenExpiresAt = prefs.getInt(_tokenExpiresAtKey);
+    final (authToken, refreshToken, tokenExpiresAt) = _readTokens(prefs);
     await _migrateAudioQualityPreferences(prefs);
     final lyricHighlightMode = _readLyricHighlightMode(prefs);
     final storedCustomSkin = prefs.getString(_customSkinKey);
@@ -212,10 +210,9 @@ class AppConfigDataSource {
         prefs.getString(_githubDownloadProxyIdKey),
       ),
       authToken: authToken,
-      clearToken: prefs.containsKey(_authTokenKey) && authToken == null,
+      clearToken: authToken == null,
       refreshToken: refreshToken,
-      clearRefreshToken:
-          prefs.containsKey(_refreshTokenKey) && refreshToken == null,
+      clearRefreshToken: refreshToken == null,
       tokenExpiresAt: tokenExpiresAt,
     );
   }
@@ -332,36 +329,36 @@ class AppConfigDataSource {
     } else {
       await prefs.setString(_githubDownloadProxyIdKey, githubDownloadProxyId);
     }
-    final authToken = state.authToken?.trim() ?? '';
-    if (authToken.isEmpty) {
-      await prefs.remove(_authTokenKey);
-    } else {
-      await prefs.setString(_authTokenKey, authToken);
-    }
-    final refreshToken = state.refreshToken?.trim() ?? '';
-    if (refreshToken.isEmpty) {
-      await prefs.remove(_refreshTokenKey);
-    } else {
-      await prefs.setString(_refreshTokenKey, refreshToken);
-    }
-    final tokenExpiresAt = state.tokenExpiresAt;
-    if (tokenExpiresAt == null) {
-      await prefs.remove(_tokenExpiresAtKey);
-    } else {
-      await prefs.setInt(_tokenExpiresAtKey, tokenExpiresAt);
-    }
   }
 
-  /// refresh 只更新 token 三元组，避免用旧配置快照覆盖其他并发设置。
+  /// 刷新、登录、登出集中写入一份凭据，普通设置保存不触碰它。
   Future<void> saveTokens(
-    String accessToken,
-    String refreshToken,
-    int expiresAt,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_authTokenKey, accessToken.trim());
-    await prefs.setString(_refreshTokenKey, refreshToken.trim());
-    await prefs.setInt(_tokenExpiresAtKey, expiresAt);
+    String? accessToken,
+    String? refreshToken,
+    int? expiresAt,
+  ) {
+    final access = _readNullableString(accessToken);
+    final refresh = _readNullableString(refreshToken);
+    // 登出也写入快照，不能回退到遗留 key 恢复旧会话。
+    final encoded = jsonEncode({
+      'access_token': ?access,
+      if (access != null && refresh != null) 'refresh_token': refresh,
+      if (access != null && refresh != null && expiresAt != null)
+        'expires_at': expiresAt,
+    });
+    final write = _tokenWrites.then((_) async {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setString(_authSessionKey, encoded)) {
+        throw StateError('Failed to save auth session');
+      }
+      for (final key in [_authTokenKey, _refreshTokenKey, _tokenExpiresAtKey]) {
+        if (prefs.containsKey(key)) {
+          await prefs.remove(key);
+        }
+      }
+    });
+    _tokenWrites = write.then<void>((_) {}, onError: (_, _) {});
+    return write;
   }
 
   /// 自定义皮肤配置与当前皮肤 ID 使用可回滚的独立提交边界。
@@ -465,15 +462,32 @@ class AppConfigDataSource {
     return normalized.isEmpty ? null : normalized;
   }
 
-  String? _readAuthToken(String? value, {required bool hasStoredValue}) {
-    if (!hasStoredValue) {
-      return null;
+  (String?, String?, int?) _readTokens(SharedPreferences prefs) {
+    final session = prefs.get(_authSessionKey);
+    if (session == null) {
+      return (
+        _readNullableString(prefs.getString(_authTokenKey)),
+        _readNullableString(prefs.getString(_refreshTokenKey)),
+        prefs.getInt(_tokenExpiresAtKey),
+      );
     }
-    final normalized = value?.trim() ?? '';
-    if (normalized.isEmpty) {
-      return null;
+    if (session is String) {
+      try {
+        final data = jsonDecode(session);
+        if (data case {'access_token': final String access}) {
+          final refresh = data['refresh_token'];
+          final expiresAt = data['expires_at'];
+          return (
+            _readNullableString(access),
+            refresh is String ? _readNullableString(refresh) : null,
+            expiresAt is int ? expiresAt : null,
+          );
+        }
+      } on FormatException {
+        // 损坏的快照也不能回退到旧会话。
+      }
     }
-    return normalized;
+    return (null, null, null);
   }
 
   AppThemeMode _readThemeMode(String? value) {
