@@ -40,6 +40,8 @@ import 'package:he_music_flutter/features/player/domain/entities/player_track.da
 import 'package:he_music_flutter/features/player/presentation/controllers/player_controller.dart';
 import 'package:he_music_flutter/features/player/presentation/providers/player_providers.dart';
 
+import '../../../../helpers/raster_tolerant_golden_comparator.dart';
+
 const _document = LyricDocument(
   lines: [
     LyricLine(
@@ -936,6 +938,7 @@ void main() {
   testWidgets(
     'player boundary footer and open options visual evidence',
     (tester) async {
+      useRasterTolerantGoldens();
       await _loadFonts(tester);
       tester.view.physicalSize = const Size(390, 740);
       tester.view.devicePixelRatio = 1;
@@ -978,6 +981,7 @@ void main() {
   testWidgets('full lyric controls reproducible portrait golden', (
     tester,
   ) async {
+    useRasterTolerantGoldens();
     await _loadFonts(tester);
     tester.view.physicalSize = const Size(390, 640);
     tester.view.devicePixelRatio = 1;

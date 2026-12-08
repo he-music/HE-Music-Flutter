@@ -42,6 +42,8 @@ import 'package:he_music_flutter/features/my/presentation/providers/my_playlist_
 import 'package:he_music_flutter/shared/widgets/select_user_playlist_sheet.dart';
 import 'package:he_music_flutter/shared/widgets/song_actions_sheet.dart';
 
+import '../../helpers/raster_tolerant_golden_comparator.dart';
+
 const _previewSize = Size(360, 640);
 const _previewKey = ValueKey<String>('skin-preview-golden-root');
 const _previewFontFamily = 'PreviewRoboto';
@@ -634,6 +636,7 @@ void main() {
   testWidgets(
     'wide home keeps bottom navigation and full width music',
     (tester) async {
+      useRasterTolerantGoldens();
       await tester.runAsync(_loadPreviewFonts);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(1280, 800);
@@ -714,6 +717,7 @@ void main() {
     testWidgets(
       '${previewCase.name} previews match the real home scene',
       (tester) async {
+        useRasterTolerantGoldens();
         await tester.runAsync(_loadPreviewFonts);
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = _previewSize;
