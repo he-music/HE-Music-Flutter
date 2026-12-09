@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/config/app_config_controller.dart';
 import 'package:he_music_flutter/app/config/app_config_state.dart';
 import 'package:he_music_flutter/app/config/app_ui_style.dart';
+import 'package:he_music_flutter/app/theme/app_theme.dart';
 import 'package:he_music_flutter/app/theme/app_ui_theme.dart';
+import 'package:he_music_flutter/app/theme/skins/city_sound_creator_skin.dart';
 import 'package:he_music_flutter/features/settings/data/device_api_client.dart';
 import 'package:he_music_flutter/features/settings/presentation/controllers/device_management_controller.dart';
 import 'package:he_music_flutter/features/settings/presentation/pages/device_management_page.dart';
@@ -73,6 +75,32 @@ void main() {
     }
   }
 
+  for (final showBackground in [false, true]) {
+    testWidgets(
+      'Cupertino current device follows card background ($showBackground)',
+      (tester) async {
+        await _pumpPage(
+          tester,
+          timestamp: 0,
+          style: AppUiStyle.cupertino,
+          theme: AppTheme.light(
+            citySoundCreatorSkin(),
+            uiStyle: AppUiStyle.cupertino,
+            showContentBackground: showBackground,
+          ),
+        );
+        final card = find.byType(Card);
+        final material = find.descendant(
+          of: card,
+          matching: find.byType(Material),
+        );
+        final color = tester.widget<Material>(material.first).color!;
+        expect(color.a, showBackground ? greaterThan(0) : isZero);
+        expect(find.text('当前设备'), findsOneWidget);
+      },
+    );
+  }
+
   testWidgets(
     'Cupertino device delete dialog cancels and returns confirmation',
     (tester) async {
@@ -109,6 +137,7 @@ Future<_TestDeviceManagementController> _pumpPage(
   AppUiStyle style = AppUiStyle.material,
   bool empty = false,
   bool currentDevice = true,
+  ThemeData? theme,
 }) async {
   final device = DeviceData(
     deviceId: 'device-1',
@@ -135,6 +164,7 @@ Future<_TestDeviceManagementController> _pumpPage(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
+        theme: theme,
         builder: (context, child) =>
             AppUiStyleScope(style: style, child: child!),
         home: const DeviceManagementPage(),

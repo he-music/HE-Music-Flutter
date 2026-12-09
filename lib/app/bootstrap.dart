@@ -16,6 +16,14 @@ import 'audio_cache_bootstrap.dart';
 import 'audio_cache_simulator_guard.dart';
 import '../core/audio/cache/audio_cache_provider.dart';
 import '../core/audio/he_audio_handler.dart';
+import '../core/audio/local_audio_metadata_reader.dart';
+import '../features/download/data/datasources/download_task_store_data_source.dart';
+import '../features/download/data/datasources/downloaded_music_data_source.dart';
+import '../features/download/data/repositories/downloaded_music_repository_impl.dart';
+import '../features/lyrics/data/datasources/demo_lyric_data_source.dart';
+import '../features/lyrics/data/datasources/online_lyric_data_source.dart';
+import '../features/lyrics/data/repositories/lyric_repository_impl.dart';
+import '../features/online/data/online_api_client.dart';
 import 'app.dart';
 
 Future<void> bootstrap({
@@ -37,9 +45,30 @@ Future<void> bootstrap({
     debugIosSimulatorCache: debugIosSimulatorCache,
   );
   await initHeAudioHandler(
-    config: audio.config,
-    audioCacheRuntime: audio.runtime,
-    createHandler: createAudioHandler,
+    createHandler: () =>
+        createAudioHandler?.call(audio.config, audio.runtime) ??
+        HeAudioHandler(
+          initialConfig: audio.config,
+          audioCacheRuntime: audio.runtime,
+          downloadedMusicRepository: DownloadedMusicRepositoryImpl(
+            dataSource: DownloadedMusicDataSource(),
+            taskStore: DownloadTaskStoreDataSource(),
+          ),
+          createLyricRepository:
+              ({
+                required dio,
+                required store,
+                required downloadedMusicRepository,
+                required onWarning,
+              }) => LyricRepositoryImpl(
+                OnlineLyricDataSource(OnlineApiClient(dio)),
+                DemoLyricDataSource(),
+                const LocalAudioMetadataReader(),
+                store: store,
+                downloadedMusicRepository: downloadedMusicRepository,
+                onWarning: onWarning,
+              ),
+        ),
   );
   await _enableSystemStatusBar();
   runApp(

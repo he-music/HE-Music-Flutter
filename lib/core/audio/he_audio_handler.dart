@@ -13,9 +13,6 @@ import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../features/download/domain/repositories/downloaded_music_repository.dart';
-import '../../features/download/data/repositories/downloaded_music_repository_impl.dart';
-import '../../features/download/data/datasources/downloaded_music_data_source.dart';
-import '../../features/download/data/datasources/download_task_store_data_source.dart';
 import '../../app/config/app_lyric_auxiliary_mode.dart';
 import '../../features/lyrics/data/storage/lyric_store.dart';
 import '../../app/config/app_config_data_source.dart';
@@ -25,15 +22,11 @@ import '../../app/config/app_lyric_highlight_color.dart';
 import '../../app/config/app_lyric_highlight_mode.dart';
 import '../../app/config/app_config_state.dart';
 import '../../app/config/app_online_audio_quality.dart';
-import '../../features/lyrics/data/datasources/demo_lyric_data_source.dart';
-import '../../features/lyrics/data/datasources/online_lyric_data_source.dart';
-import '../../features/lyrics/data/repositories/lyric_repository_impl.dart';
 import '../../features/lyrics/domain/entities/lyric_document.dart';
 import '../../features/lyrics/domain/entities/lyric_request.dart';
 import '../../features/lyrics/domain/repositories/lyric_repository.dart';
 import '../../features/lyrics_overlay/application/overlay_lyrics_service.dart';
 import '../../features/lyrics_overlay/domain/services/overlay_channel_service.dart';
-import '../../features/online/data/online_api_client.dart';
 import '../../features/online/domain/entities/online_platform.dart';
 import '../../shared/models/he_music_models.dart';
 import '../../shared/models/song_list_pagination.dart';
@@ -62,7 +55,6 @@ import 'cache/audio_cache_key.dart';
 import 'cache/audio_cache_policy.dart';
 import 'cache/audio_cache_runtime.dart';
 import 'cache/audio_cache_source_plan.dart';
-import 'local_audio_metadata_reader.dart';
 
 class HeAudioHandlerRuntimeConfig {
   const HeAudioHandlerRuntimeConfig({
@@ -151,6 +143,14 @@ typedef HeAudioHandlerFetchLyrics =
       String? localPath,
     });
 
+typedef HeAudioHandlerCreateLyricRepository =
+    LyricRepository Function({
+      required Dio dio,
+      required LyricStore store,
+      required DownloadedMusicRepository? downloadedMusicRepository,
+      required void Function(String) onWarning,
+    });
+
 @visibleForTesting
 Future<HeAudioHandlerRuntimeConfig> loadHeAudioHandlerRuntimeConfig({
   AppConfigDataSource? dataSource,
@@ -206,6 +206,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     Future<SongListPage> Function(SongListPagination)?
     fetchSongListPageOverride,
     HeAudioHandlerFetchLyrics? fetchLyricsOverride,
+    HeAudioHandlerCreateLyricRepository? createLyricRepository,
     LyricStore? lyricStore,
     HeAudioHandlerSetAudioSource? setAudioSourceOverride,
     HeAudioHandlerPlay? playOverride,
@@ -233,6 +234,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
        _fetchRadioSongsOverride = fetchRadioSongsOverride,
        _fetchSongListPageOverride = fetchSongListPageOverride,
        _fetchLyricsOverride = fetchLyricsOverride,
+       _createLyricRepository = createLyricRepository,
        _lyricStore = lyricStore ?? LyricStore.shared,
        _setAudioSourceOverride = setAudioSourceOverride,
        _playOverride = playOverride,
@@ -322,6 +324,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   final Future<SongListPage> Function(SongListPagination)?
   _fetchSongListPageOverride;
   final HeAudioHandlerFetchLyrics? _fetchLyricsOverride;
+  final HeAudioHandlerCreateLyricRepository? _createLyricRepository;
   final LyricStore _lyricStore;
   final DownloadedMusicRepository? _downloadedMusicRepository;
   final HeAudioHandlerSetAudioSource? _setAudioSourceOverride;
@@ -4107,21 +4110,11 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         localPath: localPath,
       );
     }
-    final repository = _createLyricRepository();
-    return repository.fetchLyrics(
-      trackId: trackId,
-      platform: platform,
-      localPath: localPath,
-    );
-  }
-
-  LyricRepository _createLyricRepository() {
+    final createRepository = _createLyricRepository;
+    if (createRepository == null) return const LyricDocument.empty();
     final generation = _lyricGeneration;
-    final dio = _createApiDio();
-    return LyricRepositoryImpl(
-      OnlineLyricDataSource(OnlineApiClient(dio)),
-      DemoLyricDataSource(),
-      const LocalAudioMetadataReader(),
+    final repository = createRepository(
+      dio: _createApiDio(),
       store: _lyricStore,
       downloadedMusicRepository: _downloadedMusicRepository,
       onWarning: (message) {
@@ -4129,6 +4122,11 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           customEvent.add({'type': 'lyricWarning', 'message': message});
         }
       },
+    );
+    return repository.fetchLyrics(
+      trackId: trackId,
+      platform: platform,
+      localPath: localPath,
     );
   }
 
@@ -4644,21 +4642,10 @@ class _PendingPlaybackRecovery {
 late final HeAudioHandler globalHeAudioHandler;
 
 Future<void> initHeAudioHandler({
-  AppConfigState? config,
-  AudioCacheRuntime? audioCacheRuntime,
-  HeAudioHandler Function(AppConfigState?, AudioCacheRuntime?)? createHandler,
+  required HeAudioHandler Function() createHandler,
 }) async {
   globalHeAudioHandler = await AudioService.init(
-    builder: () =>
-        createHandler?.call(config, audioCacheRuntime) ??
-        HeAudioHandler(
-          initialConfig: config,
-          audioCacheRuntime: audioCacheRuntime,
-          downloadedMusicRepository: DownloadedMusicRepositoryImpl(
-            dataSource: DownloadedMusicDataSource(),
-            taskStore: DownloadTaskStoreDataSource(),
-          ),
-        ),
+    builder: createHandler,
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.hemusic.music.flutter.audio',
       androidNotificationChannelName: 'HE-Music 播放控制',

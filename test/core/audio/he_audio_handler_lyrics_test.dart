@@ -12,6 +12,7 @@ import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_document.
 import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_line.dart';
 import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_request.dart';
 import 'package:he_music_flutter/features/lyrics/domain/entities/raw_lyric_bundle.dart';
+import 'package:he_music_flutter/features/lyrics/domain/repositories/lyric_repository.dart';
 import 'package:he_music_flutter/features/lyrics/domain/usecases/parse_lrc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -58,6 +59,55 @@ void main() {
       path: '/tmp/B.mp3',
     ),
   ];
+
+  test(
+    'lyrics use the injected repository with runtime config and store',
+    () async {
+      const baseUrl = 'https://lyrics.example.test';
+      final lyricStore = store;
+      final audio = HeAudioHandler(
+        initialConfig: AppConfigState.initial.copyWith(apiBaseUrl: baseUrl),
+        lyricStore: lyricStore,
+        createLyricRepository:
+            ({
+              required dio,
+              required store,
+              required downloadedMusicRepository,
+              required onWarning,
+            }) {
+              expect(dio.options.baseUrl, baseUrl);
+              expect(store, same(lyricStore));
+              addTearDown(dio.close);
+              return _TestLyricRepository(({
+                required trackId,
+                platform,
+                localPath,
+              }) async {
+                expect(platform, 'local');
+                expect(localPath, '/tmp/A.mp3');
+                return LyricDocument(
+                  lines: [LyricLine(start: Duration.zero, text: trackId)],
+                  offset: 0,
+                  source: LyricSource.local,
+                );
+              });
+            },
+        setAudioSourceOverride: (_, _) async => null,
+        disposeOverride: (_) async {},
+      );
+      addTearDown(audio.disposeHandler);
+      await audio.setQueueData([tracks.first]);
+      await _waitFor(
+        () async =>
+            (await audio.getCurrentLyricState())
+                .document
+                .lines
+                .firstOrNull
+                ?.text ==
+            'A',
+      );
+    },
+  );
 
   test(
     'timing updates current lyrics and overlay without fetching or changing tracks',
@@ -343,6 +393,19 @@ Future<void> _waitFor(Future<bool> Function() condition) async {
     await Future<void>.delayed(const Duration(milliseconds: 2));
   }
   fail('lyric state did not settle');
+}
+
+class _TestLyricRepository implements LyricRepository {
+  _TestLyricRepository(this.fetch);
+
+  final HeAudioHandlerFetchLyrics fetch;
+
+  @override
+  Future<LyricDocument> fetchLyrics({
+    required String trackId,
+    String? platform,
+    String? localPath,
+  }) => fetch(trackId: trackId, platform: platform, localPath: localPath);
 }
 
 class _RecordingOverlay extends OverlayLyricsService {

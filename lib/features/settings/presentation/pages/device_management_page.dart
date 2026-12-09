@@ -10,6 +10,7 @@ import '../../../../app/app_message_service.dart';
 import '../../../../app/config/app_config_controller.dart';
 import '../../../../app/config/app_config_state.dart';
 import '../../../../app/i18n/app_i18n.dart';
+import '../../../../app/theme/app_ui_theme.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_adaptive_controls.dart';
 import '../../data/device_api_client.dart';
@@ -269,7 +270,7 @@ class _DeviceCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      color: isCurrent
+      color: isCurrent && !AppUiTheme.usesCupertino(context)
           ? colorScheme.primaryContainer.withValues(alpha: 0.3)
           : null,
       child: Padding(

@@ -137,6 +137,8 @@ class AppNavigationBar extends StatelessWidget implements PreferredSizeWidget {
     this.leading,
     this.actions = const [],
     this.previousPageTitle,
+    this.bottom,
+    this.toolbarHeight,
     super.key,
   });
 
@@ -144,14 +146,23 @@ class AppNavigationBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? leading;
   final String? previousPageTitle;
   final List<Widget> actions;
+  final PreferredSizeWidget? bottom;
+  final double? toolbarHeight;
 
   @override
-  Size get preferredSize => AppBar().preferredSize;
+  Size get preferredSize =>
+      AppBar(bottom: bottom, toolbarHeight: toolbarHeight).preferredSize;
 
   @override
   Widget build(BuildContext context) {
     if (!AppUiTheme.usesCupertino(context)) {
-      return AppBar(title: title, leading: leading, actions: actions);
+      return AppBar(
+        title: title,
+        leading: leading,
+        actions: actions,
+        bottom: bottom,
+        toolbarHeight: toolbarHeight,
+      );
     }
     final theme = Theme.of(context);
     final transparentPage =
@@ -162,6 +173,7 @@ class AppNavigationBar extends StatelessWidget implements PreferredSizeWidget {
     return CupertinoNavigationBar(
       padding: const EdgeInsetsDirectional.only(start: 0, end: 8),
       middle: title,
+      bottom: bottom,
       previousPageTitle: previousPageTitle,
       leading: leading,
       trailing: actions.isEmpty

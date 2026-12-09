@@ -11,6 +11,7 @@ import '../../../../shared/widgets/app_dialog.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show kMinInteractiveDimensionCupertino;
 import '../../../../shared/widgets/app_text_field.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,12 +21,14 @@ import '../../../../app/config/app_config_controller.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/database/local_music_database.dart';
 import '../../../../app/i18n/app_i18n.dart';
+import '../../../../app/theme/app_ui_theme.dart';
 import '../../../../app/theme/skin/app_skin_icon.dart';
 import '../../../../app/theme/skin/app_skin_models.dart';
 import '../../../../features/player/domain/entities/player_track.dart';
 import '../../../../features/player/presentation/providers/player_providers.dart';
 import '../../../../shared/utils/song_sort.dart';
 import '../../../../shared/widgets/song_sort_button.dart';
+import '../../../../shared/widgets/app_adaptive_controls.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_search_field.dart';
 import '../../../../shared/widgets/song_batch_action_bar.dart';
@@ -53,6 +56,7 @@ class LocalLibraryPage extends ConsumerStatefulWidget {
 
 class _LocalLibraryPageState extends ConsumerState<LocalLibraryPage> {
   final TextEditingController _searchController = TextEditingController();
+  final _searchFieldKey = GlobalKey();
   _LocalLibraryView _view = _LocalLibraryView.songs;
   bool _initialized = false;
 
@@ -98,17 +102,27 @@ class _LocalLibraryPageState extends ConsumerState<LocalLibraryPage> {
       appConfigProvider.select((config) => config.localeCode),
     );
     final isSearching = controller.searchState.isActive;
+    final usesCupertino = AppUiTheme.usesCupertino(context);
+    final showSearch = isSearching && !isMultiSelectMode;
+    final searchHeight = showSearch
+        ? AppSearchField.heightFor(context) + 8
+        : 0.0;
+    final toolbarHeight = usesCupertino
+        ? kMinInteractiveDimensionCupertino
+        : showSearch
+        ? searchHeight
+        : kToolbarHeight;
     final page = Scaffold(
       appBar: _LocalLibraryAppBar(
         state: state,
         controller: controller,
         localeCode: localeCode,
         isSearching: isSearching,
+        searchFieldKey: _searchFieldKey,
         searchController: _searchController,
         onCloseSearch: () => _closeSearch(controller),
-        toolbarHeight: isSearching
-            ? AppSearchField.heightFor(context) + 8
-            : kToolbarHeight,
+        toolbarHeight: toolbarHeight,
+        searchBottomHeight: usesCupertino ? searchHeight : 0,
         onShowClearDialog: () =>
             _showClearDialog(context, controller, localeCode),
       ),
@@ -337,9 +351,11 @@ class _LocalLibraryAppBar extends ConsumerWidget
     required this.controller,
     required this.localeCode,
     required this.isSearching,
+    required this.searchFieldKey,
     required this.searchController,
     required this.onCloseSearch,
     required this.toolbarHeight,
+    required this.searchBottomHeight,
     required this.onShowClearDialog,
   });
 
@@ -347,13 +363,15 @@ class _LocalLibraryAppBar extends ConsumerWidget
   final LocalLibraryController controller;
   final String localeCode;
   final bool isSearching;
+  final Key searchFieldKey;
   final TextEditingController searchController;
   final VoidCallback onCloseSearch;
   final double toolbarHeight;
+  final double searchBottomHeight;
   final VoidCallback onShowClearDialog;
 
   @override
-  Size get preferredSize => Size.fromHeight(toolbarHeight);
+  Size get preferredSize => Size.fromHeight(toolbarHeight + searchBottomHeight);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -362,8 +380,8 @@ class _LocalLibraryAppBar extends ConsumerWidget
       final songs = state.asData?.value ?? const <LocalSong>[];
       final selectedCount = selection.selectedSongIds.length;
       final allSelected = songs.isNotEmpty && selectedCount == songs.length;
-      return AppBar(
-        leading: IconButton(
+      return AppNavigationBar(
+        leading: AppIconButton(
           onPressed: ref
               .read(localLibrarySelectionProvider.notifier)
               .exitMultiSelect,
@@ -372,7 +390,7 @@ class _LocalLibraryAppBar extends ConsumerWidget
         ),
         title: Text('$selectedCount'),
         actions: <Widget>[
-          IconButton(
+          AppIconButton(
             onPressed: () => ref
                 .read(localLibrarySelectionProvider.notifier)
                 .selectAll(songs),
@@ -389,36 +407,49 @@ class _LocalLibraryAppBar extends ConsumerWidget
         ],
       );
     }
+    final title = Text(AppI18n.tByLocaleCode(localeCode, 'local.title'));
     if (isSearching) {
-      return AppBar(
-        toolbarHeight: toolbarHeight,
-        leading: AppBackButton(onPressed: onCloseSearch),
-        title: AppSearchField(
-          controller: searchController,
-          autofocus: true,
-          onChanged: controller.updateSearchQuery,
-          placeholderPrimary: AppI18n.tByLocaleCode(
-            localeCode,
-            'local.search_hint',
-          ),
+      final searchField = AppSearchField(
+        key: searchFieldKey,
+        controller: searchController,
+        autofocus: true,
+        onChanged: controller.updateSearchQuery,
+        placeholderPrimary: AppI18n.tByLocaleCode(
+          localeCode,
+          'local.search_hint',
         ),
       );
+      final searchInBottom = searchBottomHeight > 0;
+      return AppNavigationBar(
+        toolbarHeight: toolbarHeight,
+        leading: AppBackButton(onPressed: onCloseSearch),
+        title: searchInBottom ? title : searchField,
+        bottom: searchInBottom
+            ? PreferredSize(
+                preferredSize: Size.fromHeight(searchBottomHeight),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: searchField,
+                ),
+              )
+            : null,
+      );
     }
-    return AppBar(
+    return AppNavigationBar(
       leading: const AppBackButton(),
-      title: Text(AppI18n.tByLocaleCode(localeCode, 'local.title')),
+      title: title,
       actions: <Widget>[
-        IconButton(
+        AppIconButton(
           onPressed: controller.toggleSearch,
           tooltip: AppI18n.tByLocaleCode(localeCode, 'common.search'),
           icon: const AppSkinIcon(role: AppSkinIconRole.search),
         ),
-        IconButton(
+        AppIconButton(
           onPressed: controller.scanLibrary,
           tooltip: AppI18n.tByLocaleCode(localeCode, 'common.scan'),
           icon: const AppSkinIcon(role: AppSkinIconRole.localLibraryScan),
         ),
-        IconButton(
+        AppIconButton(
           onPressed: onShowClearDialog,
           tooltip: AppI18n.tByLocaleCode(localeCode, 'common.clear'),
           icon: const AppSkinIcon(role: AppSkinIconRole.localLibraryClear),

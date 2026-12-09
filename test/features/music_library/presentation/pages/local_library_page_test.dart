@@ -17,6 +17,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/theme/app_theme.dart';
+import 'package:he_music_flutter/app/theme/app_ui_theme.dart';
 import 'package:he_music_flutter/app/config/app_ui_style.dart';
 import 'package:he_music_flutter/app/theme/skin/app_skin_icon.dart';
 import 'package:he_music_flutter/app/theme/skin/app_skin_models.dart';
@@ -280,6 +281,84 @@ void main() {
     expect(_findSkinIcon(AppSkinIconRole.localLibraryScan), findsOneWidget);
     expect(_findSkinIcon(AppSkinIconRole.localLibraryClear), findsOneWidget);
 
+    await _disposePage(tester);
+  });
+
+  testWidgets('local Cupertino navigation bar adapts all toolbar modes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _buildTestApp(
+        uiStyle: AppUiStyle.cupertino,
+        controllerFactory: _PopulatedLocalLibraryController.new,
+        pageBuilder: (page) => MediaQuery(
+          data: const MediaQueryData(
+            size: Size(800, 600),
+            textScaler: TextScaler.linear(2),
+          ),
+          child: page,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final bar = find.byType(CupertinoNavigationBar);
+    expect(bar, findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+    expect(tester.widget<CupertinoNavigationBar>(bar).bottom, isNull);
+
+    await tester.longPress(find.text('歌曲 A'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: bar, matching: find.text('1')), findsOneWidget);
+    expect(
+      find.descendant(of: bar, matching: find.byTooltip('全选')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('取消'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('搜索'));
+    await tester.pumpAndSettle();
+    final search = find.byType(CupertinoTextField);
+    expect(find.descendant(of: bar, matching: search), findsOneWidget);
+    expect(
+      tester.getRect(bar).contains(tester.getRect(search).bottomCenter),
+      isTrue,
+    );
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
+    await _disposePage(tester);
+  });
+
+  testWidgets('local search keeps text and focus when the UI style changes', (
+    tester,
+  ) async {
+    final style = ValueNotifier(AppUiStyle.material);
+    addTearDown(style.dispose);
+    await tester.pumpWidget(
+      _buildTestApp(
+        pageBuilder: (page) => ValueListenableBuilder(
+          valueListenable: style,
+          child: page,
+          builder: (context, value, child) =>
+              AppUiStyleScope(style: value, child: child!),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('搜索'));
+    await tester.pump();
+    await tester.enterText(find.byType(EditableText), '歌曲');
+    for (final nextStyle in [AppUiStyle.cupertino, AppUiStyle.material]) {
+      style.value = nextStyle;
+      await tester.pumpAndSettle();
+      final input = tester.widget<EditableText>(find.byType(EditableText));
+      expect(input.controller.text, '歌曲');
+      expect(input.focusNode.hasFocus, isTrue);
+    }
     await _disposePage(tester);
   });
 
