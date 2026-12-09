@@ -222,7 +222,7 @@ class _ResetLyricOffsetsSettingsTileState
               dimension: 24,
               child: AppActivityIndicator(strokeWidth: 2),
             )
-          : const Icon(Icons.chevron_right_rounded),
+          : null,
       onTap: _busy ? null : _reset,
     );
   }

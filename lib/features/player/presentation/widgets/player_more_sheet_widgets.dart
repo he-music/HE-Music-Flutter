@@ -12,6 +12,7 @@ class PlayerSheetActionTile extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.enabled = true,
+    this.showChevron = true,
   });
 
   final IconData icon;
@@ -19,6 +20,7 @@ class PlayerSheetActionTile extends StatelessWidget {
   final String? subtitle;
   final VoidCallback? onTap;
   final bool enabled;
+  final bool showChevron;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +37,7 @@ class PlayerSheetActionTile extends StatelessWidget {
               (subtitle ?? '').trim().isNotEmpty
           ? Text(subtitle!.trim())
           : null,
-      showChevron: enabled,
+      showChevron: showChevron && enabled && onTap != null,
       onTap: enabled ? onTap : null,
     );
   }

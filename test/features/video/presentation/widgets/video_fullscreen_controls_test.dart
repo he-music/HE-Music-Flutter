@@ -159,6 +159,21 @@ void main() {
       await tester.tap(action('more'));
       await tester.pumpAndSettle();
       expect(find.byType(CupertinoActionSheet), findsOneWidget);
+      Finder row(String title) => find.ancestor(
+        of: find.text(title),
+        matching: find.byType(CupertinoActionSheetAction),
+      );
+      final fit = row('Picture fit');
+      final chevron = find.byType(CupertinoListTileChevron);
+      expect(find.descendant(of: fit, matching: chevron), findsOneWidget);
+      expect(
+        find.descendant(of: row('Picture in picture'), matching: chevron),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: fit, matching: find.text('Fit to screen')),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Picture fit'));
       await tester.pumpAndSettle();
       expect(find.text('✓ Fit to screen'), findsOneWidget);
@@ -169,6 +184,10 @@ void main() {
       expect(factory.surface.fit, BoxFit.cover);
       await tester.tap(action('more'));
       await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: fit, matching: find.text('Fill screen')),
+        findsOneWidget,
+      );
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(action('more').hitTestable(), findsOneWidget);
@@ -247,6 +266,29 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 200));
     expect(action('speed').hitTestable(), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Material narrow more shows a summary and arrow only for fit', (
+    tester,
+  ) async {
+    await mount(tester, size: const Size(360, 640));
+    await tester.tap(action('more'));
+    await tester.pumpAndSettle();
+    Finder row(String title) => find.ancestor(
+      of: find.text(title),
+      matching: find.byType(PopupMenuItem<String>),
+    );
+    final fit = row('Picture fit');
+    final chevron = find.byIcon(Icons.chevron_right_rounded);
+    expect(find.descendant(of: fit, matching: chevron), findsOneWidget);
+    expect(
+      find.descendant(of: fit, matching: find.text('Fit to screen')),
+      findsOneWidget,
+    );
+    final pipRow = row('Picture in picture');
+    expect(pipRow, findsOneWidget);
+    expect(find.descendant(of: pipRow, matching: chevron), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

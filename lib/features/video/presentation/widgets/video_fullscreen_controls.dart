@@ -243,22 +243,28 @@ class _VideoFullscreenControlsState extends State<VideoFullscreenControls> {
     }
   }
 
+  String _fitLabel(BoxFit fit) => _label(switch (fit) {
+    BoxFit.cover => 'fit_cover',
+    BoxFit.fill => 'fit_fill',
+    _ => 'fit_contain',
+  });
+
   Future<void> _chooseFit() async {
     final fit = await _choose<BoxFit>(_label('fit'), [
       (
-        label: _label('fit_contain'),
+        label: _fitLabel(BoxFit.contain),
         value: BoxFit.contain,
         selected: _fit == BoxFit.contain,
         subtitle: null,
       ),
       (
-        label: _label('fit_cover'),
+        label: _fitLabel(BoxFit.cover),
         value: BoxFit.cover,
         selected: _fit == BoxFit.cover,
         subtitle: _label('fit_cover_hint'),
       ),
       (
-        label: _label('fit_fill'),
+        label: _fitLabel(BoxFit.fill),
         value: BoxFit.fill,
         selected: _fit == BoxFit.fill,
         subtitle: _label('fit_fill_hint'),
@@ -269,6 +275,17 @@ class _VideoFullscreenControlsState extends State<VideoFullscreenControls> {
     setState(() => _fit = fit);
   }
 
+  List<AdaptiveActionMenuItem<String>> _moreActions() => [
+    AdaptiveActionMenuItem(
+      value: 'fit',
+      label: _label('fit'),
+      summary: _fitLabel(_fit),
+      showChevron: true,
+    ),
+    if (widget.pictureInPicture.available)
+      AdaptiveActionMenuItem(value: 'pip', label: _label('pip')),
+  ];
+
   Future<void> _chooseMore() async {
     _hideTimer?.cancel();
     _choosing = true;
@@ -277,11 +294,7 @@ class _VideoFullscreenControlsState extends State<VideoFullscreenControls> {
       action = await showAdaptiveActionMenu<String>(
         context: context,
         title: Text(_label('more')),
-        items: [
-          AdaptiveActionMenuItem(value: 'fit', label: _label('fit')),
-          if (widget.pictureInPicture.available)
-            AdaptiveActionMenuItem(value: 'pip', label: _label('pip')),
-        ],
+        items: _moreActions(),
       );
     } finally {
       _choosing = false;
@@ -687,17 +700,12 @@ class _VideoFullscreenControlsState extends State<VideoFullscreenControls> {
                                               unawaited(_enterPip());
                                             }
                                           },
-                                          itemBuilder: (_) => [
-                                            PopupMenuItem(
-                                              value: 'fit',
-                                              child: Text(_label('fit')),
-                                            ),
-                                            if (pip.available)
-                                              PopupMenuItem(
-                                                value: 'pip',
-                                                child: Text(_label('pip')),
-                                              ),
-                                          ],
+                                          itemBuilder: (_) => _moreActions()
+                                              .map(
+                                                (item) =>
+                                                    item.toPopupMenuItem(),
+                                              )
+                                              .toList(growable: false),
                                         ),
                                       _icon(
                                         'exit',

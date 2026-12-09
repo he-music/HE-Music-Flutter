@@ -155,6 +155,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        final reset = find.byKey(const ValueKey('reset-all-lyric-offsets'));
+        final tile = tester.widget<AppListTile>(reset);
+        expect(tile.showChevron, isFalse);
+        expect(tile.trailing, isNull);
         await tester.tap(find.text('重置所有歌词偏移'));
         await tester.pumpAndSettle();
         expect(find.text('重置所有歌词偏移？'), findsOneWidget);

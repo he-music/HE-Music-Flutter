@@ -1252,10 +1252,17 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
             ),
           ),
         );
-        final locale = ref.watch(
-          appConfigProvider.select((config) => config.localeCode),
+        final menuConfig = ref.watch(
+          appConfigProvider.select(
+            (config) => (
+              localeCode: config.localeCode,
+              stageId: config.playerStageId,
+              mood: config.playerAppearance.mood,
+            ),
+          ),
         );
-        String label(String key) => AppI18n.tByLocaleCode(locale, key);
+        String label(String key) =>
+            AppI18n.tByLocaleCode(menuConfig.localeCode, key);
         final controller = ref.read(playerControllerProvider.notifier);
         final track = selection.track;
         final platform = (track?.platform ?? '').trim();
@@ -1311,12 +1318,19 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
           PlayerSheetActionTile(
             icon: Icons.palette_outlined,
             title: label('player.action.style'),
+            subtitle: label(
+              AppPlayerStageRegistry.instance
+                  .resolve(menuConfig.stageId)
+                  .metadata
+                  .labelKey,
+            ),
             onTap: () =>
                 unawaited(open(() => _openPlayerStyleSheet(rootContext))),
           ),
           PlayerSheetActionTile(
             icon: Icons.color_lens_outlined,
             title: label('player.appearance.title'),
+            subtitle: label('player.appearance.${menuConfig.mood.name}'),
             onTap: () =>
                 unawaited(open(() => showPlayerAppearanceSheet(rootContext))),
           ),
@@ -1324,6 +1338,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
             PlayerSheetActionTile(
               icon: Icons.stay_current_landscape_rounded,
               title: label('player.action.landscape_mode'),
+              showChevron: false,
               onTap: () =>
                   unawaited(open(() => unawaited(_enterManualLandscape()))),
             ),

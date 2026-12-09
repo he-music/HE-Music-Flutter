@@ -48,17 +48,20 @@ class AdaptiveActionMenuItem<T> {
   const AdaptiveActionMenuItem({
     required this.value,
     required this.label,
+    this.summary,
     this.key,
     this.icon,
     this.iconRole,
     this.enabled = true,
     this.destructive = false,
     this.selected,
+    this.showChevron = false,
     this.startsNewSection = false,
   });
 
   final T value;
   final String label;
+  final String? summary;
   final Key? key;
   final IconData? icon;
   final AppSkinIconRole? iconRole;
@@ -67,7 +70,15 @@ class AdaptiveActionMenuItem<T> {
 
   /// Null for commands; a boolean exposes the state of a choice.
   final bool? selected;
+  final bool showChevron;
   final bool startsNewSection;
+
+  PopupMenuItem<T> toPopupMenuItem() => PopupMenuItem<T>(
+    key: key,
+    value: value,
+    enabled: enabled,
+    child: _ActionMenuLabel(item: this, compact: false),
+  );
 }
 
 class AdaptiveActionMenu<T> extends StatefulWidget {
@@ -145,14 +156,7 @@ class _AdaptiveActionMenuState<T> extends State<AdaptiveActionMenu<T>> {
       position: position,
       popUpAnimationStyle: AnimationStyle.noAnimation,
       items: widget.items
-          .map(
-            (item) => PopupMenuItem<T>(
-              key: item.key,
-              value: item.value,
-              enabled: item.enabled,
-              child: _ActionMenuLabel(item: item, compact: false),
-            ),
-          )
+          .map((item) => item.toPopupMenuItem())
           .toList(growable: false),
     );
   }
@@ -260,14 +264,7 @@ Future<T?> showAdaptiveActionMenu<T>({
       position: position,
       popUpAnimationStyle: AnimationStyle.noAnimation,
       items: items
-          .map(
-            (item) => PopupMenuItem<T>(
-              key: item.key,
-              value: item.value,
-              enabled: item.enabled,
-              child: _ActionMenuLabel(item: item, compact: false),
-            ),
-          )
+          .map((item) => item.toPopupMenuItem())
           .toList(growable: false),
     );
   }
@@ -324,25 +321,33 @@ Future<T?> _showCupertinoActions<T>(
               onPressed: () => dismiss(popupContext, item.value),
               child: Semantics(
                 selected: item.selected,
-                child: item.selected == true
+                child: item.selected == true || item.showChevron
                     ? Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const ExcludeSemantics(
-                            child: Icon(CupertinoIcons.check_mark, size: 20),
+                          if (item.selected == true) ...[
+                            const ExcludeSemantics(
+                              child: Icon(CupertinoIcons.check_mark, size: 20),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Flexible(
+                            child: _ActionMenuText(item: item, centered: true),
                           ),
-                          const SizedBox(width: 8),
-                          Flexible(child: Text(item.label)),
+                          if (item.showChevron) ...[
+                            const SizedBox(width: 8),
+                            const CupertinoListTileChevron(),
+                          ],
                         ],
                       )
-                    : Text(item.label),
+                    : _ActionMenuText(item: item, centered: true),
               ),
             )
           else
             CupertinoButton(
               key: item.key,
               onPressed: null,
-              child: Text(item.label),
+              child: _ActionMenuText(item: item, centered: true),
             ),
       ],
       cancelButton: CupertinoActionSheetAction(
@@ -370,6 +375,44 @@ Future<T?> _showCupertinoActions<T>(
   return result;
 }
 
+class _ActionMenuText<T> extends StatelessWidget {
+  const _ActionMenuText({
+    required this.item,
+    this.style,
+    this.centered = false,
+  });
+
+  final AdaptiveActionMenuItem<T> item;
+  final TextStyle? style;
+  final bool centered;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = Text(item.label, style: style);
+    final summary = item.summary;
+    if (summary == null) return title;
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        title,
+        Text(
+          summary,
+          textAlign: centered ? TextAlign.center : TextAlign.start,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: item.enabled
+                ? theme.colorScheme.onSurfaceVariant
+                : theme.colorScheme.onSurface.withValues(alpha: 0.38),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _ActionMenuLabel<T> extends StatelessWidget {
   const _ActionMenuLabel({
     required this.item,
@@ -394,21 +437,33 @@ class _ActionMenuLabel<T> extends StatelessWidget {
           ? foregroundColor
           : colorScheme.onSurface.withValues(alpha: 0.38),
     );
-    if (!showIcon || compact || (item.icon == null && item.iconRole == null)) {
-      return Text(item.label, style: textStyle);
-    }
+    final hasIcon =
+        showIcon && !compact && (item.icon != null || item.iconRole != null);
+    final hasChevron = item.enabled && item.showChevron;
+    final label = _ActionMenuText(item: item, style: textStyle);
+    if (!hasIcon && !hasChevron) return label;
     return Row(
-      mainAxisSize: MainAxisSize.min,
+      mainAxisSize: hasChevron ? MainAxisSize.max : MainAxisSize.min,
       children: <Widget>[
-        _ActionMenuIcon<T>(
-          item: item,
-          size: 18,
-          color: item.enabled
-              ? (item.destructive ? colorScheme.error : colorScheme.primary)
-              : colorScheme.onSurface.withValues(alpha: 0.38),
-        ),
-        SizedBox(width: compact ? 12 : 10),
-        Flexible(child: Text(item.label, style: textStyle)),
+        if (hasIcon) ...[
+          _ActionMenuIcon<T>(
+            item: item,
+            size: 18,
+            color: item.enabled
+                ? (item.destructive ? colorScheme.error : colorScheme.primary)
+                : colorScheme.onSurface.withValues(alpha: 0.38),
+          ),
+          const SizedBox(width: 10),
+        ],
+        Flexible(fit: hasChevron ? FlexFit.tight : FlexFit.loose, child: label),
+        if (hasChevron) ...[
+          const SizedBox(width: 8),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ],
       ],
     );
   }

@@ -692,7 +692,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         iconRole: settingsItemIconRole(item.id),
         title: AppI18n.t(config, item.titleKey),
         subtitle: settingsItemSubtitle(item.id, config),
-        trailingText: _lyricHighlightSummary(config),
+        trailingText: settingsLyricHighlightSummary(config),
         leadingTrailing: SettingsColorDot(
           color: lyricSettingsHighlightPreviewColor(config),
         ),
@@ -1327,20 +1327,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return brightness == Brightness.dark
         ? config.themeAccent.darkSeed
         : config.themeAccent.lightSeed;
-  }
-
-  String _lyricHighlightSummary(AppConfigState config) {
-    return switch (config.lyricHighlightMode) {
-      AppLyricHighlightMode.auto => AppI18n.t(config, 'settings.choice.auto'),
-      AppLyricHighlightMode.custom => AppI18n.t(
-        config,
-        'settings.choice.custom',
-      ),
-      AppLyricHighlightMode.preset => settingsLyricHighlightColorLabel(
-        config.lyricHighlightPreset,
-        config,
-      ),
-    };
   }
 
   String _lyricHighlightChoiceValue(AppConfigState config) {

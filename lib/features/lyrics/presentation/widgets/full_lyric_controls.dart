@@ -323,7 +323,6 @@ class _LyricOptionsState extends ConsumerState<_LyricOptions> {
           config.lyricFontPreset,
           config.lyricHighlightMode,
           config.lyricHighlightPreset,
-          config.lyricHighlightCustomColor,
           config.enableWordByWordLyric,
         ),
       ),
@@ -335,6 +334,8 @@ class _LyricOptionsState extends ConsumerState<_LyricOptions> {
     final targetDocument = currentRequest == _request ? document.value : null;
     final source = targetDocument?.source;
     final cupertino = AppUiTheme.usesCupertino(context);
+    final lyricsRegistry = AppPlayerLyricsRegistry.instance;
+    final lyricStyle = lyricsRegistry.resolve(config.playerLyricsId);
     Widget section(String title, List<Widget> children) => cupertino
         ? PlayerSheetSection(title: title, children: children)
         : Column(children: children);
@@ -383,7 +384,7 @@ class _LyricOptionsState extends ConsumerState<_LyricOptions> {
                         cupertino ? CupertinoIcons.photo : Icons.photo_outlined,
                       ),
                       title: Text(AppI18n.t(config, 'player.lyric.card.title')),
-                      showChevron: cupertino,
+                      showChevron: true,
                       onTap: () => Navigator.pop(
                         context,
                         _CreateLyricCard(
@@ -409,6 +410,7 @@ class _LyricOptionsState extends ConsumerState<_LyricOptions> {
                                   : 'player.lyric.search',
                             ),
                           ),
+                          showChevron: true,
                           onTap: _restoring
                               ? null
                               : () => Navigator.pop(
@@ -514,21 +516,23 @@ class _LyricOptionsState extends ConsumerState<_LyricOptions> {
                             Navigator.pop(context, const _OffsetLyrics()),
                       ),
                     AppListTile(
-                      showChevron: cupertino,
+                      showChevron: true,
                       leading: Icon(
                         cupertino
                             ? CupertinoIcons.textformat
                             : Icons.style_outlined,
                       ),
                       title: Text(AppI18n.t(config, 'player.lyric.style')),
+                      subtitle: Text(
+                        AppI18n.t(config, lyricStyle.metadata.labelKey),
+                      ),
                       onTap: () => showSettingsSingleChoiceSheet<String>(
                         context: context,
                         playerStyled: true,
                         title: AppI18n.t(config, 'player.lyric.style'),
-                        currentValue: config.playerLyricsId,
+                        currentValue: lyricStyle.metadata.id,
                         options: [
-                          for (final option
-                              in AppPlayerLyricsRegistry.instance.options)
+                          for (final option in lyricsRegistry.options)
                             SettingsChoiceOption(
                               value: option.metadata.id,
                               title: AppI18n.t(
@@ -546,7 +550,7 @@ class _LyricOptionsState extends ConsumerState<_LyricOptions> {
                         .supportsLyricBrightness)
                       const LyricPhotoBrightnessTile(),
                     AppListTile(
-                      showChevron: cupertino,
+                      showChevron: true,
                       leading: Icon(
                         cupertino
                             ? CupertinoIcons.textformat_size
@@ -569,7 +573,7 @@ class _LyricOptionsState extends ConsumerState<_LyricOptions> {
                       ),
                     ),
                     AppListTile(
-                      showChevron: cupertino,
+                      showChevron: true,
                       leading: Icon(
                         cupertino
                             ? CupertinoIcons.color_filter
@@ -578,6 +582,7 @@ class _LyricOptionsState extends ConsumerState<_LyricOptions> {
                       title: Text(
                         AppI18n.t(config, 'settings.lyric_highlight_color'),
                       ),
+                      subtitle: Text(settingsLyricHighlightSummary(config)),
                       onTap: () => showSettingsSingleChoiceSheet<String>(
                         context: context,
                         playerStyled: true,
@@ -587,9 +592,9 @@ class _LyricOptionsState extends ConsumerState<_LyricOptions> {
                         ),
                         currentValue:
                             config.lyricHighlightMode ==
-                                AppLyricHighlightMode.auto
-                            ? 'auto'
-                            : config.lyricHighlightPreset.value,
+                                AppLyricHighlightMode.preset
+                            ? config.lyricHighlightPreset.value
+                            : config.lyricHighlightMode.value,
                         options: [
                           SettingsChoiceOption(
                             value: 'auto',

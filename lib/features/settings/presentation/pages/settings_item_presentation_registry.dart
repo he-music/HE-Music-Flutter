@@ -1,6 +1,7 @@
 import '../../../../app/config/app_config_state.dart';
 import '../../../../app/config/app_lyric_font_preset.dart';
 import '../../../../app/config/app_lyric_highlight_color.dart';
+import '../../../../app/config/app_lyric_highlight_mode.dart';
 import '../../../../app/config/app_online_audio_quality.dart';
 import '../../../../app/config/app_theme_accent.dart';
 import '../../../../app/config/app_theme_mode.dart';
@@ -248,6 +249,19 @@ String settingsOnlineAudioQualityDescription(
     <String, String>{'selected': lastSelected, 'fallback': fallback},
   );
 }
+
+String settingsLyricHighlightSummary(AppConfigState config) =>
+    switch (config.lyricHighlightMode) {
+      AppLyricHighlightMode.auto => AppI18n.t(config, 'settings.choice.auto'),
+      AppLyricHighlightMode.custom => AppI18n.t(
+        config,
+        'settings.choice.custom',
+      ),
+      AppLyricHighlightMode.preset => settingsLyricHighlightColorLabel(
+        config.lyricHighlightPreset,
+        config,
+      ),
+    };
 
 String settingsLyricHighlightColorLabel(
   AppLyricHighlightColor color,

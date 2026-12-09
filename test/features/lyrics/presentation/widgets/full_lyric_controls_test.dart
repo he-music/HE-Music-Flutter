@@ -1,4 +1,5 @@
 import 'package:he_music_flutter/app/config/app_lyric_highlight_color.dart';
+import 'package:he_music_flutter/app/config/app_lyric_highlight_mode.dart';
 import 'package:he_music_flutter/app/theme/player/app_player_style_registry.dart';
 import 'package:flutter/foundation.dart';
 import 'package:he_music_flutter/app/theme/player/app_player_style_boundary.dart';
@@ -6,6 +7,7 @@ import 'package:he_music_flutter/app/theme/player/app_player_style_bottom_sheet.
 import 'package:he_music_flutter/app/config/app_ui_style.dart';
 import 'package:he_music_flutter/app/theme/app_ui_theme.dart';
 import 'package:he_music_flutter/shared/widgets/app_button.dart';
+import 'package:he_music_flutter/shared/widgets/app_list_tile.dart';
 import 'package:he_music_flutter/shared/widgets/app_sheet_close_button.dart';
 import 'package:he_music_flutter/features/lyrics/data/storage/lyric_store.dart';
 import 'package:flutter_lyric/flutter_lyric.dart' as fl;
@@ -826,6 +828,81 @@ void main() {
     expect(store.refreshed, isTrue);
     expect(find.text('歌词来源：缓存'), findsNothing);
   });
+  for (final style in AppUiStyle.values) {
+    testWidgets(
+      'lyric options mark navigation and show current values in $style',
+      (tester) async {
+        await tester.pumpWidget(
+          AppUiStyleScope(
+            style: style,
+            child: _app(
+              document: _document.withSource(LyricSource.cache),
+              request: const LyricRequest(trackId: 'song'),
+              store: _Store(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('词'));
+        await tester.pumpAndSettle();
+
+        Finder row(String title) {
+          final row = find.ancestor(
+            of: find.text(title),
+            matching: find.byType(AppListTile),
+          );
+          expect(row, findsOneWidget);
+          return row;
+        }
+
+        Finder rowChevron(String title) => find.descendant(
+          of: row(title),
+          matching: style == AppUiStyle.cupertino
+              ? find.byType(CupertinoListTileChevron)
+              : find.byIcon(Icons.chevron_right_rounded),
+        );
+        Finder rowValue(String title, String value) =>
+            find.descendant(of: row(title), matching: find.text(value));
+
+        for (final title in [
+          '歌词卡片',
+          '搜索歌词',
+          '歌词时间偏移',
+          '歌词样式',
+          '歌词大小',
+          '歌词颜色',
+        ]) {
+          expect(rowChevron(title), findsOneWidget, reason: title);
+        }
+        expect(rowChevron('清除缓存并重新获取'), findsNothing);
+        expect(tester.widget<AppListTile>(row('搜索歌词')).subtitle, isNull);
+        expect(tester.widget<AppListTile>(row('歌词卡片')).subtitle, isNull);
+        expect(rowValue('歌词样式', '经典歌词'), findsOneWidget);
+        expect(rowValue('歌词大小', '中'), findsOneWidget);
+        expect(rowValue('歌词颜色', '天蓝'), findsOneWidget);
+
+        final container = ProviderScope.containerOf(
+          tester.element(row('歌词样式')),
+        );
+        final config = container.read(appConfigProvider.notifier);
+        config.setPlayerLyricsId(AppPlayerLyricsRegistry.cinemaId);
+        config.setLyricFontPreset(AppLyricFontPreset.large);
+        config.setLyricHighlightMode(AppLyricHighlightMode.auto);
+        await tester.pumpAndSettle();
+        expect(rowValue('歌词样式', '镜幕'), findsOneWidget);
+        expect(rowValue('歌词大小', '大'), findsOneWidget);
+        expect(rowValue('歌词颜色', '自动'), findsOneWidget);
+
+        config.setLyricHighlightMode(AppLyricHighlightMode.custom);
+        await tester.pumpAndSettle();
+        expect(rowValue('歌词颜色', '自定义'), findsOneWidget);
+
+        config.setLyricHighlightPreset(AppLyricHighlightColor.pink);
+        await tester.pumpAndSettle();
+        expect(rowValue('歌词颜色', '樱粉'), findsOneWidget);
+      },
+    );
+  }
   for (final cupertino in [false, true]) {
     testWidgets(
       'lyric offset sheet replaces options and preserves button order with cupertino=$cupertino',
@@ -1142,8 +1219,16 @@ class _Config extends AppConfigController {
   }
 
   @override
-  void setLyricHighlightPreset(preset) {
-    state = state.copyWith(lyricHighlightPreset: preset);
+  void setLyricHighlightMode(AppLyricHighlightMode mode) {
+    state = state.copyWith(lyricHighlightMode: mode);
+  }
+
+  @override
+  void setLyricHighlightPreset(AppLyricHighlightColor preset) {
+    state = state.copyWith(
+      lyricHighlightMode: AppLyricHighlightMode.preset,
+      lyricHighlightPreset: preset,
+    );
   }
 
   @override

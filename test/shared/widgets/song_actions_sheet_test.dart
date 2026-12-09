@@ -655,7 +655,7 @@ void main() {
   });
 
   testWidgets(
-    'Material song panel groups action rows without navigation chevrons',
+    'Material song panel groups actions and only marks the download picker',
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -697,7 +697,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ListTile), findsWidgets);
-      expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+      final download = find.ancestor(
+        of: find.text('Download'),
+        matching: find.byType(ListTile),
+      );
+      final chevron = find.byIcon(Icons.chevron_right_rounded);
+      expect(find.descendant(of: download, matching: chevron), findsOneWidget);
+      expect(chevron, findsOneWidget);
       expect(find.byType(Divider), findsWidgets);
     },
   );

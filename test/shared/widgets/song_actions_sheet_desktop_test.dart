@@ -39,6 +39,7 @@ void main() {
                                   onPlay: action,
                                   onPlayNext: action,
                                   onAddToPlaylist: action,
+                                  onViewDetail: action,
                                   onWatchMv: action,
                                   onCopySongName: action,
                                   onCopySongId: action,
@@ -63,6 +64,18 @@ void main() {
         await tester.pumpAndSettle();
         expect(SongActionsSheetController.hasOpenSheet.value, isTrue);
         expect(find.byType(PopupMenuItem<VoidCallback>), findsWidgets);
+        final detail = find.ancestor(
+          of: find.text('View Detail'),
+          matching: find.byType(PopupMenuItem<VoidCallback>),
+        );
+        expect(
+          find.descendant(
+            of: detail,
+            matching: find.byIcon(Icons.chevron_right_rounded),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
         expect(SongActionsSheetController.dismissOpenSheet(), isTrue);
         await tester.pumpAndSettle();
         expect(find.byType(PopupMenuItem<VoidCallback>), findsNothing);

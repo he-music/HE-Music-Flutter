@@ -8,13 +8,25 @@ import 'package:he_music_flutter/features/update/domain/entities/update_current_
 import 'package:he_music_flutter/features/update/domain/entities/update_version.dart';
 import 'package:he_music_flutter/features/update/domain/repositories/update_repository.dart';
 import 'package:he_music_flutter/features/update/presentation/providers/update_providers.dart';
+import 'package:he_music_flutter/shared/widgets/app_list_tile.dart';
 import 'package:toastification/toastification.dart';
 
 void main() {
-  testWidgets('about page shows centered logo section', (tester) async {
+  testWidgets('about page shows a logo and no arrows on unavailable links', (
+    tester,
+  ) async {
     await _pumpAboutPage(tester);
 
     expect(find.byKey(const ValueKey<String>('about-logo')), findsOneWidget);
+    for (final label in ['版本更新记录', 'GitHub Release']) {
+      final row = find.ancestor(
+        of: find.text(label),
+        matching: find.byType(AppListTile),
+      );
+      final tile = tester.widget<AppListTile>(row);
+      expect(tile.enabled, isFalse);
+      expect(tile.showChevron, isFalse);
+    }
   });
 
   testWidgets('latest update status shows a Toastification message', (

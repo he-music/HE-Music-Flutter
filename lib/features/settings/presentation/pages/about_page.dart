@@ -118,7 +118,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                 title: Text(
                   AppI18n.tByLocaleCode(localeCode, 'update.history.title'),
                 ),
-                showChevron: true,
+                showChevron: releaseConfigured,
                 enabled: releaseConfigured,
                 onTap: releaseConfigured
                     ? () => context.push(AppRoutes.releaseHistory)
@@ -140,7 +140,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                           'settings.about.unconfigured',
                         ),
                 ),
-                showChevron: true,
+                showChevron: releaseConfigured,
                 enabled: releaseConfigured,
                 onTap: releaseConfigured
                     ? () => _openUrl('https://github.com/$repository/releases')

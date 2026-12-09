@@ -137,12 +137,14 @@ Future<void> showSongActionsSheet({
             'detail.batch.add_to_playlist',
           ),
           iconRole: AppSkinIconRole.songAddToPlaylist,
+          showChevron: true,
         ),
       if (onDownload != null)
         AdaptiveActionMenuItem(
           value: onDownload,
           label: AppI18n.tByLocaleCode(localeCode, 'player.action.download'),
           iconRole: AppSkinIconRole.songDownload,
+          showChevron: true,
         ),
     ],
     [
@@ -151,12 +153,14 @@ Future<void> showSongActionsSheet({
           value: onViewArtists,
           label: artistActionLabel,
           iconRole: AppSkinIconRole.songArtist,
+          showChevron: true,
         ),
       if (albumActionLabel != null && onViewAlbum != null)
         AdaptiveActionMenuItem(
           value: onViewAlbum,
           label: albumActionLabel,
           iconRole: AppSkinIconRole.songAlbum,
+          showChevron: true,
         ),
       if (onViewComment != null)
         AdaptiveActionMenuItem(
@@ -166,12 +170,14 @@ Future<void> showSongActionsSheet({
             'player.action.view_comments',
           ),
           iconRole: AppSkinIconRole.songComments,
+          showChevron: true,
         ),
       if (hasMv && onWatchMv != null)
         AdaptiveActionMenuItem(
           value: onWatchMv,
           label: AppI18n.tByLocaleCode(localeCode, 'player.action.watch_mv'),
           iconRole: AppSkinIconRole.songWatchVideo,
+          showChevron: true,
         ),
       if (onViewSheetMusic != null)
         AdaptiveActionMenuItem(
@@ -181,24 +187,28 @@ Future<void> showSongActionsSheet({
             'song.action.view_sheet_music',
           ),
           icon: Icons.library_music_outlined,
+          showChevron: true,
         ),
       if (onViewDetail != null)
         AdaptiveActionMenuItem(
           value: onViewDetail,
           label: AppI18n.tByLocaleCode(localeCode, 'song.action.view_detail'),
           iconRole: AppSkinIconRole.songDetails,
+          showChevron: true,
         ),
       if (onSearchSameName != null)
         AdaptiveActionMenuItem(
           value: onSearchSameName,
           label: AppI18n.tByLocaleCode(localeCode, 'player.action.search_same'),
           iconRole: AppSkinIconRole.songSearchSameName,
+          showChevron: true,
         ),
       if (onEditMetadata != null)
         AdaptiveActionMenuItem(
           value: onEditMetadata,
           label: AppI18n.tByLocaleCode(localeCode, 'local.more.edit_metadata'),
           icon: Icons.edit_rounded,
+          showChevron: true,
         ),
     ],
     [
@@ -460,6 +470,7 @@ class _CupertinoSongActions extends ConsumerWidget {
                     action.destructive ? colors.error : colors.primary,
                   ),
                   enabled: action.enabled,
+                  showChevron: action.enabled && action.showChevron,
                   onTap: () => onSelected(action),
                 ),
             ],
@@ -503,6 +514,9 @@ class _MaterialSongActions extends StatelessWidget {
               ),
               textColor: action.destructive ? colors.error : colors.onSurface,
               title: Text(action.label),
+              trailing: action.enabled && action.showChevron
+                  ? const Icon(Icons.chevron_right_rounded)
+                  : null,
               onTap: action.enabled ? () => onSelected(action) : null,
             ),
         ],

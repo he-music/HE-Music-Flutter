@@ -24,7 +24,8 @@ void main() {
             style: style,
             child: Builder(
               builder: (context) => TextButton(
-                onPressed: () => _open(context, onPlay: () => plays++),
+                onPressed: () =>
+                    _open(context, onPlay: () => plays++, onViewDetail: () {}),
                 child: const Text('Open'),
               ),
             ),
@@ -36,6 +37,26 @@ void main() {
         expect(find.text('Source'), findsOneWidget);
         expect(find.text('Watch MV'), findsNothing);
         expect(find.text('More Song Actions'), findsNothing);
+        for (final (label, hasChevron) in [
+          ('Play', false),
+          ('View Detail', true),
+          ('Copy Song Name', false),
+        ]) {
+          await _scrollTo(tester, label);
+          final row = find.ancestor(
+            of: find.text(label),
+            matching: find.byType(
+              style == AppUiStyle.cupertino ? AppListTile : ListTile,
+            ),
+          );
+          final arrow = style == AppUiStyle.cupertino
+              ? find.byType(CupertinoListTileChevron)
+              : find.byIcon(Icons.chevron_right_rounded);
+          expect(
+            find.descendant(of: row, matching: arrow),
+            hasChevron ? findsOneWidget : findsNothing,
+          );
+        }
         expect(SongActionsSheetController.hasOpenSheet.value, isTrue);
         await tester.tap(find.byKey(const ValueKey('song-actions-close')));
         await tester.pumpAndSettle();

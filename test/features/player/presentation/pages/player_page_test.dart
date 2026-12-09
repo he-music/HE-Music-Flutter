@@ -1853,6 +1853,33 @@ void main() {
             expect(surface.color.a, 1);
           }
         }
+        final chevron = style == AppUiStyle.cupertino
+            ? find.byType(CupertinoListTileChevron)
+            : find.byIcon(Icons.chevron_right_rounded);
+        Finder option(String title) => find.ancestor(
+          of: find.text(title),
+          matching: find.byType(PlayerSheetActionTile),
+        );
+        for (final (title, summary) in [
+          ('Player Style', 'Classic'),
+          ('Colors & Motion', 'Vivid'),
+        ]) {
+          await _scrollPlayerMoreSheetTo(tester, title);
+          expect(
+            find.descendant(of: option(title), matching: find.text(summary)),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(of: option(title), matching: chevron),
+            findsOneWidget,
+          );
+        }
+        await _scrollPlayerMoreSheetTo(tester, 'Landscape Mode');
+        expect(option('Landscape Mode'), findsOneWidget);
+        expect(
+          find.descendant(of: option('Landscape Mode'), matching: chevron),
+          findsNothing,
+        );
         await _scrollPlayerMoreSheetTo(tester, 'Quality');
         await tester.tap(find.text('Quality'));
         await tester.pumpAndSettle();
