@@ -105,7 +105,8 @@ class _PaintCounter implements Canvas {
   int layers = 0;
   int paragraphs = 0;
   int filters = 0;
-  final drawnParagraphs = <ui.Paragraph>[];
+  final paragraphOpacities = <ui.Paragraph, double>{};
+  final _opacities = [1.0];
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
@@ -113,20 +114,28 @@ class _PaintCounter implements Canvas {
       layers++;
       final paint = invocation.positionalArguments[1] as Paint;
       if (paint.imageFilter != null || paint.colorFilter != null) filters++;
-    }
-    if (invocation.memberName == #drawParagraph) {
+      _opacities.add(_opacities.last * paint.color.a);
+    } else if (invocation.memberName == #save) {
+      _opacities.add(_opacities.last);
+    } else if (invocation.memberName == #restore) {
+      _opacities.removeLast();
+    } else if (invocation.memberName == #drawParagraph) {
       paragraphs++;
-      drawnParagraphs.add(invocation.positionalArguments.first as ui.Paragraph);
+      final paragraph = invocation.positionalArguments.first as ui.Paragraph;
+      paragraphOpacities[paragraph] = _opacities.last;
     }
     return null;
   }
 }
 
-bool _drawsText(_PaintCounter canvas, TextPainter painter) {
+double? _textOpacity(_PaintCounter canvas, TextPainter painter) {
   final probe = _PaintCounter();
   painter.paint(probe, Offset.zero);
-  return canvas.drawnParagraphs.contains(probe.drawnParagraphs.single);
+  return canvas.paragraphOpacities[probe.paragraphOpacities.keys.single];
 }
+
+bool _drawsText(_PaintCounter canvas, TextPainter painter) =>
+    _textOpacity(canvas, painter) != null;
 
 void main() {
   testWidgets('only the playback line and started glyphs use highlight', (
@@ -170,6 +179,50 @@ void main() {
     expect(_drawsText(canvas, current.glyphs[1].neutralPainter), isTrue);
     expect(_drawsText(canvas, passed.glyphs.last.neutralPainter), isTrue);
     expect(_drawsText(canvas, passed.glyphs.last.painter), isFalse);
+  });
+
+  testWidgets('whole-line text stays dim until its playback highlight', (
+    tester,
+  ) async {
+    const plainDocument = LyricDocument(
+      lines: [
+        LyricLine(start: Duration.zero, text: '第一句'),
+        LyricLine(start: Duration(seconds: 4), text: '第二句'),
+      ],
+    );
+    for (final words in [true, false]) {
+      await tester.pumpWidget(
+        _app(
+          document: words ? plainDocument : _document,
+          words: words,
+          highlightColor: Colors.red,
+        ),
+      );
+      _time(tester, 3999);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      var painter = _painter(tester);
+      var first = painter.rows.firstWhere((row) => row.entry.index == 0);
+      var next = painter.rows.firstWhere((row) => row.entry.index == 1);
+      expect(painter.lineFocusAt(1, painter.timeline), greaterThan(.99));
+      var canvas = _PaintCounter();
+      painter.paint(canvas, const Size(390, 600));
+      expect(_textOpacity(canvas, first.fallback), 1);
+      expect(_textOpacity(canvas, next.neutralFallback), closeTo(.28, .001));
+      expect(_drawsText(canvas, next.fallback), isFalse);
+
+      _time(tester, 4000);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      painter = _painter(tester);
+      first = painter.rows.firstWhere((row) => row.entry.index == 0);
+      next = painter.rows.firstWhere((row) => row.entry.index == 1);
+      canvas = _PaintCounter();
+      painter.paint(canvas, const Size(390, 600));
+      expect(_textOpacity(canvas, next.fallback), 1);
+      expect(_drawsText(canvas, next.neutralFallback), isFalse);
+      expect(_textOpacity(canvas, first.neutralFallback), closeTo(.16, .001));
+    }
   });
 
   testWidgets('fallback highlights respect offset, prelude and explicit end', (

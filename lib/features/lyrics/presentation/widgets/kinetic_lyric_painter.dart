@@ -344,9 +344,14 @@ class KineticLyricPainter extends CustomPainter {
       final active = focus > 0;
       final isPlaybackLine =
           row.entry.index == activeIndex && !row.entry.isInterlude;
+      // The camera leads playback; don't brighten whole-line text before its
+      // highlight color takes effect.
+      final textFocus = !isTimed && followPlayback
+          ? (isPlaybackLine ? 1.0 : 0.0)
+          : focus;
       final neighborOpacity = row.y + shift < 0 ? .16 : .28;
       final rowOpacity =
-          (neighborOpacity + (1 - neighborOpacity) * focus) * edgeOpacity;
+          (neighborOpacity + (1 - neighborOpacity) * textFocus) * edgeOpacity;
       final bounds = row.bounds(isTimed);
       final layerBounds = Rect.fromLTWH(
         0,
