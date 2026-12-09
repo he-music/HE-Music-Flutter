@@ -245,7 +245,6 @@ jobs:
 
       - name: 创建 GitHub Release
         uses: softprops/action-gh-release@v3
-        continue-on-error: true
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           body_path: ${{ runner.temp }}/release-notes.md
