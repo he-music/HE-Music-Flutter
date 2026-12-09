@@ -14,6 +14,7 @@ usage() {
   ./scripts/release.sh v1.0.4 --yes
 
 每次发布都会在 pubspec.yaml 当前构建号上递增 1，升级应用版本时也不会重置。
+发布前请在 CHANGELOG.md 中提交对应的版本章节（例如 ## 1.0.4）。
 脚本随后执行发布检查、提交并推送 main，再创建和推送对应的 Tag。
 EOF
 }
@@ -62,6 +63,7 @@ cd "${REPO_ROOT}"
 
 [[ "$(git branch --show-current)" == "main" ]] || fail "只能在 main 分支发布"
 [[ -z "$(git status --porcelain)" ]] || fail "工作区不干净，请先提交或处理现有改动"
+ruby scripts/release_notes.rb "${TARGET_VERSION}" >/dev/null
 git remote get-url origin >/dev/null 2>&1 || fail "未配置 origin 远端"
 
 echo "正在刷新 origin/main 和远端 Tag..."
