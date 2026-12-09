@@ -13,6 +13,8 @@ import '../../../../shared/helpers/song_batch_helpers.dart';
 import '../../../../shared/providers/song_sort_providers.dart';
 import '../../../../shared/widgets/song_sort_button.dart';
 import '../../../../shared/widgets/detail_description_sheet.dart';
+import '../../../../shared/utils/share_link_builder.dart';
+import '../../../../shared/widgets/music_detail_share_button.dart';
 import '../../../../shared/widgets/detail_page_shell.dart';
 import '../../../../shared/widgets/song_detail_scroll_view.dart';
 import '../../../../shared/widgets/app_back_button.dart';
@@ -372,6 +374,13 @@ class _Body extends ConsumerWidget {
             onPreviewCover: () => onPreviewCover(detail.info.name, coverUrl),
             onBack: batchMode ? onCancelBatch : () => context.appPopOrGo(),
             onShowDescription: () => onShowDescription(detail.description),
+            actions: [
+              MusicDetailShareButton(
+                resource: ShareLinkResource.ranking,
+                id: request.id,
+                platform: request.platform,
+              ),
+            ],
           ),
           SliverPersistentHeader(
             pinned: true,

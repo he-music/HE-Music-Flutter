@@ -27,6 +27,8 @@ import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_network_image.dart';
 import '../../../../shared/widgets/detail_description_sheet.dart';
 import '../../../../shared/widgets/detail_loading_skeleton.dart';
+import '../../../../shared/utils/share_link_builder.dart';
+import '../../../../shared/widgets/music_detail_share_button.dart';
 import '../../../../shared/widgets/detail_page_shell.dart';
 import '../../../../shared/widgets/music_control_surface.dart';
 import '../../../../shared/widgets/animated_skeleton.dart';
@@ -273,6 +275,11 @@ class _ArtistDetailPageState extends ConsumerState<ArtistDetailPage>
                 text: content.description,
               ),
               actions: <Widget>[
+                MusicDetailShareButton(
+                  resource: ShareLinkResource.artist,
+                  id: widget.id,
+                  platform: widget.platform,
+                ),
                 IconButton(
                   onPressed: () => unawaited(
                     _toggleArtistFavorite(isFavorited, content: content),

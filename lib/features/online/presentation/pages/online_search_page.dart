@@ -21,6 +21,7 @@ import '../../../../shared/helpers/song_detail_navigation_helper.dart';
 import '../../../../shared/helpers/user_playlist_song_action_helper.dart';
 import '../../../../shared/models/he_music_models.dart';
 import '../../../../shared/utils/cover_resolver.dart';
+import '../../../../shared/utils/share_link_builder.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_search_field.dart';
 import '../../../my/presentation/providers/favorite_song_status_providers.dart';
@@ -347,6 +348,28 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
     final keyword = resolved.keyword;
     if (keyword.isEmpty) {
       AppMessageService.showWarning(AppI18n.t(config, 'search.empty_keyword'));
+      return;
+    }
+    final share = parseShareLink(keyword);
+    if (share != null) {
+      _cancelSuggestions();
+      _searchFocusNode.unfocus();
+      if (_showSuggestionPanel) {
+        setState(() => _showSuggestionPanel = false);
+      }
+      final path = switch (share.resource) {
+        ShareLinkResource.song => AppRoutes.songDetail,
+        ShareLinkResource.album => AppRoutes.albumDetail,
+        ShareLinkResource.playlist => AppRoutes.playlistDetail,
+        ShareLinkResource.artist => AppRoutes.artistDetail,
+        ShareLinkResource.ranking => AppRoutes.rankingDetail,
+      };
+      context.push(
+        Uri(
+          path: path,
+          queryParameters: {'id': share.id, 'platform': share.platform},
+        ).toString(),
+      );
       return;
     }
     if (!ref.read(onlinePlatformsProvider).hasValue) {
@@ -725,6 +748,11 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
     final keyword = value.trim();
     final wasEmpty = _suggestionQuery.isEmpty;
     _suggestionQuery = keyword;
+    if (parseShareLink(keyword) != null) {
+      _cancelSuggestions();
+      if (_showSuggestionPanel) setState(() => _showSuggestionPanel = false);
+      return;
+    }
     if (keyword.isNotEmpty) {
       if (!_showSuggestionPanel || wasEmpty) {
         setState(() => _showSuggestionPanel = true);
@@ -753,15 +781,17 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
     } else {
       _frozenPlaceholderEntry = null;
     }
-    final shouldShowSuggestion = focused && !_showSuggestionPanel;
+    final current = _searchController.text.trim();
+    final isShareLink = focused && parseShareLink(current) != null;
+    final shouldShowSuggestion =
+        focused && !isShareLink && !_showSuggestionPanel;
     setState(() {
       if (shouldShowSuggestion) {
         _showSuggestionPanel = true;
       }
     });
     if (_searchFocusNode.hasFocus) {
-      final current = _searchController.text.trim();
-      if (current.isNotEmpty) {
+      if (current.isNotEmpty && !isShareLink) {
         _scheduleLoadSuggestions(current);
       }
       return;

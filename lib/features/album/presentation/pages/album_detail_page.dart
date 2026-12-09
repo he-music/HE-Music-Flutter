@@ -19,6 +19,8 @@ import '../../../../shared/widgets/detail_description_sheet.dart';
 import '../../../../shared/widgets/detail_page_shell.dart';
 import '../../../../shared/widgets/song_detail_scroll_view.dart';
 import '../../../../shared/widgets/app_back_button.dart';
+import '../../../../shared/utils/share_link_builder.dart';
+import '../../../../shared/widgets/music_detail_share_button.dart';
 import '../../../../shared/widgets/music_detail_slivers.dart';
 import '../../../../shared/widgets/song_info_list_section.dart';
 import '../../../../shared/widgets/song_batch_action_bar.dart';
@@ -168,6 +170,11 @@ class _AlbumDetailPageState extends ConsumerState<AlbumDetailPage> {
             description: description,
             metaItems: metaItems,
             actions: <Widget>[
+              MusicDetailShareButton(
+                resource: ShareLinkResource.album,
+                id: widget.id,
+                platform: widget.platform,
+              ),
               MusicDetailActionButton(
                 onPressed: () => unawaited(
                   _toggleAlbumFavorite(isFavorited, content: content),

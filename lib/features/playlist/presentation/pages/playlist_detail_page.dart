@@ -19,6 +19,8 @@ import '../../../../shared/widgets/adaptive_action_menu.dart';
 import '../../../../shared/widgets/song_sort_button.dart';
 import '../../../../shared/utils/compact_number_formatter.dart';
 import '../../../../shared/widgets/detail_description_sheet.dart';
+import '../../../../shared/utils/share_link_builder.dart';
+import '../../../../shared/widgets/music_detail_share_button.dart';
 import '../../../../shared/widgets/detail_page_shell.dart';
 import '../../../../shared/widgets/song_detail_scroll_view.dart';
 import '../../../../shared/widgets/app_back_button.dart';
@@ -217,6 +219,11 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage> {
             description: description,
             metaItems: metaItems,
             actions: <Widget>[
+              MusicDetailShareButton(
+                resource: ShareLinkResource.playlist,
+                id: widget.id,
+                platform: widget.platform,
+              ),
               MusicDetailActionButton(
                 onPressed: () => unawaited(
                   _togglePlaylistFavorite(

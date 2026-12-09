@@ -4,8 +4,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:he_music_flutter/app/config/app_config_controller.dart';
 import 'package:he_music_flutter/app/config/app_config_state.dart';
+import 'package:he_music_flutter/app/config/app_environment.dart';
+import 'package:he_music_flutter/app/router/app_routes.dart';
 import 'package:he_music_flutter/app/theme/skins/starlit_melody_skin.dart';
 import 'package:he_music_flutter/app/theme/app_theme.dart';
 import 'package:he_music_flutter/app/theme/skin/app_skin_icon.dart';
@@ -33,6 +36,47 @@ import 'package:he_music_flutter/shared/widgets/underline_tab.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets(
+    'a ranking share link opens details before platforms are loaded',
+    (tester) async {
+      await AppEnvironment.initialize();
+      final platforms = Completer<List<OnlinePlatform>>();
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => const OnlineSearchPage(platform: 'qq'),
+          ),
+          GoRoute(
+            path: AppRoutes.rankingDetail,
+            builder: (context, state) {
+              final query = state.uri.queryParameters;
+              return Scaffold(
+                body: Text('Ranking ${query['id']} ${query['platform']}'),
+              );
+            },
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        _buildOnlineSearchApp(
+          router: router,
+          platformsFuture: platforms.future,
+        ),
+      );
+      await tester.pump();
+      await tester.enterText(
+        find.byType(TextField),
+        'https://example.com/#/ranking?id=A%2FB&platform=kuwo',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ranking A/B kuwo'), findsOneWidget);
+      expect(find.byType(OnlineSearchResultPage), findsNothing);
+    },
+  );
   testWidgets('browse entries appear above history only for an empty search', (
     tester,
   ) async {
@@ -973,6 +1017,7 @@ Widget _buildOnlineSearchApp({
   String? initialKeyword,
   ThemeData? theme,
   String? initialType,
+  GoRouter? router,
   OnlineApiClient? client,
   Future<List<OnlinePlatform>>? platformsFuture,
   SearchDefaultPlaceholderController Function()? placeholderControllerFactory,
@@ -995,14 +1040,16 @@ Widget _buildOnlineSearchApp({
             _StaticSearchDefaultPlaceholderController.new,
       ),
     ],
-    child: MaterialApp(
-      theme: theme ?? AppTheme.light(citySoundCreatorSkin()),
-      home: OnlineSearchPage(
-        platform: 'qq',
-        initialKeyword: initialKeyword,
-        initialType: initialType,
-      ),
-    ),
+    child: router != null
+        ? MaterialApp.router(routerConfig: router, theme: theme)
+        : MaterialApp(
+            theme: theme ?? AppTheme.light(citySoundCreatorSkin()),
+            home: OnlineSearchPage(
+              platform: 'qq',
+              initialKeyword: initialKeyword,
+              initialType: initialType,
+            ),
+          ),
   );
 }
 
