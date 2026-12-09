@@ -95,6 +95,18 @@ void main() {
         ModalRoute.of(tester.element(find.byType(PlayerQueueSheet))),
         same(route),
       );
+      await tester.enterText(find.byType(EditableText), '199 artist');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(surface).bottom, lessThanOrEqualTo(844 - 300));
+      expect(find.text('Long song 199').hitTestable(), findsOneWidget);
+      expect(find.text('Long song 198'), findsNothing);
+      await tester.tap(find.text('Long song 199').hitTestable());
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(find.byType(ReorderableListView), findsOneWidget);
+      expect(find.text('Long song 199').hitTestable(), findsOneWidget);
       await tester.fling(
         find.byKey(const ValueKey('player-sheet-drag-handle')),
         const Offset(0, 600),

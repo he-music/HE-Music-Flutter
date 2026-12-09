@@ -5,6 +5,7 @@ import '../../../../app/i18n/app_i18n.dart';
 import '../../domain/entities/player_track.dart';
 
 import '../../../../shared/widgets/app_adaptive_controls.dart';
+import '../../../../shared/widgets/app_search_field.dart';
 
 class PlayerQueueList extends StatefulWidget {
   const PlayerQueueList({
@@ -16,6 +17,7 @@ class PlayerQueueList extends StatefulWidget {
     this.onReorder,
     this.editable = true,
     this.highlightCurrent = true,
+    this.enableSearch = false,
     this.emptyText,
     super.key,
   });
@@ -28,6 +30,7 @@ class PlayerQueueList extends StatefulWidget {
   final Future<void> Function(int oldIndex, int newIndex)? onReorder;
   final bool editable;
   final bool highlightCurrent;
+  final bool enableSearch;
   final String? emptyText;
 
   @override
@@ -39,6 +42,12 @@ class _PlayerQueueListState extends State<PlayerQueueList> {
 
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _prototypeItemKey = GlobalKey();
+  final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
+  final _resultsController = ScrollController(keepScrollOffset: false);
+  static final _whitespace = RegExp(r's+');
+  String _query = '';
+  int? _locatedIndex;
 
   @override
   void initState() {
@@ -51,8 +60,23 @@ class _PlayerQueueListState extends State<PlayerQueueList> {
   @override
   void didUpdateWidget(covariant PlayerQueueList oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.queue.isNotEmpty && widget.queue.isEmpty) {
+      _query = '';
+      _searchController.clear();
+      _searchFocus.unfocus();
+    }
+    final locatedIndex = _locatedIndex;
+    if (locatedIndex != null &&
+        (locatedIndex >= widget.queue.length ||
+            !identical(
+              oldWidget.queue[locatedIndex],
+              widget.queue[locatedIndex],
+            ))) {
+      _locatedIndex = null;
+    }
     if ((!oldWidget.highlightCurrent && widget.highlightCurrent) ||
         _currentTrackIdentity(oldWidget) != _currentTrackIdentity(widget)) {
+      _locatedIndex = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _scrollToCurrent();
       });
@@ -70,18 +94,23 @@ class _PlayerQueueListState extends State<PlayerQueueList> {
 
   @override
   void dispose() {
+    _searchController.dispose();
+    _searchFocus.dispose();
+    _resultsController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
   void _scrollToCurrent({bool animated = true}) {
-    if (!mounted ||
-        !widget.highlightCurrent ||
-        widget.queue.isEmpty ||
-        !_scrollController.hasClients) {
-      return;
-    }
-    final safeIndex = widget.currentIndex.clamp(0, widget.queue.length - 1);
+    if (!mounted || !widget.highlightCurrent || widget.queue.isEmpty) return;
+    _scrollToIndex(
+      widget.currentIndex.clamp(0, widget.queue.length - 1),
+      animated: animated,
+    );
+  }
+
+  void _scrollToIndex(int index, {bool animated = true}) {
+    if (!mounted || _query.isNotEmpty || !_scrollController.hasClients) return;
     final itemExtent = _prototypeItemKey.currentContext?.size?.height;
     final position = _scrollController.position;
     if (itemExtent == null ||
@@ -91,7 +120,7 @@ class _PlayerQueueListState extends State<PlayerQueueList> {
     }
     // prototypeItem 让 Sliver 可按索引直达目标区间，无需先构建前面的歌曲行。
     final targetOffset =
-        (safeIndex * itemExtent -
+        (index * itemExtent -
                 (position.viewportDimension - itemExtent) *
                     _currentTrackAlignment)
             .clamp(position.minScrollExtent, position.maxScrollExtent)
@@ -113,8 +142,83 @@ class _PlayerQueueListState extends State<PlayerQueueList> {
     );
   }
 
+  void _onSearchChanged(String value) {
+    final query = value.trim().toLowerCase().replaceAll(_whitespace, ' ');
+    if (query == _query) return;
+    setState(() {
+      _query = query;
+      _locatedIndex = null;
+    });
+    if (_resultsController.hasClients) _resultsController.jumpTo(0);
+    if (query.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _scrollToCurrent(animated: false),
+      );
+    }
+  }
+
+  void _locateResult(int index) {
+    _searchController.clear();
+    _searchFocus.unfocus();
+    setState(() {
+      _query = '';
+      _locatedIndex = index;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_locatedIndex == index) _scrollToIndex(index, animated: false);
+    });
+  }
+
+  Widget _buildSearchResults(BuildContext context) {
+    final words = _query.split(' ');
+    final indices = <int>[];
+    for (final (index, track) in widget.queue.indexed) {
+      final fields = [
+        track.title,
+        track.artist ?? '',
+        for (final artist in track.artists) artist.name,
+      ].map((field) => field.toLowerCase()).toList();
+      if (words.every((word) => fields.any((field) => field.contains(word)))) {
+        indices.add(index);
+      }
+    }
+    if (indices.isEmpty) {
+      return Center(
+        child: Text(AppI18n.t(widget.config, 'player.queue.search_empty')),
+      );
+    }
+    return ListView.builder(
+      controller: _resultsController,
+      itemCount: indices.length,
+      itemBuilder: (context, index) =>
+          _buildItem(context, indices[index], searchResult: true),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!widget.enableSearch || widget.queue.isEmpty) {
+      return _buildQueue(context);
+    }
+    return Column(
+      children: [
+        AppSearchField(
+          controller: _searchController,
+          focusNode: _searchFocus,
+          placeholderPrimary: AppI18n.t(widget.config, 'player.queue.search'),
+          onChanged: _onSearchChanged,
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: _query.isEmpty
+              ? _buildQueue(context)
+              : _buildSearchResults(context),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQueue(BuildContext context) {
     if (widget.queue.isEmpty) {
       return Center(
         child: Padding(
@@ -143,11 +247,18 @@ class _PlayerQueueListState extends State<PlayerQueueList> {
     );
   }
 
-  Widget _buildItem(BuildContext context, int index, {Key? itemKey}) {
+  Widget _buildItem(
+    BuildContext context,
+    int index, {
+    Key? itemKey,
+    bool searchResult = false,
+  }) {
     final theme = Theme.of(context);
     final track = widget.queue[index];
     final artist = track.artist;
     final isCurrent = widget.highlightCurrent && index == widget.currentIndex;
+    final isLocated = !searchResult && index == _locatedIndex;
+    final editable = widget.editable && !searchResult;
     final itemIdentity =
         '${track.platform ?? ''}|${track.id}|${track.path ?? ''}|$index';
     return Padding(
@@ -157,12 +268,15 @@ class _PlayerQueueListState extends State<PlayerQueueList> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => widget.onPlayAt(index),
+          onTap: () =>
+              searchResult ? _locateResult(index) : widget.onPlayAt(index),
           child: Container(
             constraints: const BoxConstraints(minHeight: 54),
-            padding: EdgeInsets.fromLTRB(8, 6, widget.editable ? 4 : 8, 6),
+            padding: EdgeInsets.fromLTRB(8, 6, editable ? 4 : 8, 6),
             decoration: BoxDecoration(
-              color: isCurrent
+              color: isLocated
+                  ? theme.colorScheme.secondaryContainer
+                  : isCurrent
                   ? theme.colorScheme.primary.withValues(alpha: 0.10)
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(16),
@@ -204,14 +318,23 @@ class _PlayerQueueListState extends State<PlayerQueueList> {
                     ],
                   ),
                 ),
-                if (widget.editable && widget.onRemoveAt != null)
+                if (searchResult)
+                  Icon(
+                    Icons.my_location_rounded,
+                    size: 18,
+                    semanticLabel: AppI18n.t(
+                      widget.config,
+                      'player.queue.locate_result',
+                    ),
+                  ),
+                if (editable && widget.onRemoveAt != null)
                   AppIconButton(
                     onPressed: () => widget.onRemoveAt!(index),
                     tooltip: AppI18n.t(widget.config, 'player.queue.remove'),
                     color: theme.colorScheme.onSurfaceVariant,
                     icon: const Icon(Icons.close_rounded, size: 18),
                   ),
-                if (widget.editable)
+                if (editable)
                   ReorderableDragStartListener(
                     index: index,
                     child: Padding(

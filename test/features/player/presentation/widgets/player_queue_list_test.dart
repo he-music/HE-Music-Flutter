@@ -5,6 +5,53 @@ import 'package:he_music_flutter/features/player/domain/entities/player_track.da
 import 'package:he_music_flutter/features/player/presentation/widgets/player_queue_list.dart';
 
 void main() {
+  testWidgets('search locates a matching track without playing or editing', (
+    tester,
+  ) async {
+    final queue = _queue();
+    queue[40] = const PlayerTrack(
+      id: 'song-41',
+      title: 'Song 41',
+      artist: 'Aurora',
+    );
+    final played = <int>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PlayerQueueList(
+            config: AppConfigState.initial.copyWith(localeCode: 'en'),
+            queue: queue,
+            currentIndex: 0,
+            enableSearch: true,
+            onPlayAt: played.add,
+            onReorder: (_, _) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final field = find.byType(EditableText);
+    await tester.enterText(field, 'not in the queue');
+    await tester.pumpAndSettle();
+    expect(find.byType(ReorderableListView), findsNothing);
+    expect(find.text('No matching songs'), findsOneWidget);
+
+    await tester.enterText(field, '  41   AURORA  ');
+    await tester.pumpAndSettle();
+    expect(find.text('Song 41'), findsOneWidget);
+    expect(find.text('Song 1'), findsNothing);
+    await tester.tap(find.text('Song 41'));
+    await tester.pumpAndSettle();
+
+    expect(played, isEmpty);
+    expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+    expect(find.byType(ReorderableListView), findsOneWidget);
+    expect(find.text('Song 41').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Song 41').hitTestable());
+    expect(played, [40]);
+  });
+
   for (final removedIndex in [1, 45]) {
     testWidgets(
       'removing track $removedIndex preserves manual scroll position',

@@ -18,6 +18,7 @@ import 'player_queue_list.dart';
 import 'package:flutter/cupertino.dart';
 import '../../../../app/theme/app_ui_theme.dart';
 import '../../../../shared/widgets/app_adaptive_controls.dart';
+import '../../../../shared/widgets/app_search_field.dart';
 import '../../../../shared/widgets/app_sheet_close_button.dart';
 
 class PlayerQueuePanelContent extends ConsumerStatefulWidget {
@@ -104,11 +105,14 @@ class _PlayerQueuePanelContentState
     double listHeight(int count) =>
         count == 0 ? math.max(80.0, itemHeight) : count * itemHeight;
     final headerHeight = math.max(48.0, tabHeight + 16) + 14;
+    final searchHeight = queue.isEmpty
+        ? 0.0
+        : AppSearchField.heightFor(context) + 8;
     // Reserve room for both tabs so switching never resizes the sheet.
     final contentHeight =
         headerHeight +
         math.max(
-          listHeight(queue.length),
+          searchHeight + listHeight(queue.length),
           listHeight(previousSnapshot?.queue.length ?? 0),
         ) +
         12;
@@ -164,6 +168,7 @@ class _PlayerQueuePanelContentState
                       config: config,
                       queue: queue,
                       currentIndex: currentIndex,
+                      enableSearch: true,
                       onPlayAt: controller.playAt,
                       onRemoveAt: controller.removeTrackAt,
                       onReorder: controller.reorderQueue,
