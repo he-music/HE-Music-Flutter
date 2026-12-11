@@ -2215,55 +2215,39 @@ class _PlayerMetaControlPage extends StatelessWidget {
       key: const ValueKey<String>('player-main-fixed-layout'),
       children: <Widget>[
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final stageAspectRatio = stageKind == AppPlayerStageKind.cassette
-                  ? cassettePlayerStageAspectRatio
-                  : 1.0;
-              final idealStageWidth = constraints.maxWidth < stageMaxWidth
-                  ? constraints.maxWidth
-                  : stageMaxWidth;
-              final idealStageHeight = idealStageWidth / stageAspectRatio;
-              final reservedInformationHeight =
-                  PlayerCompactLyricSection.layoutHeight +
-                  gap * 2 +
-                  (usesCassetteLabel
-                      ? 0
-                      : PlayerTrackHeader.resolveLayoutHeight(context) + gap);
-              final availableStageHeight =
-                  constraints.maxHeight - reservedInformationHeight;
-              final stageHeight = availableStageHeight <= 0
-                  ? 0.0
-                  : availableStageHeight < idealStageHeight
-                  ? availableStageHeight
-                  : idealStageHeight;
-
-              return Column(
-                children: <Widget>[
-                  SizedBox(
-                    height: stageHeight,
-                    child: _PlayerAnimatedStage(
-                      stageKind: stageKind,
-                      track: track,
-                      maxWidth: stageMaxWidth,
-                      cassetteLabel: cassetteLabel,
-                    ),
-                  ),
-                  SizedBox(height: gap),
-                  if (!usesCassetteLabel) ...<Widget>[
-                    trackHeader,
-                    SizedBox(height: gap),
-                  ],
-                  lyricPreview,
-                  SizedBox(height: gap),
-                  const Expanded(
-                    child: SizedBox(
-                      key: ValueKey<String>('player-info-control-spacer'),
-                    ),
-                  ),
-                ],
-              );
-            },
+          child: Column(
+            children: <Widget>[
+              // Reserve the measured title and lyric heights before sizing the
+              // stage. Any space beyond its ideal height stays above controls.
+              Flexible(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final aspectRatio = usesCassetteLabel
+                        ? cassettePlayerStageAspectRatio
+                        : 1.0;
+                    final idealWidth = constraints.maxWidth < stageMaxWidth
+                        ? constraints.maxWidth
+                        : stageMaxWidth;
+                    return SizedBox(
+                      height: idealWidth / aspectRatio,
+                      child: _PlayerAnimatedStage(
+                        stageKind: stageKind,
+                        track: track,
+                        maxWidth: stageMaxWidth,
+                        cassetteLabel: cassetteLabel,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              SizedBox(height: gap),
+              if (!usesCassetteLabel) ...<Widget>[
+                trackHeader,
+                SizedBox(height: gap),
+              ],
+              lyricPreview,
+              SizedBox(height: gap),
+            ],
           ),
         ),
         ...controls,

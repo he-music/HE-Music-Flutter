@@ -3525,6 +3525,46 @@ void main() {
     }
   });
 
+  testWidgets('mobile lyric preview grows at enlarged system text sizes', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(
+      _buildPlayerTestApp(
+        controllerFactory: _OnlineTrackPlayerController.new,
+        lyricDocument: const LyricDocument(
+          lines: [LyricLine(start: Duration.zero, text: 'I got a ring 歌词')],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final preview = find.byKey(const ValueKey('player-compact-lyric-preview'));
+    final stage = find.byKey(const ValueKey('player-stage-classic'));
+    final more = find.byIcon(Icons.more_horiz_rounded);
+    expect(tester.getSize(preview).height, 40);
+    final defaultStageHeight = tester.getSize(stage).height;
+
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(preview).height, greaterThan(40));
+    expect(tester.getSize(stage).height, lessThan(defaultStageHeight));
+    expect(
+      tester.getBottomLeft(preview).dy,
+      lessThan(tester.getTopLeft(more).dy),
+    );
+    expect(more.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Let the narrow metadata marquee's startup timer finish after disposal.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 600));
+  });
+
   testWidgets(
     'tall mobile layout keeps stage and info close with space before controls',
     (tester) async {

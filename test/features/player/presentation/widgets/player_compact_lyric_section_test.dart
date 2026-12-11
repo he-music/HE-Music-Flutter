@@ -1,4 +1,8 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/config/app_config_controller.dart';
@@ -26,6 +30,78 @@ final _testDocumentProvider =
     );
 
 void main() {
+  testWidgets('compact lyric paints mixed-script descenders without clipping', (
+    tester,
+  ) async {
+    const font = 'CompactLyricLatin';
+    const fallback = 'CompactLyricCjk';
+    await tester.runAsync(() async {
+      await (FontLoader(font)..addFont(
+            File(
+              'test/assets/fonts/Roboto-Medium.ttf',
+            ).readAsBytes().then(ByteData.sublistView),
+          ))
+          .load();
+      await (FontLoader(fallback)..addFont(
+            File(
+              'test/assets/fonts/DroidSansFallback-PreviewSubset.ttf',
+            ).readAsBytes().then(ByteData.sublistView),
+          ))
+          .load();
+    });
+    Future<int> paintedPixels(void Function(Canvas) paint) async {
+      final recorder = ui.PictureRecorder();
+      paint(Canvas(recorder)..translate(0, 32));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(640, 128);
+      final bytes = (await image.toByteData())!.buffer.asUint8List();
+      var count = 0;
+      for (var i = 3; i < bytes.length; i += 4) {
+        if (bytes[i] != 0) count++;
+      }
+      image.dispose();
+      picture.dispose();
+      return count;
+    }
+
+    for (final scale in [1.0, 3.0]) {
+      await tester.pumpWidget(
+        _buildTestApp(
+          textScaler: TextScaler.linear(scale),
+          theme: ThemeData.dark().copyWith(
+            textTheme: const TextTheme(
+              titleSmall: TextStyle(
+                fontFamily: font,
+                fontFamilyFallback: [fallback],
+              ),
+            ),
+          ),
+          document: const LyricDocument(
+            lines: [LyricLine(start: Duration.zero, text: 'I got a ring 歌词')],
+          ),
+        ),
+      );
+
+      final painter = _painter(tester);
+      final paintHeight = tester.getSize(find.byType(SingleLineLyric)).height;
+      final pixels = await tester.runAsync(() async {
+        return (
+          preview: await paintedPixels(
+            (canvas) => painter.paint(canvas, Size(640, paintHeight)),
+          ),
+          unclipped: await paintedPixels(
+            (canvas) => painter.base.paint(
+              canvas,
+              Offset(0, (paintHeight - painter.base.height) / 2),
+            ),
+          ),
+        );
+      });
+      expect(pixels!.unclipped, greaterThan(0));
+      expect(pixels.preview, pixels.unclipped, reason: '$scale× system text');
+    }
+  });
+
   for (final updateDocument in [false, true]) {
     final source = updateDocument ? 'document' : 'progress';
     testWidgets('remounting compact lyric flushes inactive $source safely', (
@@ -341,6 +417,8 @@ Widget _buildTestApp({
   AppConfigState? config,
   bool reduceMotion = false,
   VoidCallback onTap = _noop,
+  ThemeData? theme,
+  TextScaler textScaler = TextScaler.noScaling,
 }) {
   return ProviderScope(
     overrides: [
@@ -357,9 +435,12 @@ Widget _buildTestApp({
       ),
     ],
     child: MaterialApp(
-      theme: ThemeData.dark(),
+      theme: theme ?? ThemeData.dark(),
       home: MediaQuery(
-        data: MediaQueryData(disableAnimations: reduceMotion),
+        data: MediaQueryData(
+          disableAnimations: reduceMotion,
+          textScaler: textScaler,
+        ),
         child: Scaffold(body: PlayerCompactLyricSection(onTap: onTap)),
       ),
     ),

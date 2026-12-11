@@ -29,8 +29,7 @@ final _compactLyricProvider = Provider.autoDispose<_CompactLyric?>((ref) {
 class PlayerCompactLyricSection extends ConsumerWidget {
   const PlayerCompactLyricSection({super.key, required this.onTap});
 
-  /// 共享播放器布局用于预留歌词预览槽位的高度。
-  static const double layoutHeight = 40;
+  static const double _minimumHeight = 40;
   final VoidCallback onTap;
 
   @override
@@ -42,13 +41,13 @@ class PlayerCompactLyricSection extends ConsumerWidget {
       playerControllerProvider.select((state) => state.isTrackTransitioning),
     );
     if (!hasTrack) {
-      return const SizedBox(height: layoutHeight);
+      return const SizedBox(height: _minimumHeight);
     }
     final lyric = ref.watch(_compactLyricProvider);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final palette = PlayerScenePalette.maybeOf(context);
-    return SizedBox(
-      height: layoutHeight,
+    return Container(
+      constraints: const BoxConstraints(minHeight: _minimumHeight),
       width: double.infinity,
       child: Opacity(
         opacity: isTrackTransitioning ? 0.45 : 1,
@@ -65,6 +64,7 @@ class PlayerCompactLyricSection extends ConsumerWidget {
             child: ClipRect(
               child: Align(
                 alignment: Alignment.centerLeft,
+                heightFactor: 1,
                 child: AnimatedSwitcher(
                   duration: Duration(milliseconds: reduceMotion ? 0 : 180),
                   switchInCurve: Curves.easeOut,
@@ -137,7 +137,8 @@ class _CompactLyricContent extends ConsumerWidget {
           .copyWith(
             color: color,
             fontWeight: FontWeight.w500,
-            height: 1.0,
+            // The painter clips to the line box; keep the font's descender room.
+            height: kTextHeightNone,
             fontSize: 16,
           ),
     );

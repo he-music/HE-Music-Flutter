@@ -134,22 +134,16 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
   }
 
   Widget _buildTimeLabels(BuildContext context, Duration previewPosition) {
-    final theme = Theme.of(context);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: Colors.white.withValues(alpha: 0.74),
+    );
+    return OverflowBar(
+      alignment: MainAxisAlignment.spaceBetween,
+      spacing: 8,
+      overflowSpacing: 4,
       children: <Widget>[
-        Text(
-          _formatDuration(previewPosition),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: Colors.white.withValues(alpha: 0.74),
-          ),
-        ),
-        Text(
-          _formatDuration(widget.duration),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: Colors.white.withValues(alpha: 0.74),
-          ),
-        ),
+        Text(_formatDuration(previewPosition), style: style),
+        Text(_formatDuration(widget.duration), style: style),
       ],
     );
   }

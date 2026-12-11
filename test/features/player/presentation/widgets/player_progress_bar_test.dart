@@ -2,10 +2,49 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:he_music_flutter/app/config/app_ui_style.dart';
+import 'package:he_music_flutter/app/theme/app_ui_theme.dart';
 import 'package:he_music_flutter/features/player/presentation/widgets/player_progress_bar.dart';
 import 'package:he_music_flutter/app/theme/player/app_player_scene_palette.dart';
 
 void main() {
+  for (final style in AppUiStyle.values) {
+    testWidgets('$style progress times stack only when they cannot fit', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: [AppUiTheme(style: style)]),
+          home: Scaffold(
+            body: PlayerProgressBar(
+              position: const Duration(hours: 1, seconds: 10),
+              duration: const Duration(hours: 3),
+              onSeek: (_) {},
+            ),
+          ),
+        ),
+      );
+      final current = find.text('01:00:10');
+      final total = find.text('03:00:00');
+      expect(tester.getCenter(current).dy, tester.getCenter(total).dy);
+      expect(tester.getTopLeft(current).dx, 0);
+      expect(tester.getTopRight(total).dx, 320);
+
+      tester.platformDispatcher.textScaleFactorTestValue = 3;
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(total).dy,
+        greaterThan(tester.getBottomLeft(current).dy),
+      );
+      final slider = find.byKey(const ValueKey('player-progress-slider'));
+      expect(slider.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('scrubbing previews locally and commits once on release', (
     tester,
   ) async {
