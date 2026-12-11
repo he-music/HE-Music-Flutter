@@ -141,25 +141,21 @@ class HomePageApiClient {
         sectionType: sectionType,
         resourceType: null,
         title: '${raw['title'] ?? ''}',
-        entries: _parseItems(
-          raw['entries'],
-          (item) {
-            final targetType = parseHomePageEntryTargetType(
-              _readInt(item['target_type']),
-            );
-            if (targetType == null) {
-              throw const FormatException('Unknown page entry target type');
-            }
-            return HomePageEntry(
-              targetType: targetType,
-              targetId: '${item['target_id'] ?? ''}'.trim(),
-              title: '${item['title'] ?? ''}'.trim(),
-              subtitle: '${item['subtitle'] ?? ''}'.trim(),
-              cover: '${item['cover'] ?? ''}'.trim(),
-            );
-          },
-          (item) => item.targetId.isNotEmpty && item.title.isNotEmpty,
-        ),
+        entries: _parseItems(raw['entries'], (item) {
+          final targetType = parseHomePageEntryTargetType(
+            _readInt(item['target_type']),
+          );
+          if (targetType == null) {
+            throw const FormatException('Unknown page entry target type');
+          }
+          return HomePageEntry(
+            targetType: targetType,
+            targetId: '${item['target_id'] ?? ''}'.trim(),
+            title: '${item['title'] ?? ''}'.trim(),
+            subtitle: '${item['subtitle'] ?? ''}'.trim(),
+            cover: '${item['cover'] ?? ''}'.trim(),
+          );
+        }, (item) => item.targetId.isNotEmpty && item.title.isNotEmpty),
       );
       return section.isEmpty ? null : section;
     }

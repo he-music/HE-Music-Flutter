@@ -57,34 +57,32 @@ void main() {
     );
   }
 
-  testWidgets(
-    'short action menu keeps natural height at bottom edge',
-    (tester) async {
-      tester.view.physicalSize = const Size(360, 280);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      int? selected;
-      await tester.pumpWidget(
-        _menuApp(
-          anchor: const Offset(358, 278),
-          count: 2,
-          onSelected: (v) => selected = v,
-        ),
-      );
-      await tester.tap(find.text('Open menu'));
-      await tester.pumpAndSettle();
-      final scrollView = find.byType(SingleChildScrollView);
-      expect(tester.getSize(scrollView).height, lessThan(150));
-      expect(find.text('Action 0').hitTestable(), findsOneWidget);
-      expect(find.text('Action 1').hitTestable(), findsOneWidget);
-      await tester.tap(find.text('Action 1'));
-      await tester.pumpAndSettle();
-      expect(selected, 1);
-      expect(tester.takeException(), isNull);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
+  testWidgets('short action menu keeps natural height at bottom edge', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 280);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    int? selected;
+    await tester.pumpWidget(
+      _menuApp(
+        anchor: const Offset(358, 278),
+        count: 2,
+        onSelected: (v) => selected = v,
+      ),
+    );
+    await tester.tap(find.text('Open menu'));
+    await tester.pumpAndSettle();
+    final scrollView = find.byType(SingleChildScrollView);
+    expect(tester.getSize(scrollView).height, lessThan(150));
+    expect(find.text('Action 0').hitTestable(), findsOneWidget);
+    expect(find.text('Action 1').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Action 1'));
+    await tester.pumpAndSettle();
+    expect(selected, 1);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }
 
 Widget _menuApp({

@@ -152,83 +152,79 @@ void main() {
   const miniPlayerPreviewDirectory = String.fromEnvironment(
     'MINI_PLAYER_PREVIEW_DIR',
   );
-  testWidgets(
-    'export floating mini player previews',
-    (tester) async {
-      await tester.runAsync(_loadPreviewFonts);
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
-      tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
-      addTearDown(tester.view.reset);
-      for (final skinId in [
-        AppSkinRegistry.classicId,
-        AppSkinRegistry.starlitMelodyId,
-        AppSkinRegistry.forestSanctuaryId,
-        AppSkinRegistry.tidalSanctuaryId,
-      ]) {
-        for (final style in AppUiStyle.values) {
-          for (final brightness in Brightness.values) {
-            final router = createAppRouter(AppRoutes.home);
-            await tester.pumpWidget(
-              _buildPreviewApp(router, brightness, skinId, uiStyle: style),
-            );
-            await tester.pumpAndSettle();
-            if (skinId != AppSkinRegistry.classicId) {
-              await _pumpUntilWallpaperDecoded(tester);
+  testWidgets('export floating mini player previews', (tester) async {
+    await tester.runAsync(_loadPreviewFonts);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    addTearDown(tester.view.reset);
+    for (final skinId in [
+      AppSkinRegistry.classicId,
+      AppSkinRegistry.starlitMelodyId,
+      AppSkinRegistry.forestSanctuaryId,
+      AppSkinRegistry.tidalSanctuaryId,
+    ]) {
+      for (final style in AppUiStyle.values) {
+        for (final brightness in Brightness.values) {
+          final router = createAppRouter(AppRoutes.home);
+          await tester.pumpWidget(
+            _buildPreviewApp(router, brightness, skinId, uiStyle: style),
+          );
+          await tester.pumpAndSettle();
+          if (skinId != AppSkinRegistry.classicId) {
+            await _pumpUntilWallpaperDecoded(tester);
+          }
+          for (final page in ['home', 'detail']) {
+            if (page == 'detail') {
+              router.push(
+                '${AppRoutes.recommendSongList}?id=preview&platform=platform-1',
+              );
+              await tester.pumpAndSettle();
             }
-            for (final page in ['home', 'detail']) {
-              if (page == 'detail') {
-                router.push(
-                  '${AppRoutes.recommendSongList}?id=preview&platform=platform-1',
-                );
-                await tester.pumpAndSettle();
-              }
-              final surface = find.descendant(
-                of: find.byType(MiniPlayerBar),
-                matching: find.byType(AppSkinSurface),
-              );
-              final rect = tester.getRect(surface);
-              expect(rect.left, 12);
-              expect(rect.right, 378);
-              final navigation = find.byType(
-                style == AppUiStyle.material ? NavigationBar : CupertinoTabBar,
-              );
-              if (page == 'detail' && style == AppUiStyle.material) {
-                expect(navigation, findsNothing);
-                expect(rect.bottom, 812);
-              } else {
-                expect(navigation, findsOneWidget);
-                expect(rect.bottom, tester.getTopLeft(navigation).dy - 8);
-              }
-              expect(tester.takeException(), isNull);
+            final surface = find.descendant(
+              of: find.byType(MiniPlayerBar),
+              matching: find.byType(AppSkinSurface),
+            );
+            final rect = tester.getRect(surface);
+            expect(rect.left, 12);
+            expect(rect.right, 378);
+            final navigation = find.byType(
+              style == AppUiStyle.material ? NavigationBar : CupertinoTabBar,
+            );
+            if (page == 'detail' && style == AppUiStyle.material) {
+              expect(navigation, findsNothing);
+              expect(rect.bottom, 812);
+            } else {
+              expect(navigation, findsOneWidget);
+              expect(rect.bottom, tester.getTopLeft(navigation).dy - 8);
+            }
+            expect(tester.takeException(), isNull);
+            await _saveCupertinoPreview(
+              tester,
+              '$skinId-${style.name}-${brightness.name}-$page',
+              directory: miniPlayerPreviewDirectory,
+            );
+            if (_previewLongList) {
+              final list = page == 'home'
+                  ? find.byType(CustomScrollView).first
+                  : find.byType(ListView).first;
+              expect(tester.getRect(list).bottom, 844);
+              await tester.drag(list, const Offset(0, -320));
+              await tester.pumpAndSettle();
               await _saveCupertinoPreview(
                 tester,
-                '$skinId-${style.name}-${brightness.name}-$page',
+                '$skinId-${style.name}-${brightness.name}-$page-scroll',
                 directory: miniPlayerPreviewDirectory,
               );
-              if (_previewLongList) {
-                final list = page == 'home'
-                    ? find.byType(CustomScrollView).first
-                    : find.byType(ListView).first;
-                expect(tester.getRect(list).bottom, 844);
-                await tester.drag(list, const Offset(0, -320));
-                await tester.pumpAndSettle();
-                await _saveCupertinoPreview(
-                  tester,
-                  '$skinId-${style.name}-${brightness.name}-$page-scroll',
-                  directory: miniPlayerPreviewDirectory,
-                );
-              }
             }
-            await tester.pumpWidget(const SizedBox.shrink());
-            router.dispose();
           }
+          await tester.pumpWidget(const SizedBox.shrink());
+          router.dispose();
         }
       }
-    },
-    skip: miniPlayerPreviewDirectory.isEmpty,
-  );
+    }
+  }, skip: miniPlayerPreviewDirectory.isEmpty);
   testWidgets('export themed bottom sheet previews', (tester) async {
     await tester.runAsync(() => _loadPreviewFonts(useSystemCjk: true));
     tester.view.devicePixelRatio = 1;
@@ -502,168 +498,161 @@ void main() {
         : sceneSkinId == AppSkinRegistry.prismRainId
         ? 'build/prism-rain/previews'
         : '.artifacts/${sceneSkinId.replaceAll('_', '-')}/previews';
-    testWidgets(
-      'export immersive skin scenes for $previewSkinId',
-      (tester) async {
-        await tester.runAsync(() => _loadPreviewFonts(useSystemCjk: true));
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        for (final style in AppUiStyle.values) {
-          for (final brightness in Brightness.values) {
-            tester.view.physicalSize = const Size(390, 844);
-            tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
-            tester.view.viewPadding = const FakeViewPadding(
-              top: 24,
-              bottom: 24,
-            );
-            final router = createAppRouter(AppRoutes.home);
-            await tester.pumpWidget(
-              _buildPreviewApp(
-                router,
-                brightness,
-                previewSkinId,
-                uiStyle: style,
-                localeCode: 'zh',
-              ),
-            );
-            await tester.pumpAndSettle();
-            await _pumpUntilWallpaperDecoded(tester);
-            final prefix = '${style.name}-${brightness.name}';
-            for (final page in ['home', 'playlist', 'settings']) {
-              if (page == 'playlist') {
-                router.push(
-                  '${AppRoutes.recommendSongList}?id=preview&platform=platform-1',
-                );
-              } else if (page == 'settings') {
-                router.push(AppRoutes.settingsSectionLocation('appearance'));
-              }
-              await tester.pumpAndSettle();
-              expect(tester.takeException(), isNull);
-              await _saveCupertinoPreview(
-                tester,
-                '$prefix-$page',
-                directory: roomPreviewDirectory,
-              );
-            }
-            // 重新挂载预览 scope，让主题与配置都使用开启内容底色的状态。
-            await tester.pumpWidget(const SizedBox.shrink());
-            router.dispose();
-            final settingsRouter = createAppRouter(
-              AppRoutes.settingsSectionLocation('appearance'),
-            );
-            await tester.pumpWidget(
-              _buildPreviewApp(
-                settingsRouter,
-                brightness,
-                previewSkinId,
-                uiStyle: style,
-                showContentBackground: true,
-                localeCode: 'zh',
-              ),
-            );
-            await tester.pumpAndSettle();
-            await _pumpUntilWallpaperDecoded(tester);
-            expect(tester.takeException(), isNull);
-            await _saveCupertinoPreview(
-              tester,
-              '$prefix-settings-content',
-              directory: roomPreviewDirectory,
-            );
-            await tester.pumpWidget(const SizedBox.shrink());
-            settingsRouter.dispose();
-
-            tester.view.physicalSize = const Size(320, 720);
-            final largeTextRouter = createAppRouter(AppRoutes.home);
-            await tester.pumpWidget(
-              _buildPreviewApp(
-                largeTextRouter,
-                brightness,
-                previewSkinId,
-                uiStyle: style,
-                localeCode: 'zh',
-                previewTextScale: 2,
-                showContentBackground: true,
-              ),
-            );
-            await tester.pumpAndSettle();
-            await _pumpUntilWallpaperDecoded(tester);
-            for (final page in ['home', 'settings']) {
-              if (page == 'settings') {
-                largeTextRouter.push(
-                  AppRoutes.settingsSectionLocation('appearance'),
-                );
-                await tester.pumpAndSettle();
-              }
-              expect(tester.takeException(), isNull);
-              await _saveCupertinoPreview(
-                tester,
-                '$prefix-$page-large-text',
-                directory: roomPreviewDirectory,
-              );
-            }
-            await tester.pumpWidget(const SizedBox.shrink());
-            largeTextRouter.dispose();
-
-            tester.view.physicalSize = const Size(1280, 800);
-            tester.view.padding = FakeViewPadding.zero;
-            tester.view.viewPadding = FakeViewPadding.zero;
-            final wideRouter = createAppRouter(AppRoutes.home);
-            await tester.pumpWidget(
-              _buildPreviewApp(
-                wideRouter,
-                brightness,
-                previewSkinId,
-                uiStyle: style,
-                localeCode: 'zh',
-              ),
-            );
-            await tester.pumpAndSettle();
-            await _pumpUntilWallpaperDecoded(tester);
-            expect(tester.takeException(), isNull);
-            await _saveCupertinoPreview(
-              tester,
-              '$prefix-home-wide',
-              directory: roomPreviewDirectory,
-            );
-            await tester.pumpWidget(const SizedBox.shrink());
-            wideRouter.dispose();
-          }
-        }
-      },
-      skip: !const bool.hasEnvironment('SKIN_SCENE_PREVIEW_DIR'),
-    );
-  }
-  testWidgets(
-    'wide home keeps bottom navigation and full width music',
-    (tester) async {
-      useRasterTolerantGoldens();
-      await tester.runAsync(_loadPreviewFonts);
+    testWidgets('export immersive skin scenes for $previewSkinId', (
+      tester,
+    ) async {
+      await tester.runAsync(() => _loadPreviewFonts(useSystemCjk: true));
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(1280, 800);
       addTearDown(tester.view.reset);
-      final router = createAppRouter(AppRoutes.home);
-      await tester.pumpWidget(
-        _buildPreviewApp(
-          router,
-          Brightness.light,
-          AppSkinRegistry.classicId,
-          platform: TargetPlatform.macOS,
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(NavigationRail), findsNothing);
-      expect(find.byType(NavigationBar), findsOneWidget);
-      expect(find.byKey(const ValueKey('desktop-queue')), findsNothing);
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byKey(_previewKey),
-        matchesGoldenFile('goldens/desktop_home.png'),
-      );
-      await tester.pumpWidget(const SizedBox.shrink());
-      router.dispose();
-    },
-    skip: Platform.isLinux,
-  );
+      for (final style in AppUiStyle.values) {
+        for (final brightness in Brightness.values) {
+          tester.view.physicalSize = const Size(390, 844);
+          tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+          tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+          final router = createAppRouter(AppRoutes.home);
+          await tester.pumpWidget(
+            _buildPreviewApp(
+              router,
+              brightness,
+              previewSkinId,
+              uiStyle: style,
+              localeCode: 'zh',
+            ),
+          );
+          await tester.pumpAndSettle();
+          await _pumpUntilWallpaperDecoded(tester);
+          final prefix = '${style.name}-${brightness.name}';
+          for (final page in ['home', 'playlist', 'settings']) {
+            if (page == 'playlist') {
+              router.push(
+                '${AppRoutes.recommendSongList}?id=preview&platform=platform-1',
+              );
+            } else if (page == 'settings') {
+              router.push(AppRoutes.settingsSectionLocation('appearance'));
+            }
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            await _saveCupertinoPreview(
+              tester,
+              '$prefix-$page',
+              directory: roomPreviewDirectory,
+            );
+          }
+          // 重新挂载预览 scope，让主题与配置都使用开启内容底色的状态。
+          await tester.pumpWidget(const SizedBox.shrink());
+          router.dispose();
+          final settingsRouter = createAppRouter(
+            AppRoutes.settingsSectionLocation('appearance'),
+          );
+          await tester.pumpWidget(
+            _buildPreviewApp(
+              settingsRouter,
+              brightness,
+              previewSkinId,
+              uiStyle: style,
+              showContentBackground: true,
+              localeCode: 'zh',
+            ),
+          );
+          await tester.pumpAndSettle();
+          await _pumpUntilWallpaperDecoded(tester);
+          expect(tester.takeException(), isNull);
+          await _saveCupertinoPreview(
+            tester,
+            '$prefix-settings-content',
+            directory: roomPreviewDirectory,
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+          settingsRouter.dispose();
+
+          tester.view.physicalSize = const Size(320, 720);
+          final largeTextRouter = createAppRouter(AppRoutes.home);
+          await tester.pumpWidget(
+            _buildPreviewApp(
+              largeTextRouter,
+              brightness,
+              previewSkinId,
+              uiStyle: style,
+              localeCode: 'zh',
+              previewTextScale: 2,
+              showContentBackground: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+          await _pumpUntilWallpaperDecoded(tester);
+          for (final page in ['home', 'settings']) {
+            if (page == 'settings') {
+              largeTextRouter.push(
+                AppRoutes.settingsSectionLocation('appearance'),
+              );
+              await tester.pumpAndSettle();
+            }
+            expect(tester.takeException(), isNull);
+            await _saveCupertinoPreview(
+              tester,
+              '$prefix-$page-large-text',
+              directory: roomPreviewDirectory,
+            );
+          }
+          await tester.pumpWidget(const SizedBox.shrink());
+          largeTextRouter.dispose();
+
+          tester.view.physicalSize = const Size(1280, 800);
+          tester.view.padding = FakeViewPadding.zero;
+          tester.view.viewPadding = FakeViewPadding.zero;
+          final wideRouter = createAppRouter(AppRoutes.home);
+          await tester.pumpWidget(
+            _buildPreviewApp(
+              wideRouter,
+              brightness,
+              previewSkinId,
+              uiStyle: style,
+              localeCode: 'zh',
+            ),
+          );
+          await tester.pumpAndSettle();
+          await _pumpUntilWallpaperDecoded(tester);
+          expect(tester.takeException(), isNull);
+          await _saveCupertinoPreview(
+            tester,
+            '$prefix-home-wide',
+            directory: roomPreviewDirectory,
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+          wideRouter.dispose();
+        }
+      }
+    }, skip: !const bool.hasEnvironment('SKIN_SCENE_PREVIEW_DIR'));
+  }
+  testWidgets('wide home keeps bottom navigation and full width music', (
+    tester,
+  ) async {
+    useRasterTolerantGoldens();
+    await tester.runAsync(_loadPreviewFonts);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.reset);
+    final router = createAppRouter(AppRoutes.home);
+    await tester.pumpWidget(
+      _buildPreviewApp(
+        router,
+        Brightness.light,
+        AppSkinRegistry.classicId,
+        platform: TargetPlatform.macOS,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-queue')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byKey(_previewKey),
+      matchesGoldenFile('goldens/desktop_home.png'),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    router.dispose();
+  }, skip: Platform.isLinux);
 
   const previewCases =
       <
@@ -714,42 +703,40 @@ void main() {
       ];
 
   for (final previewCase in previewCases) {
-    testWidgets(
-      '${previewCase.name} previews match the real home scene',
-      (tester) async {
-        useRasterTolerantGoldens();
-        await tester.runAsync(_loadPreviewFonts);
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = _previewSize;
-        addTearDown(tester.view.resetDevicePixelRatio);
-        addTearDown(tester.view.resetPhysicalSize);
+    testWidgets('${previewCase.name} previews match the real home scene', (
+      tester,
+    ) async {
+      useRasterTolerantGoldens();
+      await tester.runAsync(_loadPreviewFonts);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = _previewSize;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
 
-        for (final brightness in Brightness.values) {
-          final router = createAppRouter(AppRoutes.home);
-          await tester.pumpWidget(
-            _buildPreviewApp(router, brightness, previewCase.skinId),
-          );
-          await tester.pumpAndSettle();
-          if (previewCase.hasWallpaper) {
-            await _pumpUntilWallpaperDecoded(tester);
-          }
-          expect(find.text('推荐'), findsOneWidget);
-          expect(find.text('浏览'), findsOneWidget);
-
-          await expectLater(
-            find.byKey(_previewKey),
-            matchesGoldenFile(
-              '../../../assets/skins/${previewCase.assetDirectory}/'
-              'preview_${brightness.name}.png',
-            ),
-          );
-
-          await tester.pumpWidget(const SizedBox.shrink());
-          router.dispose();
+      for (final brightness in Brightness.values) {
+        final router = createAppRouter(AppRoutes.home);
+        await tester.pumpWidget(
+          _buildPreviewApp(router, brightness, previewCase.skinId),
+        );
+        await tester.pumpAndSettle();
+        if (previewCase.hasWallpaper) {
+          await _pumpUntilWallpaperDecoded(tester);
         }
-      },
-      skip: Platform.isLinux,
-    );
+        expect(find.text('推荐'), findsOneWidget);
+        expect(find.text('浏览'), findsOneWidget);
+
+        await expectLater(
+          find.byKey(_previewKey),
+          matchesGoldenFile(
+            '../../../assets/skins/${previewCase.assetDirectory}/'
+            'preview_${brightness.name}.png',
+          ),
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        router.dispose();
+      }
+    }, skip: Platform.isLinux);
     if (previewCase.hasWallpaper) {
       testWidgets('${previewCase.name} content surfaces render in both styles', (
         tester,

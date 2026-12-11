@@ -1012,48 +1012,46 @@ void main() {
     );
   }
 
-  testWidgets(
-    'player boundary footer and open options visual evidence',
-    (tester) async {
-      useRasterTolerantGoldens();
-      await _loadFonts(tester);
-      tester.view.physicalSize = const Size(390, 740);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        _app(playerBoundary: true, golden: true, store: _Store()),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('词'));
-      await tester.pumpAndSettle();
-      expect(find.text('搜索歌词'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byKey(const ValueKey('route-golden')),
-        matchesGoldenFile('goldens/lyric_options_light.png'),
-      );
-      await tester.tap(find.text('歌词大小'));
-      await tester.pumpAndSettle();
-      await expectLater(
-        find.byKey(const ValueKey('route-golden')),
-        matchesGoldenFile('goldens/lyric_size_light.png'),
-      );
-      await tester.pumpWidget(const SizedBox.shrink());
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-      tester.view.physicalSize = const Size(800, 640);
-      await tester.pumpWidget(_app(golden: true));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('lyric-play-control')), findsOneWidget);
-      await expectLater(
-        find.byKey(const ValueKey('route-golden')),
-        matchesGoldenFile('goldens/full_lyric_controls_desktop.png'),
-      );
-      debugDefaultTargetPlatformOverride = null;
-    },
-    skip: !Platform.isMacOS,
-  );
+  testWidgets('player boundary footer and open options visual evidence', (
+    tester,
+  ) async {
+    useRasterTolerantGoldens();
+    await _loadFonts(tester);
+    tester.view.physicalSize = const Size(390, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      _app(playerBoundary: true, golden: true, store: _Store()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('词'));
+    await tester.pumpAndSettle();
+    expect(find.text('搜索歌词'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byKey(const ValueKey('route-golden')),
+      matchesGoldenFile('goldens/lyric_options_light.png'),
+    );
+    await tester.tap(find.text('歌词大小'));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byKey(const ValueKey('route-golden')),
+      matchesGoldenFile('goldens/lyric_size_light.png'),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    tester.view.physicalSize = const Size(800, 640);
+    await tester.pumpWidget(_app(golden: true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('lyric-play-control')), findsOneWidget);
+    await expectLater(
+      find.byKey(const ValueKey('route-golden')),
+      matchesGoldenFile('goldens/full_lyric_controls_desktop.png'),
+    );
+    debugDefaultTargetPlatformOverride = null;
+  }, skip: !Platform.isMacOS);
 
   testWidgets('full lyric controls reproducible portrait golden', (
     tester,

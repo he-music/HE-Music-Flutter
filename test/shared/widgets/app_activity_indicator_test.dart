@@ -7,46 +7,44 @@ import 'package:he_music_flutter/shared/widgets/app_activity_indicator.dart';
 
 void main() {
   for (final style in AppUiStyle.values) {
-    testWidgets(
-      '$style waiting feedback preserves size, color and semantics',
-      (tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(extensions: [AppUiTheme(style: style)]),
-            home: const Center(
-              child: AppActivityIndicator(
-                size: 18,
-                strokeWidth: 1.5,
-                color: Colors.white,
-                semanticsLabel: 'Preparing track',
-              ),
+    testWidgets('$style waiting feedback preserves size, color and semantics', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: [AppUiTheme(style: style)]),
+          home: const Center(
+            child: AppActivityIndicator(
+              size: 18,
+              strokeWidth: 1.5,
+              color: Colors.white,
+              semanticsLabel: 'Preparing track',
             ),
           ),
-        );
+        ),
+      );
 
-        expect(
-          tester.getSize(find.byType(AppActivityIndicator)),
-          const Size(18, 18),
+      expect(
+        tester.getSize(find.byType(AppActivityIndicator)),
+        const Size(18, 18),
+      );
+      expect(find.bySemanticsLabel('Preparing track'), findsOneWidget);
+      if (style == AppUiStyle.cupertino) {
+        final spinner = tester.widget<CupertinoActivityIndicator>(
+          find.byType(CupertinoActivityIndicator),
         );
-        expect(find.bySemanticsLabel('Preparing track'), findsOneWidget);
-        if (style == AppUiStyle.cupertino) {
-          final spinner = tester.widget<CupertinoActivityIndicator>(
-            find.byType(CupertinoActivityIndicator),
-          );
-          expect(spinner.radius, 9);
-          expect(spinner.color, Colors.white);
-          expect(find.byType(CircularProgressIndicator), findsNothing);
-        } else {
-          final spinner = tester.widget<CircularProgressIndicator>(
-            find.byType(CircularProgressIndicator),
-          );
-          expect(spinner.strokeWidth, 1.5);
-          expect(spinner.color, Colors.white);
-          expect(find.byType(CupertinoActivityIndicator), findsNothing);
-        }
-      },
-      semanticsEnabled: true,
-    );
+        expect(spinner.radius, 9);
+        expect(spinner.color, Colors.white);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+      } else {
+        final spinner = tester.widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
+        );
+        expect(spinner.strokeWidth, 1.5);
+        expect(spinner.color, Colors.white);
+        expect(find.byType(CupertinoActivityIndicator), findsNothing);
+      }
+    }, semanticsEnabled: true);
 
     testWidgets('$style waiting feedback follows live system reduced motion', (
       tester,

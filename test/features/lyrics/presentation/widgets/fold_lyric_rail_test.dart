@@ -303,49 +303,45 @@ void main() {
     });
   });
 
-  testWidgets(
-    'export fold motion preview',
-    (tester) async {
+  testWidgets('export fold motion preview', (tester) async {
+    await tester.runAsync(() async {
+      await (FontLoader('FoldPreview')..addFont(
+            File(
+              'test/assets/fonts/Roboto-Regular.ttf',
+            ).readAsBytes().then(ByteData.sublistView),
+          ))
+          .load();
+      await (FontLoader('FoldCjk')..addFont(
+            File(
+              'test/assets/fonts/DroidSansFallback-PreviewSubset.ttf',
+            ).readAsBytes().then(ByteData.sublistView),
+          ))
+          .load();
+      await Directory('build/fold-preview').create(recursive: true);
+    });
+    await tester.pumpWidget(_app(background: const Color(0xff171b24)));
+    _time(tester, 11900);
+    await tester.pump();
+    for (var frame = 0; frame < 75; frame++) {
+      if (frame == 15) _time(tester, 12000);
+      if (frame > 15) _time(tester, 12000 + (frame - 15) * 33);
+      await tester.pump(const Duration(milliseconds: 33));
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const ValueKey('fold-capture')),
+      );
       await tester.runAsync(() async {
-        await (FontLoader('FoldPreview')..addFont(
-              File(
-                'test/assets/fonts/Roboto-Regular.ttf',
-              ).readAsBytes().then(ByteData.sublistView),
-            ))
-            .load();
-        await (FontLoader('FoldCjk')..addFont(
-              File(
-                'test/assets/fonts/DroidSansFallback-PreviewSubset.ttf',
-              ).readAsBytes().then(ByteData.sublistView),
-            ))
-            .load();
-        await Directory('build/fold-preview').create(recursive: true);
+        final image = await boundary.toImage();
+        try {
+          final bytes = (await image.toByteData(
+            format: ui.ImageByteFormat.png,
+          ))!;
+          await File(
+            'build/fold-preview/frame-${frame.toString().padLeft(3, '0')}.png',
+          ).writeAsBytes(bytes.buffer.asUint8List());
+        } finally {
+          image.dispose();
+        }
       });
-      await tester.pumpWidget(_app(background: const Color(0xff171b24)));
-      _time(tester, 11900);
-      await tester.pump();
-      for (var frame = 0; frame < 75; frame++) {
-        if (frame == 15) _time(tester, 12000);
-        if (frame > 15) _time(tester, 12000 + (frame - 15) * 33);
-        await tester.pump(const Duration(milliseconds: 33));
-        final boundary = tester.renderObject<RenderRepaintBoundary>(
-          find.byKey(const ValueKey('fold-capture')),
-        );
-        await tester.runAsync(() async {
-          final image = await boundary.toImage();
-          try {
-            final bytes = (await image.toByteData(
-              format: ui.ImageByteFormat.png,
-            ))!;
-            await File(
-              'build/fold-preview/frame-${frame.toString().padLeft(3, '0')}.png',
-            ).writeAsBytes(bytes.buffer.asUint8List());
-          } finally {
-            image.dispose();
-          }
-        });
-      }
-    },
-    skip: !const bool.fromEnvironment('EXPORT_FOLD_PREVIEW'),
-  );
+    }
+  }, skip: !const bool.fromEnvironment('EXPORT_FOLD_PREVIEW'));
 }

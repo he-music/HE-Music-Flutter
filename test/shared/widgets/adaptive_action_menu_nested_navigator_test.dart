@@ -35,42 +35,40 @@ void main() {
     );
   }
 
-  testWidgets(
-    'long menu can select last action above root bottom chrome',
-    (tester) async {
-      tester.view.physicalSize = const Size(500, 400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      int? selected;
-      await tester.pumpWidget(
-        _nestedMenuApp(
-          count: 30,
-          usePointerPosition: true,
-          onSelected: (v) => selected = v,
-        ),
-      );
-      await tester.tap(find.byKey(const Key('trigger')));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Nested action 29'),
-        180,
-        scrollable: find.byType(Scrollable),
-      );
-      await tester.pumpAndSettle();
-      final lastAction = find.text('Nested action 29');
-      final chromeRect = tester.getRect(find.byKey(const Key('bottom-chrome')));
-      expect(tester.getCenter(lastAction).dy, greaterThan(chromeRect.top));
-      expect(lastAction.hitTestable(), findsOneWidget);
-      await tester.tap(lastAction);
-      await tester.pumpAndSettle();
-      expect(selected, 29);
-      expect(find.byType(PopupMenuItem<int>), findsNothing);
-      expect(find.byKey(const Key('bottom-chrome')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
+  testWidgets('long menu can select last action above root bottom chrome', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(500, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    int? selected;
+    await tester.pumpWidget(
+      _nestedMenuApp(
+        count: 30,
+        usePointerPosition: true,
+        onSelected: (v) => selected = v,
+      ),
+    );
+    await tester.tap(find.byKey(const Key('trigger')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Nested action 29'),
+      180,
+      scrollable: find.byType(Scrollable),
+    );
+    await tester.pumpAndSettle();
+    final lastAction = find.text('Nested action 29');
+    final chromeRect = tester.getRect(find.byKey(const Key('bottom-chrome')));
+    expect(tester.getCenter(lastAction).dy, greaterThan(chromeRect.top));
+    expect(lastAction.hitTestable(), findsOneWidget);
+    await tester.tap(lastAction);
+    await tester.pumpAndSettle();
+    expect(selected, 29);
+    expect(find.byType(PopupMenuItem<int>), findsNothing);
+    expect(find.byKey(const Key('bottom-chrome')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }
 
 Widget _nestedMenuApp({
