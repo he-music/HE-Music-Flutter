@@ -16,11 +16,13 @@ import '../../../../shared/constants/layout_tokens.dart';
 import '../../../../shared/widgets/app_content_width.dart';
 
 import '../../../../app/config/app_config_controller.dart';
+import '../../../../core/device/app_restart.dart';
 import '../../../../app/config/app_ui_style.dart';
 import '../../../../app/config/app_config_state.dart';
 import '../../../../app/config/app_lyric_highlight_color.dart';
 import '../../../../app/config/app_lyric_highlight_mode.dart';
 import '../../../../app/config/app_online_audio_quality.dart';
+import '../../../../app/config/app_playback_engine.dart';
 import '../../../../app/config/app_theme_accent.dart';
 import '../../../../app/config/app_theme_mode.dart';
 import '../../../../app/i18n/app_i18n.dart';
@@ -651,6 +653,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         onChanged: ref.read(appConfigProvider.notifier).setEnableReplayGain,
         highlighted: _highlightedItemId == item.id,
       ),
+      SettingsItemIds.playbackEngine => _buildPlaybackEngineTile(item, config),
       SettingsItemIds.wifiOnlineAudioQuality => SettingsSelectTile(
         icon: item.icon,
         iconRole: settingsItemIconRole(item.id),
@@ -867,6 +870,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   bool _isItemVisible(String itemId, AppConfigState config) {
+    if (itemId == SettingsItemIds.playbackEngine) {
+      return AppPlaybackEngine.canChoose(
+        platform: defaultTargetPlatform,
+        isWeb: kIsWeb,
+      );
+    }
     if (SettingsItemIds.audioCacheItems.contains(itemId)) {
       return ref.read(audioCacheRuntimeProvider)?.capabilityEnabled ?? false;
     }
@@ -1224,6 +1233,94 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ref.read(appConfigProvider.notifier).setLocaleCode(value);
       },
     );
+  }
+
+  Widget _buildPlaybackEngineTile(
+    SettingsItemNode item,
+    AppConfigState config,
+  ) {
+    final activeEngine = ref.watch(activePlaybackEngineProvider);
+    final selectedEngine = config.playbackEngine;
+    String engineLabel(AppPlaybackEngine engine) =>
+        AppI18n.t(config, 'settings.playback_engine.${engine.name}');
+    return SettingsSelectTile(
+      icon: item.icon,
+      iconRole: settingsItemIconRole(item.id),
+      title: AppI18n.t(config, item.titleKey),
+      subtitle: activeEngine == selectedEngine
+          ? null
+          : AppI18n.t(
+              config,
+              'settings.playback_engine.pending',
+            ).replaceAll('{engine}', engineLabel(activeEngine)),
+      trailingText: engineLabel(selectedEngine),
+      highlighted: _highlightedItemId == item.id,
+      onTap: () => showSettingsSingleChoiceSheet<AppPlaybackEngine>(
+        context: context,
+        title: AppI18n.t(config, item.titleKey),
+        currentValue: selectedEngine,
+        options: [
+          for (final engine in AppPlaybackEngine.values)
+            SettingsChoiceOption(
+              value: engine,
+              title: engineLabel(engine),
+              subtitle: AppI18n.t(
+                config,
+                'settings.playback_engine.${engine.name}.desc',
+              ),
+            ),
+        ],
+        onSelected: (engine) => unawaited(_selectPlaybackEngine(engine)),
+      ),
+    );
+  }
+
+  Future<void> _selectPlaybackEngine(AppPlaybackEngine engine) async {
+    try {
+      await ref
+          .read(appConfigProvider.notifier)
+          .setPlaybackEnginePreference(engine);
+    } catch (_) {
+      if (mounted) {
+        AppMessageService.showError(
+          AppI18n.t(
+            ref.read(appConfigProvider),
+            'settings.playback_engine.save_failed',
+          ),
+        );
+      }
+      return;
+    }
+    if (!mounted || ref.read(activePlaybackEngineProvider) == engine) return;
+
+    final config = ref.read(appConfigProvider);
+    if (config.playbackEngine != engine) return;
+    final canRestart = AppRestart.isSupported;
+    String t(String key) => AppI18n.t(config, 'settings.playback_engine.$key');
+    final restart = await showAppDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppAlertDialog(
+        title: Text(t('restart.title')),
+        content: Text(t(canRestart ? 'restart.message' : 'restart.manual')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(t(canRestart ? 'restart.later' : 'restart.dismiss')),
+          ),
+          if (canRestart)
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(t('restart.now')),
+            ),
+        ],
+      ),
+    );
+    if (restart != true || !mounted) return;
+    try {
+      await AppRestart.restart();
+    } catch (_) {
+      if (mounted) AppMessageService.showError(t('restart.failed'));
+    }
   }
 
   Future<void> _openOnlineAudioQualitySheet({

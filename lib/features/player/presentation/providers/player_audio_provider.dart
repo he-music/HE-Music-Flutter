@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/config/app_config_controller.dart';
@@ -90,7 +91,23 @@ final audioPlayerPortProvider = Provider<AudioPlayerPort>((ref) {
   return adapter;
 });
 
+final locallyDecryptingTrackProvider =
+    StreamProvider.autoDispose<({String id, String? platform})?>((ref) {
+      return switch (ref.watch(audioPlayerPortProvider)) {
+        AudioHandlerPlayerAdapter adapter =>
+          adapter.locallyDecryptingTrackStream,
+        _ => Stream.value(null),
+      };
+    });
+
+final realtimeSpectrumSupportedProvider = Provider<bool>((ref) {
+  return ref
+      .watch(activePlaybackEngineProvider)
+      .supportsRealtimeSpectrum(platform: defaultTargetPlatform, isWeb: kIsWeb);
+});
+
 final audioSpectrumPortProvider = Provider<AudioSpectrumPort?>((ref) {
+  if (!ref.watch(realtimeSpectrumSupportedProvider)) return null;
   final player = ref.watch(audioPlayerPortProvider);
   return switch (player) {
     AudioSpectrumPort spectrumPort => spectrumPort,

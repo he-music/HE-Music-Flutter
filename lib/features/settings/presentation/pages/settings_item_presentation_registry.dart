@@ -188,6 +188,7 @@ AppSkinIconRole settingsItemIconRole(String itemId) {
     SettingsItemIds.contentBackground => AppSkinIconRole.settingsSkin,
     SettingsItemIds.monochrome => AppSkinIconRole.settingsMonochrome,
     SettingsItemIds.replayGain ||
+    SettingsItemIds.playbackEngine ||
     SettingsItemIds.wifiOnlineAudioQuality ||
     SettingsItemIds.cellularOnlineAudioQuality =>
       AppSkinIconRole.settingsAudioQuality,

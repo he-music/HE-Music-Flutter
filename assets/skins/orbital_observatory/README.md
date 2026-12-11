@@ -83,8 +83,8 @@ Rive 生成器可通过 `RIVE_GENERATOR_DIR` 指向已有安装。可编辑的�
 | 最终源图集 | `c69257bfb1756661d52951b555fa58d6b6e89a138fa8d49dc702bc00877458c6` |
 | wallpaper_light.jpg | `1dc94da402960b05dbd84a134588d95bd3193708856ae06f3217704c362be592` |
 | wallpaper_dark.jpg | `018d2bae7f23e25d0034974f105b529e94e62fa3ab14e87acf9657d0aedaa762` |
-| preview_light.png | `4ea90420da86954ad9ed0c795ac8d5a19ef49855f37b7ef6843810c8e8dc4e0b` |
-| preview_dark.png | `e88da910ddab1df39a9b2d19f3c7645079c49678bcef741915544f527680e93b` |
+| preview_light.png | `8c7015e77d840e9ba97e298f04861bcf47a094863cb8538fb7602a7a06aa7073` |
+| preview_dark.png | `023a19980bddcec9300bc41ea2186c1a87c97bf073fa1b50f949bf276a05591c` |
 | ambient.riv | `b4f4cbbc81a6ac84886bc39359f5b3981e2b85cd404b62fc64257f6423bb670e` |
 | icons/download.svg | `f8d6ccb05092d8599088e3d4e7af4f40852fa8275c03e1627869e4fe71263bf1` |
 | icons/heart.svg | `663c094db51270aaab2a6c5cfd6e70ba32fd299bb3226ae1f01a9510246f1692` |

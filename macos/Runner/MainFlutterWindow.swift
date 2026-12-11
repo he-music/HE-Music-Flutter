@@ -3,6 +3,8 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   private var audioCacheCapacityChannel: FlutterMethodChannel?
+  private var restartChannel: FlutterMethodChannel?
+  private var restartInProgress = false
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
@@ -11,6 +13,46 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+
+    let restartChannel = FlutterMethodChannel(
+      name: "com.hemusic/app_restart",
+      binaryMessenger: flutterViewController.engine.binaryMessenger)
+    self.restartChannel = restartChannel
+    restartChannel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "restart" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let self, !self.restartInProgress else {
+        result(FlutterError(code: "restart_unavailable", message: nil, details: nil))
+        return
+      }
+      self.restartInProgress = true
+      // Launch Services enforces single-instance mode. Reopen only after this
+      // process exits, so the new engine loads without overlapping players.
+      let relaunch = Process()
+      relaunch.executableURL = URL(fileURLWithPath: "/bin/sh")
+      relaunch.arguments = [
+        "-c", #"""
+        tries=0
+        while kill -0 "$1" 2>/dev/null; do
+          [ "$tries" -lt 150 ] || exit 1
+          tries=$((tries + 1))
+          sleep 0.1
+        done
+        exec /usr/bin/open "$2"
+        """#,
+        "relaunch", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath,
+      ]
+      do {
+        try relaunch.run()
+        result(nil)
+        NSApp.terminate(nil)
+      } catch {
+        self.restartInProgress = false
+        result(FlutterError(code: "restart_failed", message: error.localizedDescription, details: nil))
+      }
+    }
 
     let capacityChannel = FlutterMethodChannel(
       name: "com.hemusic/audio_cache_capacity",

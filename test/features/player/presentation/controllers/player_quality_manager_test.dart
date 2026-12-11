@@ -169,6 +169,97 @@ void main() {
       });
     });
 
+    group('resolveCommittedQualityName', () {
+      const galaxy = LinkInfo(
+        name: 'galaxy',
+        quality: 4500,
+        format: 'mflac',
+        size: '25.9 MB',
+        url: '',
+      );
+      const flac = LinkInfo(
+        name: 'lossless',
+        quality: 4500,
+        format: 'flac',
+        size: '',
+        url: '',
+      );
+      const resolved = PlayerTrack(
+        id: 's1',
+        title: 'Song',
+        platform: 'kuwo',
+        format: 'flac',
+        bitrate: 4500,
+      );
+
+      test('keeps galaxy selected when the resolver returns FLAC', () {
+        final track = resolved.copyWith(links: [galaxy, _link320]);
+        expect(
+          manager.resolveCommittedQualityName(
+            track: track,
+            availableQualities: manager.resolveAvailableQualities(track),
+          ),
+          'galaxy',
+        );
+      });
+
+      test('prefers an exact format match over an mflac alias', () {
+        final track = resolved.copyWith(links: [flac, galaxy]);
+        expect(
+          manager.resolveCommittedQualityName(
+            track: track,
+            availableQualities: manager.resolveAvailableQualities(track),
+          ),
+          'lossless',
+        );
+      });
+
+      const aac = LinkInfo(
+        name: '48aac',
+        quality: 48,
+        format: 'aac',
+        size: '1.4 MB',
+        url: '',
+      );
+      const m4a = LinkInfo(
+        name: '48m4a',
+        quality: 48,
+        format: 'm4a',
+        size: '',
+        url: '',
+      );
+
+      test('keeps 48aac selected when the resolver returns M4A', () {
+        final track = resolved.copyWith(
+          format: 'm4a',
+          bitrate: 48,
+          links: [aac, _link320],
+        );
+        expect(
+          manager.resolveCommittedQualityName(
+            track: track,
+            availableQualities: manager.resolveAvailableQualities(track),
+          ),
+          '48aac',
+        );
+      });
+
+      test('prefers an exact M4A option over an AAC alias', () {
+        final track = resolved.copyWith(
+          format: 'm4a',
+          bitrate: 48,
+          links: [m4a, aac],
+        );
+        expect(
+          manager.resolveCommittedQualityName(
+            track: track,
+            availableQualities: manager.resolveAvailableQualities(track),
+          ),
+          '48m4a',
+        );
+      });
+    });
+
     group('resolveSelectedQualityName', () {
       test('空列表返回 null', () {
         final result = manager.resolveSelectedQualityName(

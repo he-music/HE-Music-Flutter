@@ -9,6 +9,7 @@ import 'app_lyric_font_preset.dart';
 import 'app_lyric_highlight_color.dart';
 import 'app_lyric_highlight_mode.dart';
 import 'app_online_audio_quality.dart';
+import 'app_playback_engine.dart';
 import 'app_theme_accent.dart';
 import 'app_theme_mode.dart';
 import '../theme/player/app_player_style_registry.dart';
@@ -27,6 +28,7 @@ class AppConfigState {
     required this.showContentBackground,
     required this.isMonochrome,
     required this.localeCode,
+    this.playbackEnginePreference,
     required this.wifiOnlineAudioQualityPreference,
     required this.cellularOnlineAudioQualityPreference,
     required this.autoCheckUpdates,
@@ -68,6 +70,14 @@ class AppConfigState {
   final bool showContentBackground;
   final bool isMonochrome;
   final String localeCode;
+  final AppPlaybackEngine? playbackEnginePreference;
+
+  AppPlaybackEngine get playbackEngine => AppPlaybackEngine.resolve(
+    playbackEnginePreference,
+    platform: defaultTargetPlatform,
+    isWeb: kIsWeb,
+  );
+
   final AppOnlineAudioQuality wifiOnlineAudioQualityPreference;
   final AppOnlineAudioQuality cellularOnlineAudioQualityPreference;
   final bool autoCheckUpdates;
@@ -120,6 +130,8 @@ class AppConfigState {
     bool? showContentBackground,
     bool? isMonochrome,
     String? localeCode,
+    AppPlaybackEngine? playbackEnginePreference,
+    bool clearPlaybackEnginePreference = false,
     AppOnlineAudioQuality? wifiOnlineAudioQualityPreference,
     AppOnlineAudioQuality? cellularOnlineAudioQualityPreference,
     bool? autoCheckUpdates,
@@ -185,6 +197,9 @@ class AppConfigState {
           showContentBackground ?? this.showContentBackground,
       isMonochrome: isMonochrome ?? this.isMonochrome,
       localeCode: localeCode ?? this.localeCode,
+      playbackEnginePreference: clearPlaybackEnginePreference
+          ? null
+          : playbackEnginePreference ?? this.playbackEnginePreference,
       wifiOnlineAudioQualityPreference:
           wifiOnlineAudioQualityPreference ??
           this.wifiOnlineAudioQualityPreference,

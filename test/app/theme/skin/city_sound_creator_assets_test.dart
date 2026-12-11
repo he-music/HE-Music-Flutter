@@ -31,12 +31,12 @@ const _dark = _WallpaperContract(
 
 const _lightPreview = _PreviewContract(
   path: 'assets/skins/city_sound_creator/preview_light.png',
-  hash: '8a9de79674549c7239c4d04cb243d663ed834317df40cae9f670637e5dd4b459',
+  hash: '1673d00e21e38be45fc193b08315a82cf7e61957f88b84cda6675246b0839425',
 );
 
 const _darkPreview = _PreviewContract(
   path: 'assets/skins/city_sound_creator/preview_dark.png',
-  hash: '45e24b6abca8a1d364038fba29fe9b8ec38ec89a737782210d6371e75d06f30e',
+  hash: '1b3ae6746176d5f459f037ab3a4d069a57372b29f6f380b7d7845454c3866932',
 );
 
 const _iconDirectory = 'assets/skins/city_sound_creator/icons';

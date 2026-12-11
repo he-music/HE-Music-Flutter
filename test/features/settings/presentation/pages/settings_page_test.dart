@@ -13,9 +13,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:he_music_flutter/app/config/app_config_controller.dart';
+import 'package:he_music_flutter/app/config/app_config_data_source.dart';
 import 'package:he_music_flutter/app/config/app_ui_style.dart';
 import 'package:he_music_flutter/app/config/app_theme_mode.dart';
 import 'package:he_music_flutter/app/config/app_config_state.dart';
+import 'package:he_music_flutter/app/config/app_playback_engine.dart';
 import 'package:he_music_flutter/app/config/app_lyric_font_preset.dart';
 import 'package:he_music_flutter/app/config/app_lyric_highlight_color.dart';
 import 'package:he_music_flutter/app/config/app_lyric_highlight_mode.dart';
@@ -543,6 +545,121 @@ void main() {
     expect(find.text('逐字歌词'), findsOneWidget);
   });
 
+  testWidgets(
+    'engine can defer restart, revert, and restart after saving the choice',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final store = _EngineChoiceStore();
+      const channel = MethodChannel('com.hemusic/app_restart');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      var restartCalls = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'restart');
+        expect(store.savedEngine, AppPlaybackEngine.mpv);
+        restartCalls++;
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final container = _createContainer(
+        authToken: null,
+        localeCode: 'en',
+        configStore: store,
+      );
+      addTearDown(container.dispose);
+      tester.view.physicalSize = const Size(1170, 2532);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(_buildSettingsApp(container: container));
+      await tester.pump();
+
+      await tester.tap(find.text('Playback'));
+      await tester.pumpAndSettle();
+      final engineTile = find.text('Playback Engine');
+      final pending = find.text(
+        'Currently using Native. Fully quit and reopen the app to switch.',
+      );
+      final restartDialog = find.text('Restart to switch playback engines');
+      await tester.scrollUntilVisible(engineTile, 250);
+      await tester.pumpAndSettle();
+      expect(pending, findsNothing);
+      Future<void> select(String engine) async {
+        await tester.tap(engineTile);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(engine).last);
+        await tester.pumpAndSettle();
+      }
+
+      await select('MPV');
+      expect(restartDialog, findsOneWidget);
+      await tester.tap(find.text('Later'));
+      await tester.pumpAndSettle();
+      expect(restartCalls, 0);
+
+      expect(
+        container.read(appConfigProvider).playbackEngine,
+        AppPlaybackEngine.mpv,
+      );
+      expect(
+        container.read(activePlaybackEngineProvider),
+        AppPlaybackEngine.native,
+      );
+      expect(pending, findsOneWidget);
+
+      await select('Native');
+
+      expect(
+        container.read(appConfigProvider).playbackEngine,
+        AppPlaybackEngine.native,
+      );
+      expect(pending, findsNothing);
+      expect(restartDialog, findsNothing);
+
+      await select('MPV');
+      await tester.tap(find.text('Restart now'));
+      await tester.pumpAndSettle();
+      expect(restartCalls, 1);
+    },
+  );
+
+  testWidgets('iOS engine change explains how to restart manually', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final container = _createContainer(
+      authToken: null,
+      localeCode: 'en',
+      configStore: _EngineChoiceStore(),
+    );
+    addTearDown(container.dispose);
+    tester.view.physicalSize = const Size(1170, 2532);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(_buildSettingsApp(container: container));
+    await tester.pump();
+
+    await tester.tap(find.text('Playback'));
+    await tester.pumpAndSettle();
+    final engineTile = find.text('Playback Engine');
+    await tester.scrollUntilVisible(engineTile, 250);
+    await tester.pumpAndSettle();
+    await tester.tap(engineTile);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MPV'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Fully quit and reopen the app to apply the change.'),
+      findsOneWidget,
+    );
+    expect(find.text('Restart now'), findsNothing);
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(activePlaybackEngineProvider),
+      AppPlaybackEngine.native,
+    );
+  });
+
   testWidgets('playback settings keep separate Wi-Fi and cellular qualities', (
     tester,
   ) async {
@@ -709,48 +826,46 @@ void main() {
     (TargetPlatform.android, AppUiStyle.material),
     (TargetPlatform.iOS, AppUiStyle.cupertino),
   ]) {
-    testWidgets(
-      '$platform opens About and Updates from General on a phone',
-      (tester) async {
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(390, 844);
-        addTearDown(tester.view.reset);
-        final skin = AppSkinRegistry.withCustom(
-          AppThemeAccent.appleBlue,
-          null,
-        ).resolve(null);
+    testWidgets('$platform opens About and Updates from General on a phone', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      final skin = AppSkinRegistry.withCustom(
+        AppThemeAccent.appleBlue,
+        null,
+      ).resolve(null);
 
-        await tester.pumpWidget(
-          _buildSettingsApp(theme: AppTheme.light(skin, uiStyle: style)),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('通用'));
-        await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        _buildSettingsApp(theme: AppTheme.light(skin, uiStyle: style)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('通用'));
+      await tester.pumpAndSettle();
 
-        expect(find.byType(AboutPage), findsNothing);
-        expect(find.text('自动检查更新'), findsNothing);
-        await tester.tap(find.text('关于与更新'));
-        await tester.pumpAndSettle();
+      expect(find.byType(AboutPage), findsNothing);
+      expect(find.text('自动检查更新'), findsNothing);
+      await tester.tap(find.text('关于与更新'));
+      await tester.pumpAndSettle();
 
-        final version = tester.getRect(find.text('当前版本'));
-        final check = tester.getRect(find.text('检查更新'));
-        final autoCheck = tester.getRect(find.text('自动检查更新'));
-        final acceleration = tester.getRect(find.text('安装包下载加速'));
-        final history = tester.getRect(find.text('版本更新记录'));
-        expect(version.bottom, lessThan(check.top));
-        expect(check.bottom, lessThan(autoCheck.top));
-        expect(autoCheck.bottom, lessThan(acceleration.top));
-        expect(acceleration.bottom, lessThan(history.top));
-        expect(find.text('选择加速服务并管理服务列表'), findsOneWidget);
-        expect(find.byKey(const ValueKey('settings-sidebar')), findsNothing);
+      final version = tester.getRect(find.text('当前版本'));
+      final check = tester.getRect(find.text('检查更新'));
+      final autoCheck = tester.getRect(find.text('自动检查更新'));
+      final acceleration = tester.getRect(find.text('安装包下载加速'));
+      final history = tester.getRect(find.text('版本更新记录'));
+      expect(version.bottom, lessThan(check.top));
+      expect(check.bottom, lessThan(autoCheck.top));
+      expect(autoCheck.bottom, lessThan(acceleration.top));
+      expect(acceleration.bottom, lessThan(history.top));
+      expect(find.text('选择加速服务并管理服务列表'), findsOneWidget);
+      expect(find.byKey(const ValueKey('settings-sidebar')), findsNothing);
 
-        await tester.tap(find.byType(AppBackButton));
-        await tester.pumpAndSettle();
-        expect(find.byType(AboutPage), findsNothing);
-        expect(find.text('关于与更新'), findsOneWidget);
-      },
-      variant: TargetPlatformVariant({platform}),
-    );
+      await tester.tap(find.byType(AppBackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(AboutPage), findsNothing);
+      expect(find.text('关于与更新'), findsOneWidget);
+    }, variant: TargetPlatformVariant({platform}));
   }
 
   testWidgets('search opens About and scrolls to the auto-update switch', (
@@ -1284,9 +1399,12 @@ ProviderContainer _createContainer({
   required String? authToken,
   String skinId = AppSkinRegistry.classicId,
   String localeCode = 'zh',
+  AppConfigDataSource? configStore,
 }) {
   return ProviderContainer(
     overrides: [
+      if (configStore != null)
+        appConfigDataSourceProvider.overrideWithValue(configStore),
       appConfigProvider.overrideWith(
         () => _TestAppConfigController(
           authToken: authToken,
@@ -1297,6 +1415,15 @@ ProviderContainer _createContainer({
       onlineControllerProvider.overrideWith(_TestOnlineController.new),
     ],
   );
+}
+
+class _EngineChoiceStore extends AppConfigDataSource {
+  AppPlaybackEngine? savedEngine;
+
+  @override
+  Future<void> savePlaybackEnginePreference(AppPlaybackEngine engine) async {
+    savedEngine = engine;
+  }
 }
 
 class _TestAppConfigController extends AppConfigController {

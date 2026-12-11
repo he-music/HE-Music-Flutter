@@ -104,6 +104,12 @@ void main() {
         handler.mediaItem.value?.extras?.toString(),
         isNot(contains(parameters)),
       );
+      expect(await handler.locallyDecryptingTrackStream.first, (
+        id: 'song',
+        platform: 'qq',
+      ));
+      await handler.setQueueData([]);
+      expect(await handler.locallyDecryptingTrackStream.first, isNull);
     });
   }
   test('playing cached remote source can stop and switch queues', () async {
@@ -248,6 +254,40 @@ void main() {
       expect(handler.currentSourceNeedsReloadForTesting, isFalse);
     },
   );
+
+  test('refresh returning the same URL preserves the original error', () async {
+    final fixture = await _CacheFixture.create(
+      policy: const AudioCachePolicy(enabled: false),
+    );
+    addTearDown(fixture.dispose);
+    final network = _FakeNetworkStatusPort(NetworkConnectionType.wifi);
+    addTearDown(network.dispose);
+    final loadError = PlayerException(-1, 'original loading error', 0);
+    final loaded = <AudioSource>[];
+    var fetches = 0;
+    final handler = _handler(
+      fixture: fixture,
+      network: network,
+      loaded: loaded,
+      fetch: ({required songId, required platform, quality, format}) async {
+        fetches++;
+        return {'url': 'https://audio.invalid/same.mp3', 'format': 'mp3'};
+      },
+      setSource: (source, _) async {
+        loaded.add(source);
+        throw loadError;
+      },
+    );
+    addTearDown(handler.disposeHandler);
+    await _syncConfig(handler);
+
+    await expectLater(
+      handler.setQueueData([_track()]),
+      throwsA(same(loadError)),
+    );
+    expect(fetches, 2);
+    expect(loaded, hasLength(1));
+  });
 
   test(
     'precommit filesystem terminal behind PlayerException reloads same URL once',
@@ -745,6 +785,7 @@ void main() {
       );
       expect(handler.currentSourceRequiresNetworkForTesting, isFalse);
       expect(handler.currentCacheKeyForTesting, key);
+      expect(await handler.locallyDecryptingTrackStream.first, isNull);
 
       await handler.play();
       await handler.stop();

@@ -7,10 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:marquee/marquee.dart';
 
 import '../../../../app/config/app_config_controller.dart';
+import '../../../../app/config/app_playback_engine.dart';
 import '../../../../app/i18n/app_i18n.dart';
 import '../../../../app/theme/player/app_player_scene_palette.dart';
 import '../../../../app/theme/player/styles/cassette_player_palette.dart';
+import '../../domain/entities/player_track.dart';
 import '../../domain/entities/player_quality_option.dart';
+import '../providers/player_audio_provider.dart';
 import '../providers/player_providers.dart';
 
 enum PlayerTrackHeaderLayout { standard, mobileLandscape, cassetteLabel }
@@ -121,21 +124,28 @@ class PlayerTrackHeader extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(
             horizontal: mobileLandscapeContentInset,
           ),
-          child: _ArtistAction(
-            onTap: onOpenArtist,
-            child: _OverflowMarquee(
-              text: '$title - $artist',
-              style: titleStyle,
-              staticKey: const ValueKey<String>(
-                'player-landscape-track-static',
+          child: Row(
+            children: [
+              Expanded(
+                child: _ArtistAction(
+                  onTap: onOpenArtist,
+                  child: _OverflowMarquee(
+                    text: '$title - $artist',
+                    style: titleStyle,
+                    staticKey: const ValueKey<String>(
+                      'player-landscape-track-static',
+                    ),
+                    marqueeKey: const ValueKey<String>(
+                      'player-landscape-track-marquee',
+                    ),
+                    startAfter: const Duration(seconds: 5),
+                    pauseAfterRound: const Duration(seconds: 5),
+                    pauseAtStart: true,
+                  ),
+                ),
               ),
-              marqueeKey: const ValueKey<String>(
-                'player-landscape-track-marquee',
-              ),
-              startAfter: const Duration(seconds: 5),
-              pauseAfterRound: const Duration(seconds: 5),
-              pauseAtStart: true,
-            ),
+              if (track != null) _PlayerPlaybackBadges(track: track),
+            ],
           ),
         ),
       );
@@ -233,6 +243,11 @@ class PlayerTrackHeader extends ConsumerWidget {
                         color: palette.edge,
                       ),
                     ],
+                    if (showCassetteMetadataBadges && track != null)
+                      _PlayerPlaybackBadges(
+                        track: track,
+                        compactColor: palette.edge,
+                      ),
                   ],
                 ),
               ),
@@ -339,6 +354,7 @@ class PlayerTrackHeader extends ConsumerWidget {
                 const SizedBox(width: 8),
                 const _PlayerRadioModeIcon(),
               ],
+              if (track != null) _PlayerPlaybackBadges(track: track),
             ],
           ),
           const SizedBox(height: 8),
@@ -710,6 +726,87 @@ class _PlayerMetadataBadge extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PlayerPlaybackBadges extends ConsumerWidget {
+  const _PlayerPlaybackBadges({required this.track, this.compactColor});
+
+  final PlayerTrack track;
+  final Color? compactColor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isMpv =
+        ref.watch(activePlaybackEngineProvider) == AppPlaybackEngine.mpv;
+    final platform = track.platform?.trim();
+    final key = (id: track.id, platform: platform == '' ? null : platform);
+    final decryptsLocally = ref.watch(
+      locallyDecryptingTrackProvider.select((source) => source.value == key),
+    );
+    if (!isMpv && !decryptsLocally) return const SizedBox.shrink();
+
+    final localeCode = ref.watch(appConfigProvider.select((s) => s.localeCode));
+    final palette = PlayerScenePalette.maybeOf(context);
+    final compact = compactColor != null;
+    final foreground = compactColor ?? palette?.foreground ?? Colors.white;
+    final spacing = compact ? 4.0 : 6.0;
+
+    Widget badge(String labelKey, Widget child) {
+      return Tooltip(
+        message: AppI18n.tByLocaleCode(localeCode, labelKey),
+        child: compact
+            ? child
+            : DecoratedBox(
+                decoration: BoxDecoration(
+                  color:
+                      palette?.surfaceRaised.withValues(alpha: 0.42) ??
+                      Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 3,
+                  ),
+                  child: child,
+                ),
+              ),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsetsDirectional.only(start: spacing),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: spacing,
+        children: [
+          if (isMpv)
+            badge(
+              'player.badge.mpv',
+              compact
+                  ? Icon(Icons.code_rounded, color: foreground, size: 11)
+                  : Text(
+                      'MPV',
+                      style: TextStyle(
+                        color: foreground,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+            ),
+          if (decryptsLocally)
+            badge(
+              'player.badge.local_decryption',
+              Icon(
+                Icons.lock_open_rounded,
+                size: compact ? 11 : 13,
+                color: foreground,
+              ),
+            ),
+        ],
       ),
     );
   }

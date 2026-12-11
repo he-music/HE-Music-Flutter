@@ -17,6 +17,7 @@ import 'app_lyric_font_preset.dart';
 import 'app_lyric_highlight_color.dart';
 import 'app_lyric_highlight_mode.dart';
 import 'app_online_audio_quality.dart';
+import 'app_playback_engine.dart';
 import 'app_theme_accent.dart';
 import 'app_theme_mode.dart';
 import '../theme/player/app_player_style_registry.dart';
@@ -158,6 +159,19 @@ class AppConfigController extends Notifier<AppConfigState> {
   void setWifiOnlineAudioQualityPreference(AppOnlineAudioQuality quality) {
     _update(state.copyWith(wifiOnlineAudioQualityPreference: quality));
   }
+
+  Future<void> setPlaybackEnginePreference(AppPlaybackEngine engine) =>
+      _enqueuePersistence(() async {
+        if (!ref.mounted || state.playbackEnginePreference == engine) return;
+        await ref
+            .read(appConfigDataSourceProvider)
+            .savePlaybackEnginePreference(engine);
+        if (!ref.mounted) return;
+        _update(
+          state.copyWith(playbackEnginePreference: engine),
+          persist: false,
+        );
+      });
 
   void setCellularOnlineAudioQualityPreference(AppOnlineAudioQuality quality) {
     _update(state.copyWith(cellularOnlineAudioQualityPreference: quality));
@@ -393,6 +407,8 @@ class AppConfigController extends Notifier<AppConfigState> {
       showContentBackground: loaded.showContentBackground,
       isMonochrome: loaded.isMonochrome,
       localeCode: loaded.localeCode,
+      playbackEnginePreference: loaded.playbackEnginePreference,
+      clearPlaybackEnginePreference: loaded.playbackEnginePreference == null,
       wifiOnlineAudioQualityPreference: loaded.wifiOnlineAudioQualityPreference,
       cellularOnlineAudioQualityPreference:
           loaded.cellularOnlineAudioQualityPreference,
@@ -468,6 +484,12 @@ class AppConfigController extends Notifier<AppConfigState> {
 
 /// Bootstrap has already read persistence before constructing the audio service.
 final bootstrapAppConfigProvider = Provider<AppConfigState?>((ref) => null);
+
+/// An engine is installed once, before AudioService creates the player.
+final activePlaybackEngineProvider = Provider<AppPlaybackEngine>((ref) {
+  return (ref.watch(bootstrapAppConfigProvider) ?? AppConfigState.initial)
+      .playbackEngine;
+});
 
 final appConfigDataSourceProvider = Provider<AppConfigDataSource>((ref) {
   return const AppConfigDataSource();

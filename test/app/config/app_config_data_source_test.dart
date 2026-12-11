@@ -9,6 +9,7 @@ import 'package:he_music_flutter/app/config/app_lyric_highlight_mode.dart';
 import 'package:he_music_flutter/app/config/app_config_state.dart';
 import 'package:he_music_flutter/app/config/app_player_wide_view.dart';
 import 'package:he_music_flutter/app/config/app_online_audio_quality.dart';
+import 'package:he_music_flutter/app/config/app_playback_engine.dart';
 import 'package:he_music_flutter/app/config/app_theme_accent.dart';
 import 'package:he_music_flutter/app/config/app_theme_mode.dart';
 import 'package:he_music_flutter/app/theme/player/app_player_style_registry.dart';
@@ -18,6 +19,42 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  test('only an explicit playback engine choice is persisted', () async {
+    const source = AppConfigDataSource();
+    final initial = await source.load();
+    expect(initial.playbackEnginePreference, isNull);
+    await source.save(initial);
+    expect((await source.load()).playbackEnginePreference, isNull);
+
+    for (final engine in AppPlaybackEngine.values) {
+      await source.save(initial.copyWith(playbackEnginePreference: engine));
+      expect((await source.load()).playbackEnginePreference, engine);
+    }
+  });
+
+  test('saving only the playback engine preserves other preferences', () async {
+    const source = AppConfigDataSource();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('app_config.locale_code', 'en');
+    await source.savePlaybackEnginePreference(AppPlaybackEngine.mpv);
+    await prefs.reload();
+
+    expect(
+      (await source.load()).playbackEnginePreference,
+      AppPlaybackEngine.mpv,
+    );
+    expect(prefs.getString('app_config.locale_code'), 'en');
+  });
+
+  test('unknown stored playback engine uses the platform default', () async {
+    SharedPreferences.setMockInitialValues({
+      'app_config.playback_engine': 'unknown',
+    });
+    final config = await const AppConfigDataSource().load();
+    expect(config.playbackEnginePreference, isNull);
+    expect(config.playbackEngine, AppConfigState.initial.playbackEngine);
   });
 
   test(

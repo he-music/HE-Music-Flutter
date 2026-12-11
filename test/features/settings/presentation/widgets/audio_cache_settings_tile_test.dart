@@ -123,8 +123,11 @@ void main() {
     addTearDown(fixture.dispose);
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
+    final cacheSpace = find.text('缓存空间');
+    await tester.scrollUntilVisible(cacheSpace, 120);
+    await tester.pumpAndSettle();
     for (final target in AudioCachePolicy.limits) {
-      await tester.tap(find.text('缓存空间'));
+      await tester.tap(cacheSpace);
       await tester.pumpAndSettle();
       for (final label in ['500 MB', '1 GB', '2 GB', '5 GB']) {
         expect(find.text(label), findsWidgets);

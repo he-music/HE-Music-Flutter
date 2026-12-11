@@ -15,6 +15,7 @@ abstract final class SettingsGroupIds {
   static const appearanceDisplay = 'appearance-display';
   static const playbackAudio = 'playback-audio';
   static const playbackCache = 'playback-cache';
+  static const playbackAdvanced = 'playback-advanced';
   static const lyricCache = 'lyric-cache';
   static const lyricsStyle = 'lyrics-style';
   static const lyricsBehavior = 'lyrics-behavior';
@@ -49,6 +50,7 @@ abstract final class SettingsItemIds {
     clearAudioCache,
   };
   static const replayGain = 'replay-gain';
+  static const playbackEngine = 'playback-engine';
   static const writeDownloadReplayGainTags = 'write-download-replay-gain-tags';
   static const wifiOnlineAudioQuality = 'wifi-online-audio-quality';
   static const cellularOnlineAudioQuality = 'cellular-online-audio-quality';
@@ -122,6 +124,11 @@ const List<SettingsGroupNode> settingsGroups = <SettingsGroupNode>[
     id: SettingsGroupIds.lyricCache,
     sectionId: SettingsSectionIds.playback,
     titleKey: 'settings.group.playback.lyric_cache',
+  ),
+  SettingsGroupNode(
+    id: SettingsGroupIds.playbackAdvanced,
+    sectionId: SettingsSectionIds.playback,
+    titleKey: 'settings.group.playback.advanced',
   ),
   SettingsGroupNode(
     id: SettingsGroupIds.lyricsStyle,
@@ -269,6 +276,15 @@ const List<SettingsItemNode> settingsItems = <SettingsItemNode>[
     kind: SettingsItemKind.toggle,
     icon: Icons.equalizer_rounded,
     keywords: <String>['响度', '音量', '播放', 'ReplayGain', 'normalization'],
+  ),
+  SettingsItemNode(
+    id: SettingsItemIds.playbackEngine,
+    sectionId: SettingsSectionIds.playback,
+    groupId: SettingsGroupIds.playbackAdvanced,
+    titleKey: 'settings.playback_engine',
+    kind: SettingsItemKind.select,
+    icon: Icons.settings_input_component_rounded,
+    keywords: <String>['引擎', '原生', 'MPV', 'engine', 'backend'],
   ),
   SettingsItemNode(
     id: SettingsItemIds.playbackAudioCache,

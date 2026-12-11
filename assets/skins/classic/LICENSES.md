@@ -16,11 +16,11 @@ The classic skin still supports manual accent selection. These static previews r
 ## Light Preview
 
 - Path: `assets/skins/classic/preview_light.png`
-- SHA-256: `72987bca5ff085d18bc2890c593fe105e043042483a4d7dcc3927b8a5f361467`
+- SHA-256: `8509e6c5dae842ca00c034c129d4fb2c681cf7de55b4f1cc3a96c54a1249d8a5`
 - Actual dimensions: `360x640`
 
 ## Dark Preview
 
 - Path: `assets/skins/classic/preview_dark.png`
-- SHA-256: `cde769c392bbc8d7e84ff021f42fae359b067828747508ba9fca44465f9cbc85`
+- SHA-256: `e8c75813c641895548e8f49f6220fa02fadb44e9e8dded7a5caf5b0c01744310`
 - Actual dimensions: `360x640`

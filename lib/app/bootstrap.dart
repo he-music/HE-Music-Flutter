@@ -10,6 +10,7 @@ import 'config/app_environment.dart';
 import 'config/app_config_controller.dart';
 import 'config/app_config_data_source.dart';
 import 'config/app_config_state.dart';
+import 'config/app_playback_engine.dart';
 import '../core/audio/cache/audio_cache_store.dart';
 import '../core/audio/cache/audio_cache_runtime.dart';
 import 'audio_cache_bootstrap.dart';
@@ -17,6 +18,7 @@ import 'audio_cache_simulator_guard.dart';
 import '../core/audio/cache/audio_cache_provider.dart';
 import '../core/audio/he_audio_handler.dart';
 import '../core/audio/local_audio_metadata_reader.dart';
+import '../core/audio/mpv_audio_platform.dart';
 import '../features/download/data/datasources/download_task_store_data_source.dart';
 import '../features/download/data/datasources/downloaded_music_data_source.dart';
 import '../features/download/data/repositories/downloaded_music_repository_impl.dart';
@@ -44,6 +46,10 @@ Future<void> bootstrap({
     createStore: createAudioCacheStore,
     debugIosSimulatorCache: debugIosSimulatorCache,
   );
+  final engine = audio.config.playbackEngine;
+  if (engine == AppPlaybackEngine.mpv) {
+    MpvAudioPlatform.register();
+  }
   await initHeAudioHandler(
     createHandler: () =>
         createAudioHandler?.call(audio.config, audio.runtime) ??
@@ -75,6 +81,7 @@ Future<void> bootstrap({
     ProviderScope(
       overrides: [
         bootstrapAppConfigProvider.overrideWithValue(audio.config),
+        activePlaybackEngineProvider.overrideWithValue(engine),
         audioCacheRuntimeProvider.overrideWithValue(audio.runtime),
       ],
       child: createApp?.call(audio.config, audio.runtime) ?? const HeMusicApp(),

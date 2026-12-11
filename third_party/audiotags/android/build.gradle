@@ -30,7 +30,7 @@ android {
         namespace 'com.erikas.audiotags'
     }
 
-    compileSdkVersion 31
+    compileSdkVersion 36
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8

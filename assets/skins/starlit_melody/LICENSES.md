@@ -39,9 +39,9 @@ No generative enhancement, face repair, spatial crop, or composition change was 
 - Actual dimensions: `360x640` for both previews
 - UI revision: Material uses Discover / Library / My navigation with a 64 px content height, 24 px icons, and its selection indicator, translucent navigation and an independent frosted mini player card (light/dark opacity: card 0.648/0.612, navigation 0.442/0.408) with 12 px horizontal margins, 8 px vertical margins, 16 px corner radius and 60 px minimum height, and compact recommendation / browse TabBar and secondary platform FilterChips; wallpaper and palette provenance is unchanged
 - Light preview: `assets/skins/starlit_melody/preview_light.png`
-- Light preview SHA-256: `1c1fcba2dc32f23f9de1cb1ee4dab697b264d9591cc4b62a256ac6d76f7d14cf`
+- Light preview SHA-256: `5afae20a9b4a33e59ac782c69a42f813c609e965e74fddcd1fdf860e979af13f`
 - Dark preview: `assets/skins/starlit_melody/preview_dark.png`
-- Dark preview SHA-256: `d0dbc147100d4f4df72c1446d917154e541a9aa2bc121cebb4da1bcd51de53ad`
+- Dark preview SHA-256: `981f3c6f32a75e5abcbad2969383e9908cd1b471188a7fc1ea451f8ba524b758`
 - Light tokens: Ice Rail primary `#00677A`, Berry Signal secondary `#B72F5B`, Ink text `#17202A`, transparent scrolling content surface
 - Dark tokens: Ice Rail primary `#78D5E7`, blue-gray fixed surfaces, Mist text `#F0EDF5`, transparent scrolling content surface
 - Approval status: the light preview and current dark evaluation appearance were approved by the user on 2026-07-28. The current preview revision also removes decorative outlines when content backgrounds are disabled; it does not imply renewed visual acceptance

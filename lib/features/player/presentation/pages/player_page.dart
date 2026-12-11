@@ -52,6 +52,7 @@ import '../../domain/entities/player_quality_option.dart';
 import '../../domain/entities/player_track.dart';
 import '../controllers/player_controller.dart';
 import '../controllers/realtime_spectrum_controller.dart';
+import '../providers/player_audio_provider.dart';
 import '../helpers/player_artwork_helper.dart';
 import '../layout/player_layout_spec.dart';
 import '../layout/player_responsive_layout.dart';
@@ -309,7 +310,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
         ),
       ),
     );
-    final stage = AppPlayerStageRegistry.instance.resolve(config.stageId);
+    final stage = AppPlayerStageRegistry.instance.resolve(
+      config.stageId,
+      supportsRealtimeSpectrum: ref.watch(realtimeSpectrumSupportedProvider),
+    );
     final backdrop = AppPlayerBackdropRegistry.instance.resolve(
       config.backdropId,
     );
@@ -1320,7 +1324,12 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
             title: label('player.action.style'),
             subtitle: label(
               AppPlayerStageRegistry.instance
-                  .resolve(menuConfig.stageId)
+                  .resolve(
+                    menuConfig.stageId,
+                    supportsRealtimeSpectrum: ref.read(
+                      realtimeSpectrumSupportedProvider,
+                    ),
+                  )
                   .metadata
                   .labelKey,
             ),

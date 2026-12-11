@@ -15,6 +15,9 @@ class AudioHandlerPlayerAdapter
   final HeAudioHandler _handler;
   SongListPagination? get queuePagination => _handler.songListPagination;
 
+  Stream<({String id, String? platform})?> get locallyDecryptingTrackStream =>
+      _handler.locallyDecryptingTrackStream;
+
   Future<void> syncConfig(AppConfigState config) {
     return _handler.syncConfig(
       apiBaseUrl: config.apiBaseUrl,

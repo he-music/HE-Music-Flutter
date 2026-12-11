@@ -1,4 +1,7 @@
+@file:Suppress("DEPRECATION_ERROR") // The Flutter plugins still use the legacy AGP DSL.
+
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -15,6 +18,10 @@ val audioCacheSpikeApplicationId =
 
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use(keystoreProperties::load)
+}
+
+kotlin {
+    compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
 }
 
 android {
@@ -38,12 +45,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
     buildFeatures {
         compose = true
+        resValues = true
     }
 
     defaultConfig {

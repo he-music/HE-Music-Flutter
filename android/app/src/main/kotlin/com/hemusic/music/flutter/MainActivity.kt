@@ -14,6 +14,7 @@ import java.io.File
 
 class MainActivity : AudioServiceActivity() {
     private var playbackWidgetChannel: MethodChannel? = null
+    private var restartChannel: MethodChannel? = null
     private var videoPip: VideoPictureInPictureHandler? = null
     private var localAudioQuery: LocalAudioQueryHandler? = null
 
@@ -29,6 +30,20 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        restartChannel = MethodChannel(messenger, "com.hemusic/app_restart").apply {
+            setMethodCallHandler { call, result ->
+                if (call.method != "restart") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                try {
+                    RestartActivity.launch(this@MainActivity)
+                    result.success(null)
+                } catch (error: Exception) {
+                    result.error("restart_failed", error.message, null)
+                }
+            }
+        }
         PlaybackWidgetControls.bind(applicationContext, messenger)
         videoPip = VideoPictureInPictureHandler(this, messenger)
         localAudioQuery = LocalAudioQueryHandler(applicationContext, messenger)
@@ -93,6 +108,8 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        restartChannel?.setMethodCallHandler(null)
+        restartChannel = null
         playbackWidgetChannel?.setMethodCallHandler(null)
         playbackWidgetChannel = null
         localAudioQuery?.dispose()

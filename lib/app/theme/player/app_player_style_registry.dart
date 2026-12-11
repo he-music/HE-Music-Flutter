@@ -66,7 +66,15 @@ class AppPlayerStageRegistry {
 
   String normalizeId(String? id) => contains(id) ? id! : classicId;
 
-  AppPlayerStageOption resolve(String? id) => _options[normalizeId(id)]!;
+  AppPlayerStageOption resolve(
+    String? id, {
+    bool supportsRealtimeSpectrum = true,
+  }) {
+    final stage = _options[normalizeId(id)]!;
+    return stage.usesRealtimeSpectrum && !supportsRealtimeSpectrum
+        ? _options[classicId]!
+        : stage;
+  }
 }
 
 /// 背景（backdrop）轴注册表。

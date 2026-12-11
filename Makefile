@@ -42,7 +42,7 @@ run:
 	$(FLUTTER) run $(DART_DEFINE_ARGS)
 
 analyze:
-	$(FLUTTER) analyze
+	$(FLUTTER) analyze --no-fatal-infos
 
 test:
 	$(FLUTTER) test

@@ -351,7 +351,7 @@ class OnlinePlatformsController extends AsyncNotifier<List<OnlinePlatform>> {
         return cached;
       }
       _sync(refreshing: true);
-      return _startRefresh(generation);
+      return await _startRefresh(generation);
     } catch (_) {
       if (_isCurrent(generation)) _sync(refreshFailed: true);
       rethrow;

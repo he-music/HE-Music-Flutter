@@ -9,9 +9,9 @@ import 'package:he_music_flutter/app/theme/player/app_player_style_bottom_sheet.
 
 import 'package:he_music_flutter/app/config/app_config_controller.dart';
 import 'package:he_music_flutter/app/config/app_config_state.dart';
+import 'package:he_music_flutter/app/config/app_playback_engine.dart';
 import 'package:he_music_flutter/app/i18n/app_i18n.dart';
 import 'package:he_music_flutter/app/theme/player/app_player_style_registry.dart';
-import 'package:he_music_flutter/core/device/realtime_spectrum_permission.dart';
 import 'package:he_music_flutter/features/player/domain/entities/player_track.dart';
 import 'package:he_music_flutter/features/player/presentation/widgets/player_style_selection_sheet.dart';
 
@@ -29,9 +29,7 @@ void main() {
       ) async {
         final harness = await _pumpSheet(
           tester,
-          _FakeSpectrumPermission(
-            current: RealtimeSpectrumPermissionState.granted,
-          ),
+
           surfaceSize: size,
           cupertino: cupertino,
         );
@@ -88,14 +86,7 @@ void main() {
     testWidgets(
       'style names and category tabs accommodate large text cupertino=$cupertino',
       (tester) async {
-        await _pumpSheet(
-          tester,
-          _FakeSpectrumPermission(
-            current: RealtimeSpectrumPermissionState.granted,
-          ),
-          textScale: 3,
-          cupertino: cupertino,
-        );
+        await _pumpSheet(tester, textScale: 3, cupertino: cupertino);
         expectTextHeightFits(tester, find.byType(PlayerStyleSelectionSheet));
         expect(find.byTooltip('Close').hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -103,13 +94,13 @@ void main() {
     );
   }
 
-  testWidgets('Android 已授权时直接保存环形样式且不重复申请', (tester) async {
+  testWidgets('Android MPV 无需权限即可直接保存环形频谱', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final permission = _FakeSpectrumPermission(
-      current: RealtimeSpectrumPermissionState.granted,
+    final harness = await _pumpSheet(
+      tester,
+      activeEngine: AppPlaybackEngine.mpv,
     );
-    final harness = await _pumpSheet(tester, permission);
 
     await _selectStyleOption(
       tester,
@@ -118,110 +109,46 @@ void main() {
     );
 
     expect(harness.config.state.playerStageId, 'radial_spectrum');
-    expect(permission.statusCount, 1);
-    expect(permission.requestCount, 0);
-    debugDefaultTargetPlatformOverride = null;
+    expect(find.byType(PlayerStyleSelectionSheet), findsOneWidget);
   });
 
-  testWidgets('Android 取消用途说明时保持原样式且不申请', (tester) async {
+  testWidgets('Android 原生引擎提示频谱需要 MPV', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final permission = _FakeSpectrumPermission(
-      current: RealtimeSpectrumPermissionState.denied,
-    );
-    final harness = await _pumpSheet(tester, permission);
+    await _pumpSheet(tester, activeEngine: AppPlaybackEngine.native);
 
-    await _selectStyleOption(
-      tester,
-      axis: 'stage',
-      optionId: 'radial_spectrum',
+    expect(
+      find.text('The real-time spectrum requires the MPV engine'),
+      findsOneWidget,
     );
-    expect(find.text('Allow Real-time Spectrum'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-
-    expect(harness.config.state.playerStageId, 'classic');
-    expect(permission.requestCount, 0);
-    debugDefaultTargetPlatformOverride = null;
+    expect(
+      find.byKey(const ValueKey('player-style-option-radial_spectrum')),
+      findsNothing,
+    );
   });
 
-  testWidgets('Android 请求后拒绝时保持原样式', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final permission = _FakeSpectrumPermission(
-      current: RealtimeSpectrumPermissionState.denied,
-    );
-    final harness = await _pumpSheet(tester, permission);
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+    testWidgets('${platform.name} 原生引擎保留环形频谱', (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final harness = await _pumpSheet(
+        tester,
+        activeEngine: AppPlaybackEngine.native,
+      );
 
-    await _selectStyleOption(
-      tester,
-      axis: 'stage',
-      optionId: 'radial_spectrum',
-    );
-    await tester.tap(find.text('Continue'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-
-    expect(permission.requestCount, 1);
-    expect(harness.config.state.playerStageId, 'classic');
-    debugDefaultTargetPlatformOverride = null;
-  });
-
-  testWidgets('永久拒绝时保持原样式并提供系统设置入口', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final permission = _FakeSpectrumPermission(
-      current: RealtimeSpectrumPermissionState.permanentlyDenied,
-    );
-    final harness = await _pumpSheet(tester, permission);
-
-    await _selectStyleOption(
-      tester,
-      axis: 'stage',
-      optionId: 'radial_spectrum',
-    );
-    await tester.tap(find.text('Continue'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('Allow Access in Settings'), findsOneWidget);
-    await tester.tap(find.text('Open Settings'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-
-    expect(permission.requestCount, 0);
-    expect(permission.openSettingsCount, 1);
-    expect(harness.config.state.playerStageId, 'classic');
-    debugDefaultTargetPlatformOverride = null;
-  });
-
-  testWidgets('非 Android 平台不访问权限端口', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final permission = _FakeSpectrumPermission(
-      current: RealtimeSpectrumPermissionState.denied,
-    );
-    final harness = await _pumpSheet(tester, permission);
-
-    await _selectStyleOption(
-      tester,
-      axis: 'stage',
-      optionId: 'radial_spectrum',
-    );
-
-    expect(harness.config.state.playerStageId, 'radial_spectrum');
-    expect(permission.statusCount, 0);
-    expect(permission.requestCount, 0);
-    debugDefaultTargetPlatformOverride = null;
-  });
+      await _selectStyleOption(
+        tester,
+        axis: 'stage',
+        optionId: 'radial_spectrum',
+      );
+      expect(harness.config.state.playerStageId, 'radial_spectrum');
+    });
+  }
 
   testWidgets('三轴缩略图分别保存对应配置且面板不关闭', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final harness = await _pumpSheet(
-      tester,
-      _FakeSpectrumPermission(current: RealtimeSpectrumPermissionState.denied),
-    );
+    final harness = await _pumpSheet(tester);
 
     await _selectStyleOption(tester, axis: 'stage', optionId: 'vinyl');
     expect(harness.config.state.playerStageId, 'vinyl');
@@ -267,10 +194,7 @@ void main() {
   });
 
   testWidgets('专辑封面选项保存配置并更新双屏预览，面板高度保持不变', (tester) async {
-    final harness = await _pumpSheet(
-      tester,
-      _FakeSpectrumPermission(current: RealtimeSpectrumPermissionState.granted),
-    );
+    final harness = await _pumpSheet(tester);
     final layout = find.byKey(const ValueKey('player-style-selection-layout'));
     final before = tester.getRect(layout);
     await _selectStyleOption(tester, axis: 'backdrop', optionId: 'album_cover');
@@ -284,10 +208,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets('同时展示紧凑的封面页和歌词页预览', (tester) async {
-    await _pumpSheet(
-      tester,
-      _FakeSpectrumPermission(current: RealtimeSpectrumPermissionState.denied),
-    );
+    await _pumpSheet(tester);
 
     for (final page in <String>['cover', 'lyrics']) {
       final preview = find.byKey(
@@ -305,10 +226,7 @@ void main() {
   });
 
   testWidgets('歌手写真背景保留封面选择并同步组合预览', (tester) async {
-    final harness = await _pumpSheet(
-      tester,
-      _FakeSpectrumPermission(current: RealtimeSpectrumPermissionState.denied),
-    );
+    final harness = await _pumpSheet(tester);
     await _selectStyleOption(
       tester,
       axis: 'backdrop',
@@ -335,10 +253,7 @@ void main() {
   });
 
   testWidgets('无封面保留经典布局并可独立搭配任意背景', (tester) async {
-    final harness = await _pumpSheet(
-      tester,
-      _FakeSpectrumPermission(current: RealtimeSpectrumPermissionState.denied),
-    );
+    final harness = await _pumpSheet(tester);
     final classicRect = tester.getRect(
       find.byKey(const ValueKey('player-stage-classic')),
     );
@@ -361,10 +276,7 @@ void main() {
   });
 
   testWidgets('无当前曲目时歌手写真双屏预览展示示例照片', (tester) async {
-    await _pumpSheet(
-      tester,
-      _FakeSpectrumPermission(current: RealtimeSpectrumPermissionState.denied),
-    );
+    await _pumpSheet(tester);
     await _selectStyleOption(
       tester,
       axis: 'backdrop',
@@ -389,7 +301,7 @@ void main() {
   testWidgets('有当前曲目时不使用示例写真', (tester) async {
     await _pumpSheet(
       tester,
-      _FakeSpectrumPermission(current: RealtimeSpectrumPermissionState.denied),
+
       track: const PlayerTrack(
         id: 'track-1',
         title: 'Song',
@@ -418,10 +330,7 @@ void main() {
     expect(AppI18n.tByLocaleCode('zh', 'player.style.partita_lyrics'), '云阶');
     expect(AppI18n.tByLocaleCode('zh', 'player.style.cadenza_lyrics'), '心象');
 
-    await _pumpSheet(
-      tester,
-      _FakeSpectrumPermission(current: RealtimeSpectrumPermissionState.denied),
-    );
+    await _pumpSheet(tester);
     await tester.tap(
       find.byKey(const ValueKey<String>('player-style-axis-lyrics')),
     );
@@ -436,11 +345,7 @@ void main() {
   });
 
   testWidgets('窄屏切换三轴时保持无溢出', (tester) async {
-    await _pumpSheet(
-      tester,
-      _FakeSpectrumPermission(current: RealtimeSpectrumPermissionState.denied),
-      surfaceSize: const Size(320, 700),
-    );
+    await _pumpSheet(tester, surfaceSize: const Size(320, 700));
     expect(tester.takeException(), isNull);
 
     for (final axis in <String>['backdrop', 'lyrics', 'stage']) {
@@ -468,11 +373,11 @@ Future<void> _selectStyleOption(
 }
 
 Future<_SheetHarness> _pumpSheet(
-  WidgetTester tester,
-  _FakeSpectrumPermission permission, {
+  WidgetTester tester, {
   Size surfaceSize = const Size(430, 1200),
   double textScale = 1,
   bool cupertino = false,
+  AppPlaybackEngine? activeEngine,
   PlayerTrack? track,
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -483,11 +388,12 @@ Future<_SheetHarness> _pumpSheet(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (activeEngine != null)
+          activePlaybackEngineProvider.overrideWithValue(activeEngine),
         appConfigProvider.overrideWith(() {
           config = _TestConfigController();
           return config;
         }),
-        realtimeSpectrumPermissionPortProvider.overrideWithValue(permission),
       ],
       child: MaterialApp(
         theme: ThemeData(
@@ -561,32 +467,5 @@ class _TestConfigController extends AppConfigController {
     state = state.copyWith(
       playerLyricsId: AppPlayerLyricsRegistry.instance.normalizeId(lyricsId),
     );
-  }
-}
-
-class _FakeSpectrumPermission implements RealtimeSpectrumPermissionPort {
-  _FakeSpectrumPermission({required this.current});
-
-  RealtimeSpectrumPermissionState current;
-  int statusCount = 0;
-  int requestCount = 0;
-  int openSettingsCount = 0;
-
-  @override
-  Future<RealtimeSpectrumPermissionState> status() async {
-    statusCount += 1;
-    return current;
-  }
-
-  @override
-  Future<RealtimeSpectrumPermissionState> request() async {
-    requestCount += 1;
-    return current;
-  }
-
-  @override
-  Future<bool> openSettings() async {
-    openSettingsCount += 1;
-    return true;
   }
 }

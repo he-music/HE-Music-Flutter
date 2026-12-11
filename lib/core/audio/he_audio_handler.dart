@@ -846,6 +846,13 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Stream<int?> get queueIndexStream =>
       playbackState.map((state) => state.queueIndex).distinct();
 
+  Stream<({String id, String? platform})?> get locallyDecryptingTrackStream =>
+      mediaItem.map((item) {
+        final extras = item?.extras;
+        if (item == null || extras?[_localDecryptionExtra] != true) return null;
+        return (id: item.id, platform: extras?['he_music.platform'] as String?);
+      }).distinct();
+
   Stream<bool> get loadingStream => playbackState
       .map(
         (state) =>
@@ -1632,7 +1639,8 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           );
           _guardTransition(transitionId);
           if (nextPayload.url.trim() == failedUrl) {
-            throw _UnchangedPlaybackUrlException(track.id);
+            // Retrying the same URL would hide the player's original failure.
+            rethrow;
           }
           payload = nextPayload;
           skipCacheLookup = true;
@@ -1709,6 +1717,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         remotePayload: prepared.remotePayload,
         cachingSource: prepared.cachingSource,
         cacheCompletion: prepared.cacheCompletion,
+        usesLocalDecryption: prepared.usesLocalDecryption,
       );
       _committedPlaybackSource = committed;
       _installingSourceVolume = null;
@@ -2378,7 +2387,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             bitrate: song.task.quality.bitrate.round(),
             artworkUrl: hasCover ? artworkPath : null,
           );
-          return _localPreparedSource(
+          return await _localPreparedSource(
             request,
             resolved,
             _localPathToUri(song.filePath),
@@ -2535,6 +2544,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             remotePayload: payload,
             cachingSource: cachingSource,
             cacheCompletion: cacheCompletion,
+            usesLocalDecryption: decryption != null,
             plan: ResolvedAudioSourcePlan(
               cacheKey: requestedKey,
               requestedQuality: payload.requestedQuality,
@@ -2628,6 +2638,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       request: request,
       resolvedTrack: resolved,
       remotePayload: remotePayload,
+      usesLocalDecryption: decryption != null,
       plan: ResolvedAudioSourcePlan(
         cacheKey: null,
         requestedQuality: request.requestedQuality,
@@ -3404,7 +3415,9 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     developer.log(message, name: 'HeAudioHandler');
   }
 
-  MediaItem _toMediaItem(AudioTrack track) {
+  static const _localDecryptionExtra = 'he_music.localDecryption';
+
+  MediaItem _toMediaItem(AudioTrack track, {bool usesLocalDecryption = false}) {
     final artwork = track.artworkUrl?.trim() ?? '';
     return MediaItem(
       id: track.id,
@@ -3419,6 +3432,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         if ((track.format ?? '').trim().isNotEmpty)
           'format': track.format!.trim(),
         if ((track.bitrate ?? 0) > 0) 'bitrate': track.bitrate,
+        if (usesLocalDecryption) _localDecryptionExtra: true,
       },
     );
   }
@@ -3438,7 +3452,15 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   void _broadcastMediaItem() {
     final current = _safeTrack(_committedIndex);
-    mediaItem.add(current == null ? null : _toMediaItem(current));
+    mediaItem.add(
+      current == null
+          ? null
+          : _toMediaItem(
+              current,
+              usesLocalDecryption:
+                  _committedPlaybackSource?.usesLocalDecryption ?? false,
+            ),
+    );
   }
 
   void _broadcastQueueState() {
@@ -4485,6 +4507,7 @@ class _PreparedPlaybackSource {
     this.remotePayload,
     this.cachingSource,
     this.cacheCompletion,
+    this.usesLocalDecryption = false,
   });
 
   final _FrozenPlaybackRequest request;
@@ -4493,6 +4516,7 @@ class _PreparedPlaybackSource {
   final _ResolvedPlaybackUrl? remotePayload;
   final LockCachingAudioSource? cachingSource;
   final Future<_CacheSourceCompletion>? cacheCompletion;
+  final bool usesLocalDecryption;
 }
 
 class _CacheSourceCompletion {
@@ -4549,6 +4573,7 @@ class _CommittedPlaybackSource {
     required this.remotePayload,
     required this.cachingSource,
     required this.cacheCompletion,
+    required this.usesLocalDecryption,
   });
 
   int transitionId;
@@ -4562,6 +4587,7 @@ class _CommittedPlaybackSource {
   final _ResolvedPlaybackUrl? remotePayload;
   final LockCachingAudioSource? cachingSource;
   final Future<_CacheSourceCompletion>? cacheCompletion;
+  final bool usesLocalDecryption;
   bool needsReload = false;
   bool cachePlainReloadAttempted = false;
   bool automaticRecoveryStarted = false;
@@ -4607,12 +4633,6 @@ class _StaleTransitionException implements Exception {
 
 class _TrackUnavailableException implements Exception {
   const _TrackUnavailableException(this.trackId);
-
-  final String trackId;
-}
-
-class _UnchangedPlaybackUrlException implements Exception {
-  const _UnchangedPlaybackUrlException(this.trackId);
 
   final String trackId;
 }

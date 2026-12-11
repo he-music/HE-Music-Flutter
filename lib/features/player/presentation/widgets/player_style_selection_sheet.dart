@@ -1,8 +1,6 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import '../../../../shared/widgets/app_alert_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,14 +8,11 @@ import 'package:flutter/cupertino.dart';
 import '../../../../app/theme/app_ui_theme.dart';
 import '../../../../shared/widgets/app_scrollbar.dart';
 import '../../../../shared/widgets/app_sheet_header.dart';
-import '../../../../shared/widgets/app_dialog.dart';
-import '../../../../shared/widgets/app_activity_indicator.dart';
-import '../../../../app/app_message_service.dart';
 import '../../../../app/config/app_config_controller.dart';
 import '../../../../app/i18n/app_i18n.dart';
 import '../../../../app/theme/player/app_player_style_registry.dart';
-import '../../../../core/device/realtime_spectrum_permission.dart';
 import '../../domain/entities/player_track.dart';
+import '../providers/player_audio_provider.dart';
 import 'player_style_live_preview.dart';
 import 'player_appearance_sheet.dart';
 import '../../../../shared/widgets/app_adaptive_controls.dart';
@@ -46,7 +41,6 @@ class PlayerStyleSelectionSheet extends ConsumerStatefulWidget {
 class _PlayerStyleSelectionSheetState
     extends ConsumerState<PlayerStyleSelectionSheet> {
   _PlayerStyleAxis _activeAxis = _PlayerStyleAxis.stage;
-  String? _pendingStageId;
 
   final _optionScrollControllers = {
     for (final axis in _PlayerStyleAxis.values) axis: ScrollController(),
@@ -75,14 +69,25 @@ class _PlayerStyleSelectionSheetState
     String label(String key) =>
         AppI18n.tByLocaleCode(selection.localeCode, key);
 
+    final supportsRealtimeSpectrum = ref.watch(
+      realtimeSpectrumSupportedProvider,
+    );
+    final effectiveStageId = AppPlayerStageRegistry.instance
+        .resolve(
+          selection.stageId,
+          supportsRealtimeSpectrum: supportsRealtimeSpectrum,
+        )
+        .metadata
+        .id;
     final options = switch (_activeAxis) {
       _PlayerStyleAxis.stage => <_StyleOptionSpec>[
         for (final stage in AppPlayerStageRegistry.instance.options)
-          _StyleOptionSpec(
-            id: stage.metadata.id,
-            label: label(stage.metadata.labelKey),
-            previewAsset: stage.metadata.previewAsset,
-          ),
+          if (supportsRealtimeSpectrum || !stage.usesRealtimeSpectrum)
+            _StyleOptionSpec(
+              id: stage.metadata.id,
+              label: label(stage.metadata.labelKey),
+              previewAsset: stage.metadata.previewAsset,
+            ),
       ],
       _PlayerStyleAxis.backdrop => <_StyleOptionSpec>[
         for (final backdrop in AppPlayerBackdropRegistry.instance.options)
@@ -102,12 +107,12 @@ class _PlayerStyleSelectionSheetState
       ],
     };
     final selectedId = switch (_activeAxis) {
-      _PlayerStyleAxis.stage => selection.stageId,
+      _PlayerStyleAxis.stage => effectiveStageId,
       _PlayerStyleAxis.backdrop => selection.backdropId,
       _PlayerStyleAxis.lyrics => selection.lyricsId,
     };
     final onSelected = switch (_activeAxis) {
-      _PlayerStyleAxis.stage => (String id) => unawaited(_selectStage(id)),
+      _PlayerStyleAxis.stage => _applyStage,
       _PlayerStyleAxis.backdrop => _applyBackdrop,
       _PlayerStyleAxis.lyrics => _applyLyrics,
     };
@@ -124,7 +129,7 @@ class _PlayerStyleSelectionSheetState
             ? 64.0
             : math.min(108.0 + (wide ? 16 : 0), math.max(48.0, height * 0.22));
         final preview = PlayerStyleLivePreview(
-          stageId: selection.stageId,
+          stageId: effectiveStageId,
           backdropId: selection.backdropId,
           lyricsId: selection.lyricsId,
           localeCode: selection.localeCode,
@@ -149,10 +154,14 @@ class _PlayerStyleSelectionSheetState
           controller: _optionScrollControllers[_activeAxis]!,
           options: options,
           selectedId: selectedId,
-          pendingId: _activeAxis == _PlayerStyleAxis.stage
-              ? _pendingStageId
-              : null,
           onSelected: onSelected,
+          notice:
+              _activeAxis == _PlayerStyleAxis.stage &&
+                  defaultTargetPlatform == TargetPlatform.android &&
+                  !kIsWeb &&
+                  !supportsRealtimeSpectrum
+              ? label('player.style.spectrum_requires_mpv')
+              : null,
         );
         return SizedBox(
           key: const ValueKey('player-style-selection-layout'),
@@ -214,125 +223,6 @@ class _PlayerStyleSelectionSheetState
         );
       },
     );
-  }
-
-  Future<void> _selectStage(String stageId) async {
-    final stage = AppPlayerStageRegistry.instance.resolve(stageId);
-    if (!stage.usesRealtimeSpectrum ||
-        kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android) {
-      _applyStage(stageId);
-      return;
-    }
-    setState(() => _pendingStageId = stageId);
-    try {
-      final permission = ref.read(realtimeSpectrumPermissionPortProvider);
-      var status = await permission.status();
-      if (!mounted) return;
-      if (status == RealtimeSpectrumPermissionState.granted) {
-        _applyStage(stageId);
-        return;
-      }
-      final shouldContinue = await showAppDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AppAlertDialog(
-          title: Text(
-            AppI18n.t(
-              ref.read(appConfigProvider),
-              'player.spectrum.permission.title',
-            ),
-          ),
-          content: Text(
-            AppI18n.t(
-              ref.read(appConfigProvider),
-              'player.spectrum.permission.message',
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(
-                AppI18n.t(ref.read(appConfigProvider), 'common.cancel'),
-              ),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(
-                AppI18n.t(
-                  ref.read(appConfigProvider),
-                  'player.spectrum.permission.continue',
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-      if (shouldContinue != true || !mounted) {
-        return;
-      }
-      if (status != RealtimeSpectrumPermissionState.permanentlyDenied) {
-        status = await permission.request();
-      }
-      if (!mounted) return;
-      switch (status) {
-        case RealtimeSpectrumPermissionState.granted:
-          _applyStage(stageId);
-        case RealtimeSpectrumPermissionState.denied:
-          AppMessageService.showWarning(
-            AppI18n.t(
-              ref.read(appConfigProvider),
-              'player.spectrum.permission.denied',
-            ),
-          );
-        case RealtimeSpectrumPermissionState.permanentlyDenied:
-          await _showOpenSettingsDialog(permission);
-      }
-    } catch (_) {
-      if (mounted) {
-        AppMessageService.showError(
-          AppI18n.t(
-            ref.read(appConfigProvider),
-            'player.spectrum.permission.failed',
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _pendingStageId = null);
-      }
-    }
-  }
-
-  Future<void> _showOpenSettingsDialog(
-    RealtimeSpectrumPermissionPort permission,
-  ) async {
-    final config = ref.read(appConfigProvider);
-    final shouldOpen = await showAppDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AppAlertDialog(
-        title: Text(
-          AppI18n.t(config, 'player.spectrum.permission.settings_title'),
-        ),
-        content: Text(
-          AppI18n.t(config, 'player.spectrum.permission.settings_message'),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(AppI18n.t(config, 'common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(
-              AppI18n.t(config, 'player.spectrum.permission.open_settings'),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (shouldOpen == true) {
-      await permission.openSettings();
-    }
   }
 
   void _applyStage(String stageId) {
@@ -477,8 +367,8 @@ class _StyleOptionGrid extends StatelessWidget {
     required this.controller,
     required this.options,
     required this.selectedId,
-    required this.pendingId,
     required this.onSelected,
+    this.notice,
     super.key,
   });
 
@@ -486,8 +376,8 @@ class _StyleOptionGrid extends StatelessWidget {
   final ScrollController controller;
   final List<_StyleOptionSpec> options;
   final String selectedId;
-  final String? pendingId;
   final ValueChanged<String> onSelected;
+  final String? notice;
 
   @override
   Widget build(BuildContext context) {
@@ -502,21 +392,32 @@ class _StyleOptionGrid extends StatelessWidget {
             key: const ValueKey('player-style-option-grid'),
             controller: controller,
             primary: false,
-            child: Wrap(
-              spacing: spacing,
-              runSpacing: 12,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final option in options)
-                  SizedBox(
-                    width: itemWidth,
-                    child: _StyleOptionCard(
-                      spec: option,
-                      selected: option.id == selectedId,
-                      pending: option.id == pendingId,
-                      enabled: pendingId == null,
-                      onTap: () => onSelected(option.id),
+                if (notice case final text?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      text,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
+                Wrap(
+                  spacing: spacing,
+                  runSpacing: 12,
+                  children: [
+                    for (final option in options)
+                      SizedBox(
+                        width: itemWidth,
+                        child: _StyleOptionCard(
+                          spec: option,
+                          selected: option.id == selectedId,
+                          onTap: () => onSelected(option.id),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -530,15 +431,11 @@ class _StyleOptionCard extends StatelessWidget {
   const _StyleOptionCard({
     required this.spec,
     required this.selected,
-    required this.pending,
-    required this.enabled,
     required this.onTap,
   });
 
   final _StyleOptionSpec spec;
   final bool selected;
-  final bool pending;
-  final bool enabled;
   final VoidCallback onTap;
 
   @override
@@ -550,116 +447,100 @@ class _StyleOptionCard extends StatelessWidget {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 150);
-    final content = AnimatedOpacity(
-      opacity: enabled || pending ? 1 : 0.48,
-      duration: duration,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedContainer(
-              duration: duration,
-              width: 82,
-              height: 126,
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(cupertino ? 10 : 7),
-                border: Border.all(
-                  color: selected ? selectionColor : colors.outlineVariant,
-                  width: selected ? 2 : 1,
-                ),
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedContainer(
+            duration: duration,
+            width: 82,
+            height: 126,
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(cupertino ? 10 : 7),
+              border: Border.all(
+                color: selected ? selectionColor : colors.outlineVariant,
+                width: selected ? 2 : 1,
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(cupertino ? 8 : 6),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset(
-                      spec.previewAsset,
-                      fit: BoxFit.cover,
-                      alignment: Alignment.topCenter,
-                      errorBuilder: (_, _, _) => Icon(
-                        cupertino
-                            ? CupertinoIcons.photo
-                            : Icons.image_not_supported_outlined,
-                        color: colors.onSurfaceVariant,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(cupertino ? 8 : 6),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(
+                    spec.previewAsset,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
+                    errorBuilder: (_, _, _) => Icon(
+                      cupertino
+                          ? CupertinoIcons.photo
+                          : Icons.image_not_supported_outlined,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  if (selected)
+                    Align(
+                      alignment: AlignmentDirectional.topEnd,
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        margin: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: cupertino ? colors.primary : colors.surface,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          cupertino
+                              ? CupertinoIcons.check_mark
+                              : Icons.check_rounded,
+                          size: 16,
+                          color: cupertino
+                              ? colors.onPrimary
+                              : colors.onSurface,
+                        ),
                       ),
                     ),
-                    if (selected && !pending)
-                      Align(
-                        alignment: AlignmentDirectional.topEnd,
-                        child: Container(
-                          width: 22,
-                          height: 22,
-                          margin: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: cupertino ? colors.primary : colors.surface,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            cupertino
-                                ? CupertinoIcons.check_mark
-                                : Icons.check_rounded,
-                            size: 16,
-                            color: cupertino
-                                ? colors.onPrimary
-                                : colors.onSurface,
-                          ),
-                        ),
-                      ),
-                    if (pending)
-                      ColoredBox(
-                        color: colors.scrim.withValues(alpha: 0.42),
-                        child: Center(
-                          child: AppActivityIndicator(
-                            size: 22,
-                            strokeWidth: 2,
-                            color: colors.onPrimary,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                ],
               ),
             ),
-            const SizedBox(height: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 32),
-              child: Text(
-                spec.label,
-                maxLines: cupertino ? null : 2,
-                overflow: cupertino ? null : TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: selected ? selectionColor : colors.onSurfaceVariant,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                ),
+          ),
+          const SizedBox(height: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 32),
+            child: Text(
+              spec.label,
+              maxLines: cupertino ? null : 2,
+              overflow: cupertino ? null : TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: selected ? selectionColor : colors.onSurfaceVariant,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
     final key = ValueKey<String>('player-style-option-${spec.id}');
     return Semantics(
       button: true,
       selected: selected,
-      enabled: enabled,
       child: SizedBox(
         width: double.infinity,
         child: cupertino
             ? CupertinoButton(
                 key: key,
                 padding: EdgeInsets.zero,
-                onPressed: enabled ? onTap : null,
+                onPressed: onTap,
                 child: content,
               )
             : Material(
                 color: Colors.transparent,
                 child: InkWell(
                   key: key,
-                  onTap: enabled ? onTap : null,
+                  onTap: onTap,
                   borderRadius: BorderRadius.circular(8),
                   child: content,
                 ),

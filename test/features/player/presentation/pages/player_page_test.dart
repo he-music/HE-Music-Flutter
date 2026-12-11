@@ -15,6 +15,7 @@ import 'package:he_music_flutter/features/player/presentation/widgets/player_rou
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/config/app_config_controller.dart';
 import 'package:he_music_flutter/app/config/app_config_state.dart';
+import 'package:he_music_flutter/app/config/app_playback_engine.dart';
 import 'package:he_music_flutter/app/config/app_lyric_highlight_color.dart';
 import 'package:he_music_flutter/app/config/app_player_wide_view.dart';
 import 'package:he_music_flutter/app/config/app_player_appearance.dart';
@@ -964,6 +965,27 @@ void main() {
 
     expect(wakeLock.calls, <bool>[true, false, true]);
     debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('Android 原生引擎不捕获已保存舞台的频谱', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final spectrum = _RecordingRealtimeSpectrumController();
+    await tester.pumpWidget(
+      _buildPlayerTestApp(
+        controllerFactory: _SpectrumPlayerController.new,
+        activeEngine: AppPlaybackEngine.native,
+        config: AppConfigState.initial.copyWith(
+          localeCode: 'en',
+          playbackEnginePreference: AppPlaybackEngine.mpv,
+          playerStageId: AppPlayerStageRegistry.radialSpectrumId,
+        ),
+        spectrumController: spectrum,
+      ),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(spectrum.visibility, isEmpty);
   });
 
   testWidgets('环形频谱按竖屏歌词页、横屏和生命周期启停捕获', (tester) async {
@@ -2018,256 +2040,243 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-  testWidgets(
-    'export player interface style previews',
-    (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.padding = const FakeViewPadding(bottom: 34);
-      tester.view.viewPadding = const FakeViewPadding(bottom: 34);
-      addTearDown(tester.view.reset);
-      final artwork = await tester.runAsync(() async {
-        for (final family in [
-          'Roboto',
-          'CupertinoSystemText',
-          'CupertinoSystemDisplay',
-        ]) {
-          await (FontLoader(family)..addFont(
-                File(
-                  'test/assets/fonts/Roboto-Regular.ttf',
-                ).readAsBytes().then(ByteData.sublistView),
-              ))
-              .load();
-        }
-        await (FontLoader(
-          'MaterialIcons',
-        )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-        await (FontLoader('packages/cupertino_icons/CupertinoIcons')..addFont(
-              rootBundle.load(
-                'packages/cupertino_icons/assets/CupertinoIcons.ttf',
-              ),
-            ))
-            .load();
-        final bytes = await File(
-          'test/assets/player/artist_photo.png',
-        ).readAsBytes();
-        final colors = await colorsFromImageProvider(
-          MemoryImage(bytes),
-          prioritizeSaturation: false,
-        );
-        expect(colors, isNotEmpty);
-        return bytes;
-      });
-      const capture = ValueKey('player-interface-preview');
-      final skin = AppSkinRegistry.builtIn(
-        AppThemeAccent.forest,
-      ).resolve(AppSkinRegistry.forestSanctuaryId);
-      for (final style in AppUiStyle.values) {
-        for (final brightness in Brightness.values) {
-          await tester.pumpWidget(
-            RepaintBoundary(
-              key: capture,
-              child: AppUiStyleScope(
-                style: style,
-                child: _buildPlayerTestApp(
-                  controllerFactory: () =>
-                      _WidePreviewPlayerController(artwork!),
-                  platformName: 'QQ Music',
-                  config: AppConfigState.initial.copyWith(
-                    localeCode: 'en',
-                    uiStyle: style,
-                    playerStageId: AppPlayerStageRegistry.classicId,
-                  ),
-                  theme:
-                      (brightness == Brightness.light
-                              ? AppTheme.light(skin, uiStyle: style)
-                              : AppTheme.dark(skin, uiStyle: style))
-                          .copyWith(
-                            textTheme: ThemeData(
-                              brightness: brightness,
-                            ).textTheme.apply(fontFamily: 'Roboto'),
-                          ),
-                ),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-          await tester.runAsync(() async {
-            await precacheImage(
-              MemoryImage(artwork!),
-              tester.element(find.byType(PlayerPage)),
-            );
-          });
-          await tester.pumpAndSettle();
-          await _saveInterfacePreview(
-            tester,
-            capture,
-            '${style.name}-${brightness.name}-player',
-          );
-          final navigator = Navigator.of(
-            tester.element(find.byType(PlayerPage)),
-            rootNavigator: true,
-          );
-          await tester.tap(find.byIcon(Icons.more_horiz_rounded));
-          await tester.pumpAndSettle();
-          final moreSurface = tester.widget<PlayerSheetSurface>(
-            find.byType(PlayerSheetSurface),
-          );
-          final config = brightness == Brightness.light
-              ? skin.light
-              : skin.dark;
-          expect(
-            moreSurface.style.backgroundColor,
-            config.colors.bottomSheetBackground.withValues(alpha: 1),
-          );
-          expect(find.byType(PlayerSheetMaterial), findsOneWidget);
-          expect(find.byType(AppSkinBottomSheetSurface), findsNothing);
-          await _saveInterfacePreview(
-            tester,
-            capture,
-            '${style.name}-${brightness.name}-more',
-          );
-          await _scrollPlayerMoreSheetTo(tester, 'Copy Song ID');
-          await _saveInterfacePreview(
-            tester,
-            capture,
-            '${style.name}-${brightness.name}-more-scrolled',
-          );
-          navigator.pop();
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(const ValueKey('player-more-button')));
-          await tester.pumpAndSettle();
-          await _saveInterfacePreview(
-            tester,
-            capture,
-            '${style.name}-${brightness.name}-settings',
-          );
-          navigator.pop();
-          await tester.pumpAndSettle();
-          for (final (action, name) in [
-            ('Speed', 'speed'),
-            ('Sleep Timer', 'sleep'),
-            ('Player Style', 'style'),
-            ('Quality', 'quality'),
-            ('Download', 'download'),
-          ]) {
-            await tester.tap(
-              action == 'Download'
-                  ? find.byIcon(Icons.more_horiz_rounded)
-                  : find.byKey(const ValueKey('player-more-button')),
-            );
-            await tester.pumpAndSettle();
-            await _scrollPlayerMoreSheetTo(tester, action);
-            await tester.tap(find.text(action));
-            await tester.pumpAndSettle();
-            if (name != 'style') {
-              final surface = tester.widget<PlayerSheetSurface>(
-                find.byType(PlayerSheetSurface),
-              );
-              expect(
-                surface.style.backgroundColor,
-                config.colors.bottomSheetBackground.withValues(alpha: 1),
-              );
-            }
-            await _saveInterfacePreview(
-              tester,
-              capture,
-              '${style.name}-${brightness.name}-$name',
-            );
-            navigator.pop();
-            await tester.pumpAndSettle();
-          }
-          await tester.tap(find.byIcon(Icons.queue_music_rounded));
-          await tester.pumpAndSettle();
-          await _saveInterfacePreview(
-            tester,
-            capture,
-            '${style.name}-${brightness.name}-queue',
-          );
-          expect(tester.takeException(), isNull);
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.pumpAndSettle();
-        }
-      }
-    },
-    skip: !const bool.fromEnvironment('GENERATE_PLAYER_INTERFACE_PREVIEWS'),
-  );
-
-  testWidgets(
-    'export wide player view previews',
-    (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(1440, 900);
-      addTearDown(tester.view.reset);
-      final artwork = await tester.runAsync(() async {
-        await (FontLoader('WidePreview')..addFont(
+  testWidgets('export player interface style previews', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.reset);
+    final artwork = await tester.runAsync(() async {
+      for (final family in [
+        'Roboto',
+        'CupertinoSystemText',
+        'CupertinoSystemDisplay',
+      ]) {
+        await (FontLoader(family)..addFont(
               File(
                 'test/assets/fonts/Roboto-Regular.ttf',
               ).readAsBytes().then(ByteData.sublistView),
             ))
             .load();
-        await (FontLoader('WidePreviewCjk')..addFont(
-              File(
-                'test/assets/fonts/DroidSansFallback-PreviewSubset.ttf',
-              ).readAsBytes().then(ByteData.sublistView),
-            ))
-            .load();
-        await (FontLoader(
-          'MaterialIcons',
-        )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-        return File('test/assets/player/artist_photo.png').readAsBytes();
-      });
-      for (final view in AppPlayerWideView.values) {
-        const capture = ValueKey('wide-player-preview');
+      }
+      await (FontLoader(
+        'MaterialIcons',
+      )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+      await (FontLoader('packages/cupertino_icons/CupertinoIcons')..addFont(
+            rootBundle.load(
+              'packages/cupertino_icons/assets/CupertinoIcons.ttf',
+            ),
+          ))
+          .load();
+      final bytes = await File(
+        'test/assets/player/artist_photo.png',
+      ).readAsBytes();
+      final colors = await colorsFromImageProvider(
+        MemoryImage(bytes),
+        prioritizeSaturation: false,
+      );
+      expect(colors, isNotEmpty);
+      return bytes;
+    });
+    const capture = ValueKey('player-interface-preview');
+    final skin = AppSkinRegistry.builtIn(
+      AppThemeAccent.forest,
+    ).resolve(AppSkinRegistry.forestSanctuaryId);
+    for (final style in AppUiStyle.values) {
+      for (final brightness in Brightness.values) {
         await tester.pumpWidget(
           RepaintBoundary(
             key: capture,
-            child: _buildPlayerTestApp(
-              controllerFactory: () => _WidePreviewPlayerController(artwork!),
-              lyricDocument: _monetFixtureDocument,
-              config: AppConfigState.initial.copyWith(
-                localeCode: 'en',
-                playerWideView: view,
-              ),
-              theme: ThemeData.dark().copyWith(
-                textTheme: ThemeData.dark().textTheme.apply(
-                  fontFamily: 'WidePreview',
-                  fontFamilyFallback: ['WidePreviewCjk'],
+            child: AppUiStyleScope(
+              style: style,
+              child: _buildPlayerTestApp(
+                controllerFactory: () => _WidePreviewPlayerController(artwork!),
+                platformName: 'QQ Music',
+                config: AppConfigState.initial.copyWith(
+                  localeCode: 'en',
+                  uiStyle: style,
+                  playerStageId: AppPlayerStageRegistry.classicId,
                 ),
+                theme:
+                    (brightness == Brightness.light
+                            ? AppTheme.light(skin, uiStyle: style)
+                            : AppTheme.dark(skin, uiStyle: style))
+                        .copyWith(
+                          textTheme: ThemeData(
+                            brightness: brightness,
+                          ).textTheme.apply(fontFamily: 'Roboto'),
+                        ),
               ),
             ),
           ),
         );
-        await tester.runAsync(
-          () => precacheImage(
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await precacheImage(
             MemoryImage(artwork!),
             tester.element(find.byType(PlayerPage)),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        final boundary = tester.renderObject<RenderRepaintBoundary>(
-          find.byKey(capture),
-        );
-        await tester.runAsync(() async {
-          final image = await boundary.toImage();
-          try {
-            final bytes = await image.toByteData(
-              format: ui.ImageByteFormat.png,
-            );
-            final file = File('/tmp/he-wide-player-previews/${view.name}.png');
-            await file.parent.create(recursive: true);
-            await file.writeAsBytes(bytes!.buffer.asUint8List());
-          } finally {
-            image.dispose();
-          }
+          );
         });
+        await tester.pumpAndSettle();
+        await _saveInterfacePreview(
+          tester,
+          capture,
+          '${style.name}-${brightness.name}-player',
+        );
+        final navigator = Navigator.of(
+          tester.element(find.byType(PlayerPage)),
+          rootNavigator: true,
+        );
+        await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+        await tester.pumpAndSettle();
+        final moreSurface = tester.widget<PlayerSheetSurface>(
+          find.byType(PlayerSheetSurface),
+        );
+        final config = brightness == Brightness.light ? skin.light : skin.dark;
+        expect(
+          moreSurface.style.backgroundColor,
+          config.colors.bottomSheetBackground.withValues(alpha: 1),
+        );
+        expect(find.byType(PlayerSheetMaterial), findsOneWidget);
+        expect(find.byType(AppSkinBottomSheetSurface), findsNothing);
+        await _saveInterfacePreview(
+          tester,
+          capture,
+          '${style.name}-${brightness.name}-more',
+        );
+        await _scrollPlayerMoreSheetTo(tester, 'Copy Song ID');
+        await _saveInterfacePreview(
+          tester,
+          capture,
+          '${style.name}-${brightness.name}-more-scrolled',
+        );
+        navigator.pop();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('player-more-button')));
+        await tester.pumpAndSettle();
+        await _saveInterfacePreview(
+          tester,
+          capture,
+          '${style.name}-${brightness.name}-settings',
+        );
+        navigator.pop();
+        await tester.pumpAndSettle();
+        for (final (action, name) in [
+          ('Speed', 'speed'),
+          ('Sleep Timer', 'sleep'),
+          ('Player Style', 'style'),
+          ('Quality', 'quality'),
+          ('Download', 'download'),
+        ]) {
+          await tester.tap(
+            action == 'Download'
+                ? find.byIcon(Icons.more_horiz_rounded)
+                : find.byKey(const ValueKey('player-more-button')),
+          );
+          await tester.pumpAndSettle();
+          await _scrollPlayerMoreSheetTo(tester, action);
+          await tester.tap(find.text(action));
+          await tester.pumpAndSettle();
+          if (name != 'style') {
+            final surface = tester.widget<PlayerSheetSurface>(
+              find.byType(PlayerSheetSurface),
+            );
+            expect(
+              surface.style.backgroundColor,
+              config.colors.bottomSheetBackground.withValues(alpha: 1),
+            );
+          }
+          await _saveInterfacePreview(
+            tester,
+            capture,
+            '${style.name}-${brightness.name}-$name',
+          );
+          navigator.pop();
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byIcon(Icons.queue_music_rounded));
+        await tester.pumpAndSettle();
+        await _saveInterfacePreview(
+          tester,
+          capture,
+          '${style.name}-${brightness.name}-queue',
+        );
+        expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump();
+        await tester.pumpAndSettle();
       }
-    },
-    skip: !const bool.fromEnvironment('GENERATE_WIDE_PLAYER_PREVIEWS'),
-  );
+    }
+  }, skip: !const bool.fromEnvironment('GENERATE_PLAYER_INTERFACE_PREVIEWS'));
+
+  testWidgets('export wide player view previews', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    final artwork = await tester.runAsync(() async {
+      await (FontLoader('WidePreview')..addFont(
+            File(
+              'test/assets/fonts/Roboto-Regular.ttf',
+            ).readAsBytes().then(ByteData.sublistView),
+          ))
+          .load();
+      await (FontLoader('WidePreviewCjk')..addFont(
+            File(
+              'test/assets/fonts/DroidSansFallback-PreviewSubset.ttf',
+            ).readAsBytes().then(ByteData.sublistView),
+          ))
+          .load();
+      await (FontLoader(
+        'MaterialIcons',
+      )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+      return File('test/assets/player/artist_photo.png').readAsBytes();
+    });
+    for (final view in AppPlayerWideView.values) {
+      const capture = ValueKey('wide-player-preview');
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: capture,
+          child: _buildPlayerTestApp(
+            controllerFactory: () => _WidePreviewPlayerController(artwork!),
+            lyricDocument: _monetFixtureDocument,
+            config: AppConfigState.initial.copyWith(
+              localeCode: 'en',
+              playerWideView: view,
+            ),
+            theme: ThemeData.dark().copyWith(
+              textTheme: ThemeData.dark().textTheme.apply(
+                fontFamily: 'WidePreview',
+                fontFamilyFallback: ['WidePreviewCjk'],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => precacheImage(
+          MemoryImage(artwork!),
+          tester.element(find.byType(PlayerPage)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(capture),
+      );
+      await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          final file = File('/tmp/he-wide-player-previews/${view.name}.png');
+          await file.parent.create(recursive: true);
+          await file.writeAsBytes(bytes!.buffer.asUint8List());
+        } finally {
+          image.dispose();
+        }
+      });
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+  }, skip: !const bool.fromEnvironment('GENERATE_WIDE_PLAYER_PREVIEWS'));
 
   for (final size in const [
     Size(1000, 480),
@@ -4638,6 +4647,7 @@ Widget _buildPlayerTestApp({
   ScreenWakeLockPort? screenWakeLockPort,
   AudioSpectrumPort? spectrumPort,
   RealtimeSpectrumController? spectrumController,
+  AppPlaybackEngine? activeEngine,
   VoidCallback? onPlayerPageBuild,
   Stream<SleepTimerState>? sleepTimerStates,
   Stream<DateTime>? sleepTimerTimes,
@@ -4654,6 +4664,10 @@ Widget _buildPlayerTestApp({
         ),
       ),
       playerControllerProvider.overrideWith(controllerFactory),
+      if (activeEngine != null || spectrumController != null)
+        activePlaybackEngineProvider.overrideWithValue(
+          activeEngine ?? AppPlaybackEngine.mpv,
+        ),
       if (lyricDocument != null)
         currentLyricDocumentProvider.overrideWithValue(
           AsyncData<LyricDocument>(lyricDocument),

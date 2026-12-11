@@ -15,6 +15,7 @@ import 'app_lyric_font_preset.dart';
 import 'app_lyric_highlight_color.dart';
 import 'app_lyric_highlight_mode.dart';
 import 'app_online_audio_quality.dart';
+import 'app_playback_engine.dart';
 import 'app_theme_accent.dart';
 import 'app_theme_mode.dart';
 import '../theme/player/app_player_style_registry.dart';
@@ -37,6 +38,7 @@ const _writeDownloadReplayGainTagsKey =
     'app_config.write_download_replay_gain_tags';
 const _wifiOnlineAudioQualityPreferenceKey =
     'app_config.wifi_online_audio_quality_preference';
+const _playbackEngineKey = 'app_config.playback_engine';
 const _cellularOnlineAudioQualityPreferenceKey =
     'app_config.cellular_online_audio_quality_preference';
 const _lastSelectedOnlineAudioQualityNameKey =
@@ -160,6 +162,9 @@ class AppConfigDataSource {
       writeDownloadReplayGainTags:
           prefs.getBool(_writeDownloadReplayGainTagsKey) ??
           AppConfigState.initial.writeDownloadReplayGainTags,
+      playbackEnginePreference: AppPlaybackEngine.fromPreference(
+        prefs.getString(_playbackEngineKey),
+      ),
       wifiOnlineAudioQualityPreference: _readNetworkAudioQuality(
         prefs,
         _wifiOnlineAudioQualityPreferenceKey,
@@ -243,6 +248,7 @@ class AppConfigDataSource {
       await prefs.setString(_customSkinKey, customSkin.encode());
     }
     await prefs.setBool(_skinAnimationEnabledKey, state.enableSkinAnimation);
+    await _writePlaybackEnginePreference(prefs, state.playbackEnginePreference);
     await prefs.setBool(_showContentBackgroundKey, state.showContentBackground);
     await prefs.setBool(_monochromeKey, state.isMonochrome);
     await prefs.setString(_localeKey, state.localeCode);
@@ -329,6 +335,21 @@ class AppConfigDataSource {
     } else {
       await prefs.setString(_githubDownloadProxyIdKey, githubDownloadProxyId);
     }
+  }
+
+  Future<void> savePlaybackEnginePreference(AppPlaybackEngine engine) async {
+    final prefs = await SharedPreferences.getInstance();
+    await _writePlaybackEnginePreference(prefs, engine);
+  }
+
+  Future<void> _writePlaybackEnginePreference(
+    SharedPreferences prefs,
+    AppPlaybackEngine? engine,
+  ) async {
+    final saved = engine == null
+        ? await prefs.remove(_playbackEngineKey)
+        : await prefs.setString(_playbackEngineKey, engine.name);
+    if (!saved) throw StateError('Could not save playback engine preference');
   }
 
   /// 刷新、登录、登出集中写入一份凭据，普通设置保存不触碰它。

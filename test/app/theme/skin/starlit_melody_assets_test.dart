@@ -21,10 +21,10 @@ const _darkEvaluationHash =
     '704ad67cc9b98dfe86d25b7a35d289a2d4bb0ff7ba9763cb7fac68638176650a';
 const _lightPreviewPath = 'assets/skins/starlit_melody/preview_light.png';
 const _lightPreviewHash =
-    '1c1fcba2dc32f23f9de1cb1ee4dab697b264d9591cc4b62a256ac6d76f7d14cf';
+    '5afae20a9b4a33e59ac782c69a42f813c609e965e74fddcd1fdf860e979af13f';
 const _darkPreviewPath = 'assets/skins/starlit_melody/preview_dark.png';
 const _darkPreviewHash =
-    'd0dbc147100d4f4df72c1446d917154e541a9aa2bc121cebb4da1bcd51de53ad';
+    '981f3c6f32a75e5abcbad2969383e9908cd1b471188a7fc1ea451f8ba524b758';
 
 void main() {
   test('evaluation assets match their recorded provenance', () async {

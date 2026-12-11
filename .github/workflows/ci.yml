@@ -7,7 +7,7 @@ on:
       - main
 
 env:
-  FLUTTER_VERSION: "3.41.9"
+  FLUTTER_VERSION: "3.50.0"
   JAVA_VERSION: "17"
 
 jobs:

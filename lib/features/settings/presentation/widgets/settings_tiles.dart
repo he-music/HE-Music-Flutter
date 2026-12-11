@@ -245,6 +245,6 @@ class _SettingsTileShell extends StatelessWidget {
     color: highlighted
         ? Theme.of(context).colorScheme.secondaryContainer
         : Colors.transparent,
-    child: child,
+    child: Material(type: MaterialType.transparency, child: child),
   );
 }

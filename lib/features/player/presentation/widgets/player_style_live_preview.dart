@@ -125,7 +125,7 @@ const PlayerTrack _demoTrack = PlayerTrack(
   platform: 'preview',
 );
 
-/// 预览用模拟频谱控制器：输出固定波形，避免接入真实麦克风采集。
+/// 预览用模拟频谱控制器：输出固定波形，不依赖播放器音频。
 class _PreviewSpectrumController extends RealtimeSpectrumController {
   @override
   RealtimeSpectrumState build() {

@@ -20,7 +20,7 @@ version: 1.0.24+15
 
 environment:
   sdk: ^3.11.0
-  flutter: '>=3.41.0'
+  flutter: '>=3.50.0'
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -42,6 +42,12 @@ dependencies:
   json_annotation: ^4.12.0
   just_audio:
     path: third_party/just_audio
+  just_audio_platform_interface:
+    git:
+      url: https://github.com/ryanheise/just_audio.git
+      ref: fcba2a37d63bd1bf0a933621d60f8e870310aa67
+      path: just_audio_platform_interface
+  mpv_audio_kit: 0.8.1
   cached_network_image: ^3.4.1
   photo_view: ^0.15.0
   material_color_utilities: ^0.13.0

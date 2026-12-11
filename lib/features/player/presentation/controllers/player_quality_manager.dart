@@ -109,13 +109,19 @@ class PlayerQualityManager {
     required List<PlayerQualityOption> availableQualities,
   }) {
     final format = track.format?.trim().toLowerCase();
+    String? compatibleName;
     for (final option in availableQualities) {
-      if (option.quality == track.bitrate &&
-          option.format.trim().toLowerCase() == format) {
-        return option.name;
+      if (option.quality != track.bitrate) continue;
+      final requestedFormat = option.format.trim().toLowerCase();
+      if (requestedFormat == format) return option.name;
+      // Match resolver output only after checking for an exact format.
+      if ((requestedFormat == 'mflac' && format == 'flac') ||
+          (requestedFormat == 'aac' && format == 'm4a')) {
+        compatibleName ??= option.name;
       }
     }
-    return resolveSelectedQualityName(availableQualities: availableQualities);
+    return compatibleName ??
+        resolveSelectedQualityName(availableQualities: availableQualities);
   }
 
   /// 按名称查找音质选项。

@@ -173,7 +173,7 @@ final class DecryptingAudioSource extends StreamAudioSource {
         final pending = _sampleFile;
         if (pending != null) {
           await read.close();
-          return _sampleFileResponse(pending, start, end);
+          return await _sampleFileResponse(pending, start, end);
         }
         final fallback = _loadSamplesSerial(read, header.bytes, input);
         _sampleFile = fallback;

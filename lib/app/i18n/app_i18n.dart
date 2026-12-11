@@ -359,6 +359,7 @@ abstract final class AppI18n {
       'settings.group.appearance.theme': '主题与配色',
       'settings.group.appearance.display': '显示效果',
       'settings.group.playback.audio': '音频',
+      'settings.group.playback.advanced': '高级',
       'settings.group.playback.cache': '音频缓存',
       'settings.group.playback.lyric_cache': '歌词缓存',
       'settings.lyric_cache.automatic': '自动歌词缓存',
@@ -425,6 +426,20 @@ abstract final class AppI18n {
       'settings.replay_gain': '响度均衡',
       'settings.replay_gain.desc': '缩小歌曲间的响度差异。仅对含响度数据的音源生效。',
       'settings.audio_quality.wifi': 'Wi-Fi 播放音质',
+      'settings.playback_engine': '播放引擎',
+      'settings.playback_engine.native': '原生引擎',
+      'settings.playback_engine.native.desc': '使用平台原生播放器',
+      'settings.playback_engine.mpv': 'MPV 引擎',
+      'settings.playback_engine.mpv.desc': '使用 MPV 解码，支持实时频谱',
+      'settings.playback_engine.pending': '当前使用{engine}，完全退出并重新打开应用后切换',
+      'settings.playback_engine.save_failed': '未能保存播放引擎设置，请重试。',
+      'settings.playback_engine.restart.title': '重启后切换播放引擎',
+      'settings.playback_engine.restart.message': '现在重启会停止当前播放。你也可以稍后重启。',
+      'settings.playback_engine.restart.manual': '请完全退出并重新打开应用，切换才会生效。',
+      'settings.playback_engine.restart.now': '立即重启',
+      'settings.playback_engine.restart.later': '稍后',
+      'settings.playback_engine.restart.dismiss': '知道了',
+      'settings.playback_engine.restart.failed': '未能重启，请手动退出并重新打开应用。',
       'settings.audio_quality.cellular': '蜂窝网络播放音质',
       'settings.audio_quality.option.auto': '自动',
       'settings.audio_quality.option.128mp3': '128mp3',
@@ -787,6 +802,7 @@ abstract final class AppI18n {
       'player.style.artist_photo': '歌手写真',
       'player.style.album_cover': '专辑封面',
       'player.style.radial_spectrum': '环形频谱',
+      'player.style.spectrum_requires_mpv': '实时频谱需要 MPV 引擎',
       'player.style.monet_lyrics': '莫奈',
       'player.style.fold_lyrics': '折页',
       'player.style.fold_lyrics.description': '歌词交替折叠，随换句连动展开，当前句平展聚焦',
@@ -813,16 +829,6 @@ abstract final class AppI18n {
       'player.style.group.lyrics': '歌词',
       'player.style.cover_gradient': '封面色',
       'player.style.legacy': '经典歌词',
-      'player.spectrum.permission.title': '允许显示实时频谱',
-      'player.spectrum.permission.message':
-          'Android 要求授予麦克风权限才能分析当前播放器的音频。HE Music 不会录音，也不会保存或上传音频数据。',
-      'player.spectrum.permission.continue': '继续授权',
-      'player.spectrum.permission.denied': '未获得权限，播放器样式没有改变。',
-      'player.spectrum.permission.failed': '无法检查频谱权限，请稍后重试。',
-      'player.spectrum.permission.settings_title': '需要在系统设置中授权',
-      'player.spectrum.permission.settings_message':
-          '麦克风权限已被永久拒绝。请在系统设置中允许后，再次选择环形频谱。',
-      'player.spectrum.permission.open_settings': '打开设置',
       'player.action.search_same': '同名搜索',
       'player.action.quality': '音质',
       'player.action.view_album': '查看专辑',
@@ -874,6 +880,8 @@ abstract final class AppI18n {
       'player.queue.open': '打开播放列表',
       'player.queue.open_source': '打开来源',
       'player.noTrack': '暂无歌曲',
+      'player.badge.mpv': '正在使用 MPV 引擎',
+      'player.badge.local_decryption': '当前音源使用本地解密',
       'player.lyrics': '歌词',
       'player.lyrics.empty': '暂无歌词',
       'player.mode': '播放模式',
@@ -1501,6 +1509,7 @@ abstract final class AppI18n {
       'settings.group.appearance.theme': 'Theme & Color',
       'settings.group.appearance.display': 'Display Effects',
       'settings.group.playback.audio': 'Audio',
+      'settings.group.playback.advanced': 'Advanced',
       'settings.group.playback.cache': 'Audio Cache',
       'settings.group.playback.lyric_cache': 'Lyric Cache',
       'settings.lyric_cache.automatic': 'Automatic lyric cache',
@@ -1580,6 +1589,27 @@ abstract final class AppI18n {
       'settings.replay_gain.desc':
           'Reduce loudness differences between tracks with loudness data.',
       'settings.audio_quality.wifi': 'Wi-Fi Audio Quality',
+      'settings.playback_engine': 'Playback Engine',
+      'settings.playback_engine.native': 'Native',
+      'settings.playback_engine.native.desc': 'Uses the platform media player',
+      'settings.playback_engine.mpv': 'MPV',
+      'settings.playback_engine.mpv.desc':
+          'Uses MPV decoding with a real-time spectrum',
+      'settings.playback_engine.pending':
+          'Currently using {engine}. Fully quit and reopen the app to switch.',
+      'settings.playback_engine.save_failed':
+          'Could not save the playback engine. Try again.',
+      'settings.playback_engine.restart.title':
+          'Restart to switch playback engines',
+      'settings.playback_engine.restart.message':
+          'Restarting now will stop playback. You can also restart later.',
+      'settings.playback_engine.restart.manual':
+          'Fully quit and reopen the app to apply the change.',
+      'settings.playback_engine.restart.now': 'Restart now',
+      'settings.playback_engine.restart.later': 'Later',
+      'settings.playback_engine.restart.dismiss': 'Got it',
+      'settings.playback_engine.restart.failed':
+          'Could not restart. Fully quit and reopen the app to switch.',
       'settings.audio_quality.cellular': 'Cellular Audio Quality',
       'settings.audio_quality.option.auto': 'Auto',
       'settings.audio_quality.option.128mp3': '128mp3',
@@ -1998,6 +2028,8 @@ abstract final class AppI18n {
       'player.style.artist_photo': 'Artist Photo',
       'player.style.album_cover': 'Album Cover',
       'player.style.radial_spectrum': 'Radial Spectrum',
+      'player.style.spectrum_requires_mpv':
+          'The real-time spectrum requires the MPV engine',
       'player.style.monet_lyrics': 'Monet',
       'player.style.fold_lyrics': 'Fold',
       'player.style.fold_lyrics.description':
@@ -2032,18 +2064,6 @@ abstract final class AppI18n {
           'Measured words and fragments arrange the current line like thoughts surfacing',
       'player.style.preview.cover': 'Cover page',
       'player.style.preview.lyrics': 'Lyrics page',
-      'player.spectrum.permission.title': 'Allow Real-time Spectrum',
-      'player.spectrum.permission.message':
-          'Android requires microphone permission to analyze audio from the current player. HE Music does not record, save, or upload audio data.',
-      'player.spectrum.permission.continue': 'Continue',
-      'player.spectrum.permission.denied':
-          'Permission was not granted. The player style was not changed.',
-      'player.spectrum.permission.failed':
-          'Unable to check spectrum permission. Try again later.',
-      'player.spectrum.permission.settings_title': 'Allow Access in Settings',
-      'player.spectrum.permission.settings_message':
-          'Microphone permission is permanently denied. Allow it in system settings, then select Radial Spectrum again.',
-      'player.spectrum.permission.open_settings': 'Open Settings',
       'player.action.search_same': 'Search Same Name',
       'player.action.quality': 'Quality',
       'player.action.view_album': 'View Album',
@@ -2099,6 +2119,9 @@ abstract final class AppI18n {
       'player.queue.open': 'Open Queue',
       'player.queue.open_source': 'Open Source',
       'player.noTrack': 'No Track',
+      'player.badge.mpv': 'Using the MPV engine',
+      'player.badge.local_decryption':
+          'Current source uses on-device decryption',
       'player.lyrics': 'Lyrics',
       'player.lyrics.empty': 'No lyrics available',
       'player.mode': 'Play Mode',
