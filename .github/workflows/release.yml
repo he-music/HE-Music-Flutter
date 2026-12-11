@@ -80,7 +80,8 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
+          # AGP 的 Release Lint 使用 JDK 21 提供的 List.removeLast()。
+          java-version: "21"
 
       - name: 设置 Flutter
         uses: subosito/flutter-action@v2
