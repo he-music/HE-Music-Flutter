@@ -53,6 +53,7 @@ abstract final class SettingsItemIds {
   static const playbackEngine = 'playback-engine';
   static const writeDownloadReplayGainTags = 'write-download-replay-gain-tags';
   static const wifiOnlineAudioQuality = 'wifi-online-audio-quality';
+  static const listSongPlayMode = 'list-song-play-mode';
   static const cellularOnlineAudioQuality = 'cellular-online-audio-quality';
   static const lyricHighlightColor = 'lyric-highlight-color';
   static const lyricFontPreset = 'lyric-font-preset';
@@ -249,6 +250,15 @@ const List<SettingsItemNode> settingsItems = <SettingsItemNode>[
     kind: SettingsItemKind.toggle,
     icon: Icons.contrast_rounded,
     keywords: <String>['黑白', '灰度', '外观'],
+  ),
+  SettingsItemNode(
+    id: SettingsItemIds.listSongPlayMode,
+    sectionId: SettingsSectionIds.playback,
+    groupId: SettingsGroupIds.playbackAudio,
+    titleKey: 'settings.list_song_play_mode',
+    kind: SettingsItemKind.select,
+    icon: Icons.queue_music_rounded,
+    keywords: <String>['点歌', '播放列表', '播放队列', '插播', 'queue'],
   ),
   SettingsItemNode(
     id: SettingsItemIds.wifiOnlineAudioQuality,

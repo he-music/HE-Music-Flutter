@@ -43,6 +43,17 @@ Future<List<PlayerTrack>> localSongsToTracks(
   ];
 }
 
+Future<void> playLocalSongFromList(
+  WidgetRef ref,
+  List<LocalSong> songs,
+  int index,
+) => playLocalSongs(
+  ref,
+  songs,
+  startIndex: index,
+  replaceQueue: !ref.read(appConfigProvider).keepQueueOnListSongTap,
+);
+
 /// Single-song actions preserve the queue; batch actions play the full selection.
 Future<void> playLocalSongs(
   WidgetRef ref,

@@ -38,6 +38,7 @@ const _writeDownloadReplayGainTagsKey =
     'app_config.write_download_replay_gain_tags';
 const _wifiOnlineAudioQualityPreferenceKey =
     'app_config.wifi_online_audio_quality_preference';
+const _keepQueueOnListSongTapKey = 'app_config.keep_queue_on_list_song_tap';
 const _playbackEngineKey = 'app_config.playback_engine';
 const _cellularOnlineAudioQualityPreferenceKey =
     'app_config.cellular_online_audio_quality_preference';
@@ -162,6 +163,9 @@ class AppConfigDataSource {
       writeDownloadReplayGainTags:
           prefs.getBool(_writeDownloadReplayGainTagsKey) ??
           AppConfigState.initial.writeDownloadReplayGainTags,
+      keepQueueOnListSongTap:
+          prefs.getBool(_keepQueueOnListSongTapKey) ??
+          AppConfigState.initial.keepQueueOnListSongTap,
       playbackEnginePreference: AppPlaybackEngine.fromPreference(
         prefs.getString(_playbackEngineKey),
       ),
@@ -248,6 +252,10 @@ class AppConfigDataSource {
       await prefs.setString(_customSkinKey, customSkin.encode());
     }
     await prefs.setBool(_skinAnimationEnabledKey, state.enableSkinAnimation);
+    await prefs.setBool(
+      _keepQueueOnListSongTapKey,
+      state.keepQueueOnListSongTap,
+    );
     await _writePlaybackEnginePreference(prefs, state.playbackEnginePreference);
     await prefs.setBool(_showContentBackgroundKey, state.showContentBackground);
     await prefs.setBool(_monochromeKey, state.isMonochrome);

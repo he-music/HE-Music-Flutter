@@ -28,6 +28,7 @@ class AppConfigState {
     required this.showContentBackground,
     required this.isMonochrome,
     required this.localeCode,
+    this.keepQueueOnListSongTap = false,
     this.playbackEnginePreference,
     required this.wifiOnlineAudioQualityPreference,
     required this.cellularOnlineAudioQualityPreference,
@@ -70,6 +71,7 @@ class AppConfigState {
   final bool showContentBackground;
   final bool isMonochrome;
   final String localeCode;
+  final bool keepQueueOnListSongTap;
   final AppPlaybackEngine? playbackEnginePreference;
 
   AppPlaybackEngine get playbackEngine => AppPlaybackEngine.resolve(
@@ -130,6 +132,7 @@ class AppConfigState {
     bool? showContentBackground,
     bool? isMonochrome,
     String? localeCode,
+    bool? keepQueueOnListSongTap,
     AppPlaybackEngine? playbackEnginePreference,
     bool clearPlaybackEnginePreference = false,
     AppOnlineAudioQuality? wifiOnlineAudioQualityPreference,
@@ -197,6 +200,8 @@ class AppConfigState {
           showContentBackground ?? this.showContentBackground,
       isMonochrome: isMonochrome ?? this.isMonochrome,
       localeCode: localeCode ?? this.localeCode,
+      keepQueueOnListSongTap:
+          keepQueueOnListSongTap ?? this.keepQueueOnListSongTap,
       playbackEnginePreference: clearPlaybackEnginePreference
           ? null
           : playbackEnginePreference ?? this.playbackEnginePreference,

@@ -110,7 +110,7 @@ class _DownloadedMusicContentState extends ConsumerState<DownloadedMusicContent>
                 {'count': '${playable.length}'},
               ),
               enabled: playable.isNotEmpty,
-              onPlayAll: () => unawaited(_play(playable, 0)),
+              onPlayAll: () => unawaited(_playAll(playable)),
             ),
             Expanded(
               child: ScrollToTopOverlay(
@@ -148,9 +148,7 @@ class _DownloadedMusicContentState extends ConsumerState<DownloadedMusicContent>
                             ),
                           ),
                           onTap: song.isAvailable
-                              ? () => unawaited(
-                                  _play(playable, playable.indexOf(song)),
-                                )
+                              ? () => unawaited(_playSong(song))
                               : null,
                           onMoreTap: () => unawaited(_showActions(song)),
                         );
@@ -191,20 +189,27 @@ class _DownloadedMusicContentState extends ConsumerState<DownloadedMusicContent>
           source: _queueSource,
         );
   });
-  Future<void> _play(List<DownloadedSong> songs, int index) async {
-    await _run(() async {
-      await ref
-          .read(playerControllerProvider.notifier)
-          .replaceQueue(
-            songs.map(downloadedSongToTrack).toList(growable: false),
-            startIndex: index,
-            queueSource: _queueSource,
-          );
-      if (ref.read(playerControllerProvider).playbackFailure != null) {
-        ref.invalidate(downloadedSongsProvider);
-      }
-    });
-  }
+  Future<void> _playAll(List<DownloadedSong> songs) => _play(
+    () => ref
+        .read(playerControllerProvider.notifier)
+        .replaceQueue(
+          songs.map(downloadedSongToTrack).toList(growable: false),
+          queueSource: _queueSource,
+        ),
+  );
+
+  Future<void> _playSong(DownloadedSong song) => _play(
+    () => ref
+        .read(playerControllerProvider.notifier)
+        .insertNextAndPlay(downloadedSongToTrack(song)),
+  );
+
+  Future<void> _play(Future<void> Function() action) => _run(() async {
+    await action();
+    if (ref.read(playerControllerProvider).playbackFailure != null) {
+      ref.invalidate(downloadedSongsProvider);
+    }
+  });
 
   Future<void> _showActions(DownloadedSong song) async {
     final songId = song.task.songId?.trim() ?? '';

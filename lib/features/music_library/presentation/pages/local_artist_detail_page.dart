@@ -121,7 +121,7 @@ class LocalArtistDetailPage extends ConsumerWidget {
   }
 
   Future<void> _playSong(WidgetRef ref, List<LocalSong> songs, int index) =>
-      playLocalSongs(ref, songs, startIndex: index);
+      playLocalSongFromList(ref, songs, index);
 
   Future<void> _playAll(WidgetRef ref, List<LocalSong> songs) =>
       playLocalSongs(ref, songs, replaceQueue: true);

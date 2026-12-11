@@ -58,6 +58,20 @@ void main() {
   });
 
   test(
+    'list song playback defaults to the list and persists the choice',
+    () async {
+      const source = AppConfigDataSource();
+      final initial = await source.load();
+      expect(initial.keepQueueOnListSongTap, isFalse);
+      await source.save(initial.copyWith(keepQueueOnListSongTap: true));
+      final updated = await source.load();
+      expect(updated.keepQueueOnListSongTap, isTrue);
+      await source.save(updated.copyWith(keepQueueOnListSongTap: false));
+      expect((await source.load()).keepQueueOnListSongTap, isFalse);
+    },
+  );
+
+  test(
     'download ReplayGain tag writing is opt-in and independent of playback',
     () async {
       const source = AppConfigDataSource();

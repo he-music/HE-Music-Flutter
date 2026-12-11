@@ -343,7 +343,7 @@ class _SongDetailPageState extends ConsumerState<SongDetailPage> {
               title: song.title.trim().isEmpty ? widget.title : song.title,
             ),
             onTapSong: (songs, index) =>
-                _songActions.playAll(context, songs, startIndex: index),
+                _songActions.playSongFromList(context, songs, index),
             onTapAlbum: (album) => context.pushAlbumDetail(
               id: album.id,
               platform: album.platform,

@@ -546,6 +546,42 @@ void main() {
   });
 
   testWidgets(
+    'song playback options explain their behavior only in the sheet',
+    (tester) async {
+      final container = _createContainer(authToken: null, localeCode: 'en');
+      addTearDown(container.dispose);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 800);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(_buildSettingsApp(container: container));
+      await tester.pump();
+
+      await tester.tap(find.text('Playback'));
+      await tester.pumpAndSettle();
+      final defaultDescription = find.textContaining(
+        'In albums, playlists, charts',
+      );
+      final keepQueueDescription = find.textContaining(
+        'without replacing the queue',
+      );
+      expect(find.text('By list (default)'), findsOneWidget);
+      expect(defaultDescription, findsNothing);
+      expect(keepQueueDescription, findsNothing);
+
+      await tester.tap(find.text('When choosing a song'));
+      await tester.pumpAndSettle();
+      expect(defaultDescription, findsOneWidget);
+      expect(keepQueueDescription, findsOneWidget);
+      await tester.tap(find.text('Play, keep queue'));
+      await tester.pumpAndSettle();
+      expect(container.read(appConfigProvider).keepQueueOnListSongTap, isTrue);
+      expect(find.text('Play, keep queue'), findsOneWidget);
+      expect(keepQueueDescription, findsNothing);
+    },
+  );
+
+  testWidgets(
     'engine can defer restart, revert, and restart after saving the choice',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;

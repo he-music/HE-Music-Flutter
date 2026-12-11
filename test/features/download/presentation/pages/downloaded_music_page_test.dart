@@ -75,7 +75,8 @@ void main() {
       expect(player.played, isEmpty);
       await tester.tap(find.text('夜曲'));
       await tester.pump();
-      expect(player.played.map((song) => song.path), ['/tmp/first.mp3']);
+      expect(player.inserted?.path, '/tmp/first.mp3');
+      expect(player.played, isEmpty);
       await tester.tap(find.byKey(const Key('downloaded-music-play-all')));
       await tester.pump();
       expect(player.played.map((song) => song.path), ['/tmp/first.mp3']);
@@ -144,8 +145,8 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(player.played.single.path, '/tmp/first.mp3');
-      expect(player.played.single.platform, 'qq');
+      expect(player.inserted?.path, '/tmp/first.mp3');
+      expect(player.inserted?.platform, 'qq');
       expect(
         tester
             .widget<SongListItem>(
@@ -385,6 +386,7 @@ class _Config extends AppConfigController {
 
 class _Player extends PlayerController {
   List<PlayerTrack> played = [];
+  PlayerTrack? inserted;
   PlayerTrack? appended;
   PlayerQueueSource? source;
   @override
@@ -405,6 +407,15 @@ class _Player extends PlayerController {
     state = PlayerPlaybackState.initial(
       queue,
     ).copyWith(currentIndex: startIndex);
+  }
+
+  @override
+  Future<void> insertNextAndPlay(PlayerTrack track) async {
+    inserted = track;
+    final queue = [...state.queue];
+    final index = queue.isEmpty ? 0 : state.currentIndex + 1;
+    queue.insert(index, track);
+    state = state.copyWith(queue: queue, currentIndex: index);
   }
 
   @override

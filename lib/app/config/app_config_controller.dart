@@ -156,6 +156,10 @@ class AppConfigController extends Notifier<AppConfigState> {
     _update(state.copyWith(localeCode: localeCode));
   }
 
+  void setKeepQueueOnListSongTap(bool value) {
+    _update(state.copyWith(keepQueueOnListSongTap: value));
+  }
+
   void setWifiOnlineAudioQualityPreference(AppOnlineAudioQuality quality) {
     _update(state.copyWith(wifiOnlineAudioQualityPreference: quality));
   }
@@ -407,6 +411,7 @@ class AppConfigController extends Notifier<AppConfigState> {
       showContentBackground: loaded.showContentBackground,
       isMonochrome: loaded.isMonochrome,
       localeCode: loaded.localeCode,
+      keepQueueOnListSongTap: loaded.keepQueueOnListSongTap,
       playbackEnginePreference: loaded.playbackEnginePreference,
       clearPlaybackEnginePreference: loaded.playbackEnginePreference == null,
       wifiOnlineAudioQualityPreference: loaded.wifiOnlineAudioQualityPreference,

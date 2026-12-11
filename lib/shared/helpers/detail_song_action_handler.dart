@@ -111,6 +111,23 @@ class DetailSongActionHandler {
     }
   }
 
+  Future<void> playSongFromList(
+    BuildContext context,
+    List<SongInfo> songs,
+    int index,
+  ) async {
+    if (index < 0 || index >= songs.length) return;
+    if (!ref.read(appConfigProvider).keepQueueOnListSongTap) {
+      await playAll(context, songs, startIndex: index);
+      return;
+    }
+    try {
+      await playSongNow(songs[index]);
+    } catch (error) {
+      _showPlayError(error);
+    }
+  }
+
   Future<void> playAll(
     BuildContext context,
     List<SongInfo> songs, {
@@ -136,15 +153,17 @@ class DetailSongActionHandler {
         ),
       );
     } catch (error) {
-      _showErrorMessage(
-        AppI18n.format(
-          ref.read(appConfigProvider),
-          'detail.play_failed',
-          <String, String>{'error': '$error'},
-        ),
-      );
+      _showPlayError(error);
     }
   }
+
+  void _showPlayError(Object error) => _showErrorMessage(
+    AppI18n.format(
+      ref.read(appConfigProvider),
+      'detail.play_failed',
+      <String, String>{'error': '$error'},
+    ),
+  );
 
   Future<void> appendAllToQueue(List<SongInfo> songs) async {
     if (songs.isEmpty) {

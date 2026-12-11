@@ -219,7 +219,7 @@ class _RecommendSongListPageState extends ConsumerState<RecommendSongListPage> {
           resolveSongCover: songActions.resolveCoverUrl,
           resolvePlatformId: songActions.resolvePlatformId,
           onTapSong: (song, coverUrl, index) =>
-              songActions.playAll(context, songs, startIndex: index),
+              songActions.playSongFromList(context, songs, index),
           onLikeSong: songActions.toggleSongFavorite,
           onMoreSong: (song, coverUrl) => songActions.showSongActions(
             context: context,

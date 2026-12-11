@@ -222,6 +222,49 @@ void main() {
     );
   });
 
+  for (final keepQueue in [false, true]) {
+    testWidgets('album song row respects keep queue preference: $keepQueue', (
+      tester,
+    ) async {
+      final player = _TestPlayerController();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appConfigProvider.overrideWith(
+              () => _TestAppConfigController(keepQueue: keepQueue),
+            ),
+            playerControllerProvider.overrideWith(() => player),
+            albumDetailRepositoryProvider.overrideWithValue(
+              _FakeAlbumDetailRepository(),
+            ),
+            onlinePlatformsProvider.overrideWith(
+              _TestOnlinePlatformsController.new,
+            ),
+          ],
+          child: const MaterialApp(
+            home: AlbumDetailPage(id: 'album-1', platform: 'qq', title: '测试专辑'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('专辑第二首'));
+      await tester.pump();
+
+      if (keepQueue) {
+        expect(player.inserted?.id, 'song-2');
+        expect(_TestPlayerController.replaceQueueCallCount, 0);
+      } else {
+        expect(player.inserted, isNull);
+        expect(_TestPlayerController.lastReplacedQueue.map((song) => song.id), [
+          'song-1',
+          'song-2',
+        ]);
+        expect(player.replacedStartIndex, 1);
+      }
+    });
+  }
+
   testWidgets('album detail batch add to queue appends selected songs', (
     tester,
   ) async {
@@ -263,9 +306,13 @@ void main() {
 }
 
 class _TestAppConfigController extends AppConfigController {
+  _TestAppConfigController({this.keepQueue = false});
+
+  final bool keepQueue;
+
   @override
   AppConfigState build() {
-    return AppConfigState.initial;
+    return AppConfigState.initial.copyWith(keepQueueOnListSongTap: keepQueue);
   }
 }
 
@@ -274,6 +321,8 @@ class _TestPlayerController extends PlayerController {
   static List<PlayerTrack> lastReplacedQueue = <PlayerTrack>[];
   static List<PlayerTrack> appendedTracks = <PlayerTrack>[];
   static int appendCallCount = 0;
+  PlayerTrack? inserted;
+  int? replacedStartIndex;
 
   static void reset() {
     replaceQueueCallCount = 0;
@@ -300,7 +349,13 @@ class _TestPlayerController extends PlayerController {
   }) async {
     replaceQueueCallCount += 1;
     lastReplacedQueue = List<PlayerTrack>.from(queue);
+    replacedStartIndex = startIndex;
     state = PlayerPlaybackState.initial(queue);
+  }
+
+  @override
+  Future<void> insertNextAndPlay(PlayerTrack track) async {
+    inserted = track;
   }
 
   @override

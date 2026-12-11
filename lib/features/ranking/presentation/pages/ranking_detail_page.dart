@@ -157,7 +157,7 @@ class _RankingDetailPageState extends ConsumerState<RankingDetailPage> {
               onPreviewCover: (title, coverUrl) =>
                   _previewCover(title, coverUrl),
               onPlaySong: (song, coverUrl, index) =>
-                  _songActions.playAll(context, songs, startIndex: index),
+                  _songActions.playSongFromList(context, songs, index),
               resolveSongCover: _songActions.resolveCoverUrl,
               resolvePlatformId: _songActions.resolvePlatformId,
               onLikeSong: _songActions.toggleSongFavorite,

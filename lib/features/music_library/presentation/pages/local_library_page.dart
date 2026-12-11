@@ -148,9 +148,9 @@ class _LocalLibraryPageState extends ConsumerState<LocalLibraryPage> {
                 loadMoreErrorMessage: controller.loadMoreErrorMessage,
                 onViewChanged: (view) => setState(() => _view = view),
                 onPlayTap: (index) =>
-                    _playLocalSong(context, ref, songs, index),
+                    playLocalSongs(ref, songs, startIndex: index),
                 onPlayGroupTap: (groupSongs, index) =>
-                    _playLocalSong(context, ref, groupSongs, index),
+                    playLocalSongFromList(ref, groupSongs, index),
                 onMoreTap: (song) =>
                     _showMoreActionsSheet(context, song, localeCode, ref),
                 onSortChanged: (preference) async {
@@ -214,15 +214,6 @@ class _LocalLibraryPageState extends ConsumerState<LocalLibraryPage> {
       },
       child: page,
     );
-  }
-
-  Future<void> _playLocalSong(
-    BuildContext context,
-    WidgetRef ref,
-    List<LocalSong> songs,
-    int index,
-  ) async {
-    await playLocalSongs(ref, songs, startIndex: index);
   }
 
   PlayerTrack _toPlayerTrack(LocalSong song, {String? artworkUrl}) =>
@@ -301,7 +292,7 @@ class _LocalLibraryPageState extends ConsumerState<LocalLibraryPage> {
         'platform': 'LOCAL',
       }),
       hasMv: false,
-      onPlay: () => _playLocalSong(context, ref, [song], 0),
+      onPlay: () => unawaited(playLocalSongs(ref, [song])),
       onPlayNext: () => unawaited(player.insertNextTrack(track)),
       onAddToPlaylist: () => unawaited(player.appendTrack(track)),
       onShareFile: () =>

@@ -368,7 +368,7 @@ class _ArtistDetailPageState extends ConsumerState<ArtistDetailPage>
               onToggleSongSelection: _toggleSongSelection,
               resolveSongCover: _songActions.resolveCoverUrl,
               onTapSong: (song, coverUrl, index) =>
-                  _songActions.playAll(context, songs, startIndex: index),
+                  _songActions.playSongFromList(context, songs, index),
               onLikeSong: _toggleSongLike,
               onMoreSong: (song, coverUrl) => _songActions.showSongActions(
                 context: context,

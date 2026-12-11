@@ -419,6 +419,13 @@ abstract final class AppI18n {
       'settings.password.new.length': '新密码长度需为 6–18 个字符',
       'settings.password.confirm.mismatch': '两次输入的新密码不一致',
       'settings.audio_quality': '在线播放音质',
+      'settings.list_song_play_mode': '点歌时',
+      'settings.list_song_play_mode.play_list': '按场景播放（默认）',
+      'settings.list_song_play_mode.play_list.description':
+          '专辑、歌单、排行榜和每日推荐等列表从所点歌曲开始播放；搜索、历史、下载和本地「全部歌曲」只插播这首。',
+      'settings.list_song_play_mode.keep_queue': '保留队列，立即播放',
+      'settings.list_song_play_mode.keep_queue.description':
+          '不管在哪个列表点歌，都立即播放这首，不替换原有队列。',
       'settings.audio_quality.auto_hint': '优先使用上次选择的音质，不可用时自动选择',
       'settings.download.replay_gain_tags': '写入响度均衡标签',
       'settings.download.replay_gain_tags.desc':
@@ -1580,6 +1587,13 @@ abstract final class AppI18n {
       'settings.password.new.length': 'New password must be 6–18 characters',
       'settings.password.confirm.mismatch': 'New passwords do not match',
       'settings.audio_quality': 'Online Audio Quality',
+      'settings.list_song_play_mode': 'When choosing a song',
+      'settings.list_song_play_mode.play_list': 'By list (default)',
+      'settings.list_song_play_mode.play_list.description':
+          'In albums, playlists, charts, and daily recommendations, play the list from the chosen song. In search, history, downloads, and local All Songs, play just that song and keep the queue.',
+      'settings.list_song_play_mode.keep_queue': 'Play, keep queue',
+      'settings.list_song_play_mode.keep_queue.description':
+          'In any list, play the chosen song immediately without replacing the queue.',
       'settings.audio_quality.auto_hint':
           'Prefer your last selection, then choose an available quality',
       'settings.download.replay_gain_tags': 'Write ReplayGain Tags',

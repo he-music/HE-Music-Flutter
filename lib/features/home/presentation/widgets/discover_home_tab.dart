@@ -716,36 +716,38 @@ class _DiscoverHomeTabState extends ConsumerState<DiscoverHomeTab> {
     final platforms =
         ref.read(onlinePlatformsProvider).value ?? const <OnlinePlatform>[];
     try {
-      final tracks = songs
-          .map((song) {
-            final artworkUrl = _resolveDiscoverSongCover(
-              config: config,
-              platforms: platforms,
-              platformId: selectedPlatformId,
-              song: song,
-              size: maxCoverSize,
-            );
-            return PlayerTrack(
-              id: song.id,
-              title: song.title,
-              links: song.links,
-              artist: song.artist,
-              album: song.album?.name.trim().isEmpty ?? true
-                  ? null
-                  : song.album?.name,
-              albumId: song.album?.id.trim().isEmpty ?? true
-                  ? null
-                  : song.album?.id,
-              artists: song.artists,
-              mvId: song.mvId,
-              artworkUrl: artworkUrl.isEmpty ? null : artworkUrl,
-              platform: selectedPlatformId,
-              duration: song.duration > 0
-                  ? Duration(seconds: song.duration)
-                  : null,
-            );
-          })
-          .toList(growable: false);
+      PlayerTrack toTrack(SongInfo song) {
+        final artworkUrl = _resolveDiscoverSongCover(
+          config: config,
+          platforms: platforms,
+          platformId: selectedPlatformId,
+          song: song,
+          size: maxCoverSize,
+        );
+        return PlayerTrack(
+          id: song.id,
+          title: song.title,
+          links: song.links,
+          artist: song.artist,
+          album: song.album?.name.trim().isEmpty ?? true
+              ? null
+              : song.album?.name,
+          albumId: song.album?.id.trim().isEmpty ?? true
+              ? null
+              : song.album?.id,
+          artists: song.artists,
+          mvId: song.mvId,
+          artworkUrl: artworkUrl.isEmpty ? null : artworkUrl,
+          platform: selectedPlatformId,
+          duration: song.duration > 0 ? Duration(seconds: song.duration) : null,
+        );
+      }
+
+      if (config.keepQueueOnListSongTap) {
+        await playerController.insertNextAndPlay(toTrack(songs[startIndex]));
+        return;
+      }
+      final tracks = songs.map(toTrack).toList(growable: false);
       await playerController.replaceQueue(tracks, startIndex: startIndex);
     } catch (error) {
       AppMessageService.showError(
@@ -879,7 +881,7 @@ class _DiscoverHomeTabState extends ConsumerState<DiscoverHomeTab> {
       hasMv: song.hasMv,
       sourceLabel: sourceLabel,
       onPlay: () => unawaited(
-        _replaceQueueFromOnlineSong(
+        _playOnlineSongNow(
           ref: ref,
           songId: song.id,
           title: title,
@@ -1198,7 +1200,7 @@ class _DiscoverHomeTabState extends ConsumerState<DiscoverHomeTab> {
     );
   }
 
-  Future<void> _replaceQueueFromOnlineSong({
+  Future<void> _playOnlineSongNow({
     required WidgetRef ref,
     required String songId,
     required String title,
@@ -1225,9 +1227,7 @@ class _DiscoverHomeTabState extends ConsumerState<DiscoverHomeTab> {
       artworkUrl: artworkUrl,
       platformId: platformId,
     );
-    await ref.read(playerControllerProvider.notifier).replaceQueue(
-      <PlayerTrack>[track],
-    );
+    await ref.read(playerControllerProvider.notifier).insertNextAndPlay(track);
   }
 
   Future<void> _insertNextFromOnlineSong({

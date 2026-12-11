@@ -299,7 +299,7 @@ class _UserPlaylistDetailPageState
           resolveSongCover: _songActions.resolveCoverUrl,
           resolvePlatformId: _songActions.resolvePlatformId,
           onTapSong: (song, coverUrl, index) =>
-              _songActions.playAll(context, songs, startIndex: index),
+              _songActions.playSongFromList(context, songs, index),
           onLikeSong: (song) => _songActions.toggleSongFavorite(
             song,
             errorMessageBuilder: (error) =>

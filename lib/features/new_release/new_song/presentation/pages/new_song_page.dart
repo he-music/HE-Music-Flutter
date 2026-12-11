@@ -206,7 +206,7 @@ class _NewSongPageState extends ConsumerState<NewSongPage> {
                   artistAlbumTextBuilder: (song) => song.artistAlbumText,
                   subtitleTextBuilder: (song) => song.displaySubtitle,
                   onTapSong: (song, coverUrl, index) =>
-                      _songActions.playAll(context, songs, startIndex: index),
+                      _songActions.playSongFromList(context, songs, index),
                   onLikeSong: (song) => _songActions.toggleSongFavorite(song),
                   onMoreSong: (song, coverUrl) => _songActions.showSongActions(
                     context: context,

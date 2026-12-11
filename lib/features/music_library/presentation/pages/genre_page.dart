@@ -86,5 +86,5 @@ class GenrePage extends ConsumerWidget {
   }
 
   Future<void> _playSong(WidgetRef ref, List<LocalSong> songs, int index) =>
-      playLocalSongs(ref, songs, startIndex: index);
+      playLocalSongFromList(ref, songs, index);
 }

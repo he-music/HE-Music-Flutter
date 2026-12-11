@@ -653,6 +653,32 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         onChanged: ref.read(appConfigProvider.notifier).setEnableReplayGain,
         highlighted: _highlightedItemId == item.id,
       ),
+      SettingsItemIds.listSongPlayMode => SettingsNavigationTile(
+        icon: item.icon,
+        iconRole: settingsItemIconRole(item.id),
+        title: AppI18n.t(config, item.titleKey),
+        subtitle: _listSongPlayModeLabel(config, config.keepQueueOnListSongTap),
+        onTap: () => showSettingsSingleChoiceSheet<bool>(
+          context: context,
+          title: AppI18n.t(config, item.titleKey),
+          currentValue: config.keepQueueOnListSongTap,
+          options: [
+            for (final keepQueue in [false, true])
+              SettingsChoiceOption<bool>(
+                value: keepQueue,
+                title: _listSongPlayModeLabel(config, keepQueue),
+                subtitle: AppI18n.t(
+                  config,
+                  '${_listSongPlayModeKey(keepQueue)}.description',
+                ),
+              ),
+          ],
+          onSelected: ref
+              .read(appConfigProvider.notifier)
+              .setKeepQueueOnListSongTap,
+        ),
+        highlighted: _highlightedItemId == item.id,
+      ),
       SettingsItemIds.playbackEngine => _buildPlaybackEngineTile(item, config),
       SettingsItemIds.wifiOnlineAudioQuality => SettingsSelectTile(
         icon: item.icon,
@@ -1234,6 +1260,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       },
     );
   }
+
+  String _listSongPlayModeLabel(AppConfigState config, bool keepQueue) =>
+      AppI18n.t(config, _listSongPlayModeKey(keepQueue));
+
+  String _listSongPlayModeKey(bool keepQueue) => keepQueue
+      ? 'settings.list_song_play_mode.keep_queue'
+      : 'settings.list_song_play_mode.play_list';
 
   Widget _buildPlaybackEngineTile(
     SettingsItemNode item,
