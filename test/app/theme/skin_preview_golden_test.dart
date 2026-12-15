@@ -465,7 +465,12 @@ void main() {
           await tester.pump(const Duration(milliseconds: 16));
         }
         expect(riveFinder, findsOneWidget);
-        for (var frame = 0; frame < 240; frame++) {
+        final frameCount = switch ((motionSkinId, brightness)) {
+          (AppSkinRegistry.tidalSanctuaryId, Brightness.dark) => 1440,
+          (AppSkinRegistry.tidalSanctuaryId, Brightness.light) => 720,
+          _ => 240,
+        };
+        for (var frame = 0; frame < frameCount; frame++) {
           await tester.pump(const Duration(microseconds: 33333));
           expect(tester.takeException(), isNull);
           await _saveCupertinoPreview(

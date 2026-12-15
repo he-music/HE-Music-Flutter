@@ -24,14 +24,15 @@ Rive 制作工具沿用本仓库的 `rive-mcp-server` 0.3.0，仅在本地制作
 
 ## Rive 与重建
 
-- 运行文件 `ambient.riv` 为 312,614 字节，两个透明画板 `TidalDay` / `TidalNight`，均为 900×1600。
-- 状态机均为 `AmbientLoop`，无输入，从入口自动进入 `tidal_current` 循环；时间轴 24 秒、30 fps。时间轴采样率不等于设备运行帧率。
-- 日间：11 个有色轮廓气泡分别以 12/24 秒周期上升、横向漂移，入场及复位前完全渐隐；小丑鱼、蓝吊鱼和两条远景花鲈有独立关节与体色。近景海草随水流微摆。
-- 夜间：保留小丑鱼和蓝吊鱼，以低饱和暖色、月光蓝和金色尾鳍表现暗部体色；15 个青/紫浮游微光独立漂移与明灭，两只小水母缓慢浮动。近景海草幅度更低。
-- 鱼体是有鳃、眼睛、条纹及渐变明暗的原创矢量美术，鳍上有半透明膜和鳍条；不再使用静态鱼影。390×844 预览中两条主体鱼约 70–90 逻辑像素长，主要游动范围在首页音乐列表下方的开阔海水，远景花鲈更小。
-- 鱼群沿连续弧线游过海水，朝向随前进速度变化，转弯时通过透视压缩逐渐转身；没有倒着横滑或在原地反复缩放整条鱼。鱼体、尾柄、尾鳍、背鳍和胸鳍分别成组，尾柄与尾鳍有相位差。小丑鱼尾拍周期 0.8 秒、蓝吊鱼 1 秒、胸鳍 1.2 秒，快动作每 3 个时间轴帧采样，与缓慢的游动轨迹独立。
-- 所有关键帧使用可复现参数；周期均整除 24 秒时间轴，首尾位置/旋转/亮度一致。气泡在完全不可见时复位。没有 Dart Timer 或额外动画控制器。
-- 共享 `AppSkinRiveAnimation` 采用项目实际 Flutter renderer；应用动画开关、系统减少动画、`TickerMode` 和前后台继续由共享生命周期控制。关闭后环境隐藏，静态壁纸完整保留；恢复复用已解码控制器。
+- 运行文件 `ambient.riv` 为 1,135,300 字节，两个透明画板 `TidalDay` / `TidalNight`，均为 900×1600。
+- 状态机均为 `AmbientLoop`，无输入，从入口自动进入 `tidal_current` 循环。白天循环 24 秒，夜间循环 48 秒，时间轴都按 30 fps 采样。
+- 昼夜都可看到四条原创观赏鱼：象牙色与红棕相间的狮子鱼张开扇形胸鳍，在水中短暂停留；橘蓝五彩麒麟鱼贴近礁石，快游后略停；蓝金皇帝神仙鱼摆尾后舒展滑行；蓝紫斗鱼殿后，宽尾像丝带般缓慢摆动。斗鱼是幻想访客，真实物种生活在淡水。
+- 鱼身与尾鳍、背鳍、胸鳍独立绘制。麒麟鱼从列表右侧的空水域上游，皇帝神仙鱼穿过中层，狮子鱼和斗鱼留在较低的开阔水域。经过列表的鱼更小，透明度更低。夜间使用单独配色与错开的出场时序。
+- 日夜都有 12 条银蓝小鱼结群上游。鱼群沿弧线依次转向，每条鱼有独立尾拍和间距。夜间队形在蓝鲸出现前散开并离场。
+- 夜间采用固定机位，从鱼群游入开场。鱼群转向散开后，空水域留出一段停顿，蓝鲸从约第 11 秒起在画面中线正面浮现，约第 14 秒眼睛接到短暂反光。鲸头贴近后抬升，喉褶、腹部和尾鳍依次从镜头上方通过。观赏鱼在这一段降低对比度。蓝鲸在约第 30 秒离开，此后保留水域的日常游动，直到鱼群再次游过。
+- 夜间两只水母以海月水母为造型参考。半透明伞盖收缩时推动身体短暂上浮，随后慢慢舒张。触须的弯曲从根部传到末端。造型源文件为 `scripts/tidal_jellyfish_art.mjs`。
+- 保留近景海草、日间 11 个气泡和夜间 15 个浮游微光。生成器检查关键帧首尾一致、气泡与观赏鱼不会可见跳位，以及不会同时出现三条醒目的观赏鱼。
+- 共享 `AppSkinRiveAnimation` 继续负责真实 Flutter 渲染和暂停/恢复。关闭应用内皮肤动画或启用系统减少动画时，仅保留静态壁纸；不改变其他页面动画或播放状态。
 
 ```sh
 # 制作依赖只进入本地 .artifacts，不加入 Flutter 依赖。
@@ -54,7 +55,7 @@ flutter test test/app/theme/skin_preview_golden_test.dart --run-skipped \
 # 两种界面风格 × 日夜：首页、歌单详情、设置、内容底色、双倍字号窄屏、宽屏。
 flutter test test/app/theme/skin_preview_golden_test.dart --run-skipped \
   --plain-name 'export immersive skin scenes for tidal_sanctuary'
-# 日夜各 240 帧，390×844 / 30 fps / 8 秒，使用真实首页和 Flutter Rive renderer。
+# 白天 720 帧，夜间 1440 帧，390×844 / 30 fps，使用真实首页和 Flutter Rive renderer。
 flutter test test/app/theme/skin_preview_golden_test.dart --run-skipped \
   --plain-name 'export tidal ambient motion'
 node scripts/encode_tidal_motion.mjs
@@ -62,13 +63,15 @@ node scripts/encode_tidal_motion.mjs
 
 扩展页面位于 `.artifacts/tidal-sanctuary/previews/`，夜间帧位于 `motion/`、日间位于 `motion-day/`。视频/动图是视觉预览，不是真机性能报告。代理环境执行测试时优先使用专用 Dart MCP 测试工具，参数等价于上述入口。
 
-视频由 `scripts/encode_tidal_motion.mjs` 调用 FFmpeg 无音轨编码为 H.264，左右分别为日间与夜间，780×844 / 30 fps / 8 秒；GIF 缩至宽 624、15 fps。GIF 为短片循环，实际 Rive 的完整循环是 24 秒。
+视频由 `scripts/encode_tidal_motion.mjs` 调用 FFmpeg 无音轨编码为 H.264，左侧播放两轮日间动画，右侧播放一轮夜间动画，780×844 / 30 fps / 48 秒。GIF 宽 624，帧率 15 fps。
 
 ## 验证边界
 
 `immersive_skin_rive_test.dart` 在实际 Flutter renderer 中加载日夜画板，推进 37 秒跨过完整循环，并检查动画开关、系统减少动画、隐藏、后台与恢复时控制器复用。共享背景测试继续覆盖资源失败和更换资源时的异步过期回退。共享弹窗用例覆盖两种风格、双倍字号长列表及结果返回，并核对滚动时静态装饰绘制记录复用。新增皮肤进入已有配置持久化、选择页及真实页面测试矩阵。
 
 真机 Profile 下的持续帧耗时、功耗、电量和温升尚未验证；不能由组件测试或导出帧推断。不改变播放进度的监听范围，没有新增页面根部高频状态监听。Rive 环境层沿用原有重绘隔离。
+
+本次观赏鱼改版重新导出了真实 Flutter 首页日夜各 720 帧，逐一核对四种鱼在两套光照下的外观；资源、双画板解码和生命周期相关的定向测试共 10 项通过。
 
 首版全局皮肤验证记录（鱼群重做前）：
 
@@ -78,7 +81,7 @@ node scripts/encode_tidal_motion.mjs
 - 真实页面导出：两种风格 × 日夜共 28 张首页/详情/设置/内容底色/窄屏双倍字号/宽屏截图；另有 8 张该皮肤歌曲菜单与歌单选择截图。按 30 fps 导出日夜各 240 帧，编码日夜并排 MP4 与 GIF。
 - JSON 报告位于 `.artifacts/tidal-sanctuary/tests-{app,core,shared,player,interface,lyrics-library,catalog,final-rive}.json`，各报告均有 `success:true` 的最终 `done` 事件。
 
-鱼群重做后的验证：
+上一版鱼群重做后的历史验证（非本次观赏鱼改版）：
 
 - 当前皮肤资源与真实页面回归：94 项通过、7 项显式预览导出跳过，0 失败；报告为 `.artifacts/tidal-sanctuary/tests-fish-regression.json`。包含新 Rive 日夜画板实际解码、推进 37 秒、暂停/恢复与控制器复用、资源 SHA-256，以及全部皮肤缩略图基线。
 - 重导了日夜各 240 帧的真实 Flutter 动态、两种界面风格的静态页面及弹窗，分别记录于 `tests-fish-motion.json` / `tests-fish-scenes.json`。视频中可见鱼体前进、转向、独立尾拍和胸鳍动作，壁纸不再带固定鱼影。
@@ -93,7 +96,7 @@ node scripts/encode_tidal_motion.mjs
 | wallpaper_dark.jpg | `3f16e3f0d90ebd1e237b01c2979e617fa6d08ab2a7e7a6cc4523b29cf7305fd6` |
 | preview_light.webp | `c82aaba92182d9f23315b1146d7830c07264e07b710153d90089b412970dd9f7` |
 | preview_dark.webp | `f4a909584bd7ead7039ba7c0678bd397bce91fc92740ce6eee523692f85199c5` |
-| ambient.riv | `3e09fb9fcd430ba4ffb91df2642741989e3f35f56461b61afaecc467306d3f65` |
+| ambient.riv | `3b2f04cb1a1c60b7f3ca4442baa811cf73c8b4e778abe2158112ec999c87b63f` |
 | icons/heart.svg | `0b5378ecbe86a9ada8d3f6fd8b8470c2c05bde59a21692bcd326d75b9fce94e9` |
 | icons/home.svg | `92acfda6496aa85bdc9285ecf59788bf6ffa7efebc0da4fa924a15758fd82228` |
 | icons/library.svg | `291a6b9520700dac78318f3f261ac52d11403a75f758e9155464116418d3ad16` |

@@ -86,8 +86,9 @@ void main() {
           expect(widget.alignment, descriptor.alignment);
           expect(controller.active, isTrue);
           expect(resolver.riveLoads, 1);
-          // Cross each skin's full timeline (24s / 36s), then verify resuming.
-          for (var frame = 0; frame < 74; frame++) {
+          // Cross the complete timeline, including Tidal's night encounter.
+          final samples = descriptor.artboard == 'TidalNight' ? 98 : 74;
+          for (var frame = 0; frame < samples; frame++) {
             await tester.pump(const Duration(milliseconds: 500));
             expect(tester.takeException(), isNull);
           }

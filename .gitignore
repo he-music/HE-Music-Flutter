@@ -77,3 +77,4 @@ app.*.map.json
 # Local source atlas and visual exports for the orbital skin trial.
 /.artifacts/orbital-observatory/
 /.artifacts/rive-tools/
+/.artifacts/tidal-sanctuary/
