@@ -55,7 +55,7 @@ class AppPlayerStyleMetadata {
     return RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(id) &&
         labelKey.trim().isNotEmpty &&
         previewAsset.startsWith('assets/player_styles/$id/') &&
-        previewAsset.endsWith('.png') &&
+        previewAsset.endsWith('.webp') &&
         !previewAsset.contains('..');
   }
 }

@@ -12,7 +12,7 @@ const AppPlayerStageOption classicPlayerStage = AppPlayerStageOption(
   metadata: AppPlayerStyleMetadata(
     id: 'classic',
     labelKey: 'player.style.classic',
-    previewAsset: 'assets/player_styles/classic/preview.png',
+    previewAsset: 'assets/player_styles/classic/preview.webp',
   ),
   stageKind: AppPlayerStageKind.classic,
   stageMaxWidth: classicPlayerStageMaxWidth,

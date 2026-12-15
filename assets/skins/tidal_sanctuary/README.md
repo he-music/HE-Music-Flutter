@@ -91,8 +91,8 @@ node scripts/encode_tidal_motion.mjs
 | --- | --- |
 | wallpaper_light.jpg | `3a8f98ec475355110e22ceb5822a601d072ed77dd93ee5ae328f483acda66dbd` |
 | wallpaper_dark.jpg | `3f16e3f0d90ebd1e237b01c2979e617fa6d08ab2a7e7a6cc4523b29cf7305fd6` |
-| preview_light.png | `3cbdb066af602f14bf46d88dd2f9e2f2b7040e60f8449b14d24067bbe95250a5` |
-| preview_dark.png | `4dbff41006870d477f65b81ad027d5fdb26c5995a89376b26246a0921c89685a` |
+| preview_light.webp | `c82aaba92182d9f23315b1146d7830c07264e07b710153d90089b412970dd9f7` |
+| preview_dark.webp | `f4a909584bd7ead7039ba7c0678bd397bce91fc92740ce6eee523692f85199c5` |
 | ambient.riv | `3e09fb9fcd430ba4ffb91df2642741989e3f35f56461b61afaecc467306d3f65` |
 | icons/heart.svg | `0b5378ecbe86a9ada8d3f6fd8b8470c2c05bde59a21692bcd326d75b9fce94e9` |
 | icons/home.svg | `92acfda6496aa85bdc9285ecf59788bf6ffa7efebc0da4fa924a15758fd82228` |

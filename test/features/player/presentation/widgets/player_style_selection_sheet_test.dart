@@ -292,7 +292,7 @@ void main() {
       isA<AssetImage>().having(
         (image) => image.assetName,
         'assetName',
-        'assets/player_styles/artist_photo/preview.png',
+        'assets/player_styles/artist_photo/preview.webp',
       ),
     );
     expect(tester.takeException(), isNull);

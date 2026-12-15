@@ -15,13 +15,13 @@ AppSkinPackage citySoundCreatorSkin() {
       allowsManualAccent: false,
       lightPreview: AppSkinAssetSlot.asset(
         AppSkinAssetDescriptor(
-          path: 'assets/skins/city_sound_creator/preview_light.png',
+          path: 'assets/skins/city_sound_creator/preview_light.webp',
           type: AppSkinAssetType.rasterImage,
         ),
       ),
       darkPreview: AppSkinAssetSlot.asset(
         AppSkinAssetDescriptor(
-          path: 'assets/skins/city_sound_creator/preview_dark.png',
+          path: 'assets/skins/city_sound_creator/preview_dark.webp',
           type: AppSkinAssetType.rasterImage,
         ),
       ),

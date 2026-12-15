@@ -2,7 +2,7 @@
 
 点击 App 后、Flutter 首帧之前的画面由 `ios/Runner/Base.lproj/LaunchScreen.storyboard` 显示，引用本目录的 `LaunchImage`，不会读取 Flutter 的 assets。
 
-唯一源图是 `assets/icons/logo.png`。每次更换 Logo 后，在 macOS 的仓库根目录执行：
+唯一源图是 `assets/icons/logo.webp`。每次更换 Logo 后，在 macOS 的仓库根目录执行：
 
 ```sh
 make ios-launch-logo

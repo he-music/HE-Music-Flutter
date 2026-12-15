@@ -4,7 +4,7 @@ const fiftyTwoHzLyricsOption = AppPlayerLyricsOption(
   metadata: AppPlayerStyleMetadata(
     id: 'lyrics_52hz',
     labelKey: 'player.style.52hz',
-    previewAsset: 'assets/player_styles/lyrics_52hz/preview.png',
+    previewAsset: 'assets/player_styles/lyrics_52hz/preview.webp',
   ),
   lyricsKind: AppPlayerLyricsKind.fiftyTwoHz,
 );

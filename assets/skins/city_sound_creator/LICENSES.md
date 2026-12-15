@@ -136,15 +136,15 @@ The replacement dark derivative was inspected at full frame and local detail on 
 
 ### Light real UI preview
 
-- Path: `assets/skins/city_sound_creator/preview_light.png`.
+- Path: `assets/skins/city_sound_creator/preview_light.webp`.
 - Actual dimensions: `360x640`.
-- SHA-256: `1673d00e21e38be45fc193b08315a82cf7e61957f88b84cda6675246b0839425`.
+- SHA-256: `5e0a5b5effd477bf20f1b06a6a0e57e4e2b1ef50a65898a415de19c57cc4e310`.
 
 ### Dark real UI preview
 
-- Path: `assets/skins/city_sound_creator/preview_dark.png`.
+- Path: `assets/skins/city_sound_creator/preview_dark.webp`.
 - Actual dimensions: `360x640`.
-- SHA-256: `1b3ae6746176d5f459f037ab3a4d069a57372b29f6f380b7d7845454c3866932`.
+- SHA-256: `121b11b48ad185e4681b1bd2927793e80c285b9aea6349fe938058aa77bdc300`.
 
 ## Rive ambient animation
 

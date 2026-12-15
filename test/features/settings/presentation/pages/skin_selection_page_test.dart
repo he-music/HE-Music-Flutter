@@ -90,7 +90,7 @@ void main() {
       resolver.paths,
       unorderedEquals([
         for (final skinId in AppSkinRegistry.builtInIds)
-          'assets/skins/$skinId/preview_dark.png',
+          'assets/skins/$skinId/preview_dark.webp',
         'skins/custom_image/revision_1/wallpaper_dark.jpg',
       ]),
     );
@@ -444,9 +444,9 @@ void main() {
       resolver.paths,
       unorderedEquals(<String>[
         for (final skinId in skinIds) ...<String>[
-          'assets/skins/$skinId/preview_light.png',
-          'assets/skins/$skinId/preview_light.png',
-          'assets/skins/$skinId/preview_dark.png',
+          'assets/skins/$skinId/preview_light.webp',
+          'assets/skins/$skinId/preview_light.webp',
+          'assets/skins/$skinId/preview_dark.webp',
         ],
       ]),
     );

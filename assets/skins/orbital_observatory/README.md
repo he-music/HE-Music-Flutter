@@ -13,7 +13,7 @@
 - 没有引入第三方摄影、NASA 标识、品牌资源或嵌入式应用 UI；生成服务的输出使用条款适用，本说明不额外授予许可。
 - 壁纸采用 JPEG quality 93、4:4:4，清除元数据。夜间以受地球曲线约束的绿色超量遮罩分离极光，并按遮罩降低静态极光的亮度，把主要光带的表现交给动画层；关闭动画时仍保留完整静态地球与星空场景。
 - 极光透明层为原图派生的 627×380 图层（原图 y=100..480），经颜色与空间限制、去除孤立亮点和柔边处理后，分成三片交叠淡化的纹理。日间另分离 627×500 的柔边薄云层（y=500..1000）。派生 PNG 只嵌入 `.riv`，不单独打包。
-- `preview_light.png`、`preview_dark.png` 为 **360×640 真实 Flutter 首页截图**，固定示例数据，等待字体、壁纸及 SVG 加载，关闭环境动画以保持选择缩略图稳定。
+- `preview_light.webp`、`preview_dark.webp` 为 **360×640 真实 Flutter 首页截图**，固定示例数据，等待字体、壁纸及 SVG 加载，关闭环境动画以保持选择缩略图稳定。
 - 运行包仅包含两张 JPEG、两张真实缩略图、`ambient.riv` 和 `icons/` 下 11 个 SVG。源图集、透明层、制作依赖、试验帧、GIF 和视频均留在本地制作目录。
 
 ## 图标与组件材质
@@ -83,8 +83,8 @@ Rive 生成器可通过 `RIVE_GENERATOR_DIR` 指向已有安装。可编辑的�
 | 最终源图集 | `c69257bfb1756661d52951b555fa58d6b6e89a138fa8d49dc702bc00877458c6` |
 | wallpaper_light.jpg | `1dc94da402960b05dbd84a134588d95bd3193708856ae06f3217704c362be592` |
 | wallpaper_dark.jpg | `018d2bae7f23e25d0034974f105b529e94e62fa3ab14e87acf9657d0aedaa762` |
-| preview_light.png | `8c7015e77d840e9ba97e298f04861bcf47a094863cb8538fb7602a7a06aa7073` |
-| preview_dark.png | `023a19980bddcec9300bc41ea2186c1a87c97bf073fa1b50f949bf276a05591c` |
+| preview_light.webp | `556d269905ec25ed0f433c724e6e8578e2a7a0b25c4065d4b8d222635c30aa51` |
+| preview_dark.webp | `89f4a5ee7540e18921b6ef071072f719b4ce7b2a37b4dd02da13de221237dc3a` |
 | ambient.riv | `b4f4cbbc81a6ac84886bc39359f5b3981e2b85cd404b62fc64257f6423bb670e` |
 | icons/download.svg | `f8d6ccb05092d8599088e3d4e7af4f40852fa8275c03e1627869e4fe71263bf1` |
 | icons/heart.svg | `663c094db51270aaab2a6c5cfd6e70ba32fd299bb3226ae1f01a9510246f1692` |

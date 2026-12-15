@@ -1,7 +1,10 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter_test/flutter_test.dart';
+
+import 'lossless_webp.dart';
 
 /// Opts the current test into bounded raster tolerance without changing its
 /// baseline, failure artifacts, or support for --update-goldens.
@@ -23,6 +26,17 @@ class RasterTolerantGoldenComparator extends LocalFileComparator {
   // even isolated high-contrast changes still fail.
   static const _maxChangedPixelFraction = 0.0035;
   static const _maxChannelDelta = 40;
+
+  @override
+  Future<void> update(Uri golden, Uint8List imageBytes) {
+    if (golden.path.endsWith('.webp')) {
+      return writeLosslessWebp(
+        File.fromUri(basedir.resolveUri(golden)),
+        imageBytes,
+      );
+    }
+    return super.update(golden, imageBytes);
+  }
 
   @override
   Future<bool> compare(Uint8List imageBytes, Uri golden) async {

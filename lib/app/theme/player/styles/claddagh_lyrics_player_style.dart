@@ -5,7 +5,7 @@ const AppPlayerLyricsOption claddaghLyricsOption = AppPlayerLyricsOption(
   metadata: AppPlayerStyleMetadata(
     id: 'claddagh_lyrics',
     labelKey: 'player.style.claddagh_lyrics',
-    previewAsset: 'assets/player_styles/claddagh_lyrics/preview.png',
+    previewAsset: 'assets/player_styles/claddagh_lyrics/preview.webp',
   ),
   lyricsKind: AppPlayerLyricsKind.claddagh,
 );

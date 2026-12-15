@@ -20,12 +20,12 @@ const _darkEvaluationPath =
     'assets/skins/starlit_melody/wallpaper_dark_evaluation.webp';
 const _darkEvaluationHash =
     'ba8bbbbf6d5cc62507b79bcaf55ed2e75bb9885e56d8e991a94287d1631a49dd';
-const _lightPreviewPath = 'assets/skins/starlit_melody/preview_light.png';
+const _lightPreviewPath = 'assets/skins/starlit_melody/preview_light.webp';
 const _lightPreviewHash =
-    '5afae20a9b4a33e59ac782c69a42f813c609e965e74fddcd1fdf860e979af13f';
-const _darkPreviewPath = 'assets/skins/starlit_melody/preview_dark.png';
+    '4bb97ed19e0f7038235cd4cd7dc840b72c412b291ea44db23ed685f986c7384d';
+const _darkPreviewPath = 'assets/skins/starlit_melody/preview_dark.webp';
 const _darkPreviewHash =
-    '981f3c6f32a75e5abcbad2969383e9908cd1b471188a7fc1ea451f8ba524b758';
+    '8640874f0d37032b106e1c46cae847312b6ca0157e488daf2c02b324d71f7740';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,9 +44,12 @@ void main() {
     addTearDown(wallpaper.dispose);
     expect((wallpaper.width, wallpaper.height), (1882, 3344));
     expect(sha256.convert(lightPreviewBytes).toString(), _lightPreviewHash);
-    expect(_pngSize(lightPreviewBytes), (360, 640));
     expect(sha256.convert(darkPreviewBytes).toString(), _darkPreviewHash);
-    expect(_pngSize(darkPreviewBytes), (360, 640));
+    for (final bytes in [lightPreviewBytes, darkPreviewBytes]) {
+      final image = await decodeImageFromList(bytes);
+      addTearDown(image.dispose);
+      expect((image.width, image.height), (360, 640));
+    }
     expect(sha256.convert(darkEvaluationBytes).toString(), _darkEvaluationHash);
     final darkWallpaper = await decodeImageFromList(darkEvaluationBytes);
     addTearDown(darkWallpaper.dispose);

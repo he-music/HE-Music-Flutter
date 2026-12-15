@@ -129,64 +129,64 @@ flutter:
   assets:
     - gh-proxy.json
     - assets/app_config.json
-    - assets/icons/logo.png
-    - assets/icons/favicon-512x512.png
+    - assets/icons/logo.webp
+    - assets/icons/favicon-512x512.webp
     - assets/icons/auth/
-    - assets/player_styles/cover_gradient/preview.png
-    - assets/player_styles/legacy/preview.png
-    - assets/player_styles/classic/preview.png
-    - assets/player_styles/none/preview.png
-    - assets/player_styles/fluid/preview.png
-    - assets/player_styles/vinyl/preview.png
-    - assets/player_styles/cassette/preview.png
-    - assets/player_styles/artist_photo/preview.png
-    - assets/player_styles/album_cover/preview.png
-    - assets/player_styles/radial_spectrum/preview.png
-    - assets/player_styles/monet_lyrics/preview.png
-    - assets/player_styles/fold_lyrics/preview.png
-    - assets/player_styles/cinema_lyrics/preview.png
-    - assets/player_styles/partita_lyrics/preview.png
-    - assets/player_styles/cadenza_lyrics/preview.png
-    - assets/player_styles/tilt_lyrics/preview.png
-    - assets/player_styles/pendolo_lyrics/preview.png
-    - assets/player_styles/star_tunnel_lyrics/preview.png
-    - assets/player_styles/kinetic_lyrics/preview.png
-    - assets/player_styles/lyrics_52hz/preview.png
-    - assets/player_styles/claddagh_lyrics/preview.png
-    - assets/skins/classic/preview_light.png
-    - assets/skins/classic/preview_dark.png
+    - assets/player_styles/cover_gradient/preview.webp
+    - assets/player_styles/legacy/preview.webp
+    - assets/player_styles/classic/preview.webp
+    - assets/player_styles/none/preview.webp
+    - assets/player_styles/fluid/preview.webp
+    - assets/player_styles/vinyl/preview.webp
+    - assets/player_styles/cassette/preview.webp
+    - assets/player_styles/artist_photo/preview.webp
+    - assets/player_styles/album_cover/preview.webp
+    - assets/player_styles/radial_spectrum/preview.webp
+    - assets/player_styles/monet_lyrics/preview.webp
+    - assets/player_styles/fold_lyrics/preview.webp
+    - assets/player_styles/cinema_lyrics/preview.webp
+    - assets/player_styles/partita_lyrics/preview.webp
+    - assets/player_styles/cadenza_lyrics/preview.webp
+    - assets/player_styles/tilt_lyrics/preview.webp
+    - assets/player_styles/pendolo_lyrics/preview.webp
+    - assets/player_styles/star_tunnel_lyrics/preview.webp
+    - assets/player_styles/kinetic_lyrics/preview.webp
+    - assets/player_styles/lyrics_52hz/preview.webp
+    - assets/player_styles/claddagh_lyrics/preview.webp
+    - assets/skins/classic/preview_light.webp
+    - assets/skins/classic/preview_dark.webp
     - assets/skins/city_sound_creator/wallpaper_light.webp
     - assets/skins/city_sound_creator/wallpaper_dark.webp
-    - assets/skins/city_sound_creator/preview_light.png
-    - assets/skins/city_sound_creator/preview_dark.png
+    - assets/skins/city_sound_creator/preview_light.webp
+    - assets/skins/city_sound_creator/preview_dark.webp
     - assets/skins/city_sound_creator/ambient.riv
     - assets/skins/city_sound_creator/icons/
     - assets/skins/starlit_melody/wallpaper_light.webp
     - assets/skins/starlit_melody/wallpaper_dark_evaluation.webp
-    - assets/skins/starlit_melody/preview_light.png
-    - assets/skins/starlit_melody/preview_dark.png
+    - assets/skins/starlit_melody/preview_light.webp
+    - assets/skins/starlit_melody/preview_dark.webp
     - assets/skins/forest_sanctuary/scene-0.jpg
     - assets/skins/forest_sanctuary/scene-1.jpg
     - assets/skins/forest_sanctuary/ambient.riv
     - assets/skins/forest_sanctuary/icons/
-    - assets/skins/forest_sanctuary/preview_light.png
-    - assets/skins/forest_sanctuary/preview_dark.png
+    - assets/skins/forest_sanctuary/preview_light.webp
+    - assets/skins/forest_sanctuary/preview_dark.webp
     - assets/skins/tidal_sanctuary/wallpaper_light.jpg
     - assets/skins/tidal_sanctuary/wallpaper_dark.jpg
     - assets/skins/tidal_sanctuary/ambient.riv
     - assets/skins/tidal_sanctuary/icons/
-    - assets/skins/tidal_sanctuary/preview_light.png
-    - assets/skins/tidal_sanctuary/preview_dark.png
+    - assets/skins/tidal_sanctuary/preview_light.webp
+    - assets/skins/tidal_sanctuary/preview_dark.webp
     - assets/skins/orbital_observatory/wallpaper_light.jpg
     - assets/skins/orbital_observatory/wallpaper_dark.jpg
-    - assets/skins/orbital_observatory/preview_light.png
-    - assets/skins/orbital_observatory/preview_dark.png
+    - assets/skins/orbital_observatory/preview_light.webp
+    - assets/skins/orbital_observatory/preview_dark.webp
     - assets/skins/orbital_observatory/ambient.riv
     - assets/skins/orbital_observatory/icons/
     - assets/skins/prism_rain/wallpaper_light.webp
     - assets/skins/prism_rain/wallpaper_dark.webp
-    - assets/skins/prism_rain/preview_light.png
-    - assets/skins/prism_rain/preview_dark.png
+    - assets/skins/prism_rain/preview_light.webp
+    - assets/skins/prism_rain/preview_dark.webp
     - assets/skins/prism_rain/ambient.riv
     - assets/skins/prism_rain/icons/
 

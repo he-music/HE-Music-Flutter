@@ -729,7 +729,7 @@ void main() {
           find.byKey(_previewKey),
           matchesGoldenFile(
             '../../../assets/skins/${previewCase.assetDirectory}/'
-            'preview_${brightness.name}.png',
+            'preview_${brightness.name}.webp',
           ),
         );
 

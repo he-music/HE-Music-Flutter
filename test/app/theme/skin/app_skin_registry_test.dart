@@ -37,11 +37,11 @@ void main() {
     );
     expect(
       forest.metadata.lightPreview.descriptor?.path,
-      'assets/skins/classic/preview_light.png',
+      'assets/skins/classic/preview_light.webp',
     );
     expect(
       forest.metadata.darkPreview.descriptor?.path,
-      'assets/skins/classic/preview_dark.png',
+      'assets/skins/classic/preview_dark.webp',
     );
     expect(
       AppSkinRegistry.builtIn(
@@ -112,11 +112,11 @@ void main() {
     expect(skin.metadata.allowsManualAccent, isFalse);
     expect(
       skin.metadata.lightPreview.descriptor?.path,
-      'assets/skins/starlit_melody/preview_light.png',
+      'assets/skins/starlit_melody/preview_light.webp',
     );
     expect(
       skin.metadata.darkPreview.descriptor?.path,
-      'assets/skins/starlit_melody/preview_dark.png',
+      'assets/skins/starlit_melody/preview_dark.webp',
     );
     expect(
       skin.light.background.wallpaper.descriptor?.path,

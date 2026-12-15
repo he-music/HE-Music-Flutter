@@ -458,7 +458,7 @@ class _StartupScaffold extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Image.asset(
-                    'assets/icons/favicon-512x512.png',
+                    'assets/icons/favicon-512x512.webp',
                     width: 104,
                     height: 104,
                   ),

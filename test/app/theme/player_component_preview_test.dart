@@ -11,6 +11,8 @@ import 'package:he_music_flutter/app/config/app_config_state.dart';
 import 'package:he_music_flutter/app/theme/player/app_player_style_registry.dart';
 import 'package:he_music_flutter/features/player/presentation/widgets/player_style_live_preview.dart';
 
+import '../../helpers/lossless_webp.dart';
+
 void main() {
   const enabled = bool.fromEnvironment('GENERATE_PLAYER_PREVIEWS');
   const axisFilter = String.fromEnvironment('PREVIEW_AXIS');
@@ -162,9 +164,10 @@ void main() {
               final png = (await image.toByteData(
                 format: ui.ImageByteFormat.png,
               ))!;
-              await File(
-                option.previewAsset,
-              ).writeAsBytes(png.buffer.asUint8List());
+              await writeLosslessWebp(
+                File(option.previewAsset),
+                png.buffer.asUint8List(),
+              );
             } finally {
               image.dispose();
             }

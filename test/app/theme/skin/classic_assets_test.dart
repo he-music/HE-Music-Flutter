@@ -1,29 +1,34 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/config/app_config_state.dart';
 import 'package:he_music_flutter/app/config/app_theme_accent.dart';
 import 'package:he_music_flutter/app/theme/skin/app_skin_models.dart';
 import 'package:he_music_flutter/app/theme/skins/classic_skin.dart';
 
-const _lightPreviewPath = 'assets/skins/classic/preview_light.png';
+const _lightPreviewPath = 'assets/skins/classic/preview_light.webp';
 const _lightPreviewHash =
-    '8509e6c5dae842ca00c034c129d4fb2c681cf7de55b4f1cc3a96c54a1249d8a5';
-const _darkPreviewPath = 'assets/skins/classic/preview_dark.png';
+    'aa91f40afc0f44b63489e42aa52048e2a78bc0ce296fcd08c4849fa0459f0bce';
+const _darkPreviewPath = 'assets/skins/classic/preview_dark.webp';
 const _darkPreviewHash =
-    'e8c75813c641895548e8f49f6220fa02fadb44e9e8dded7a5caf5b0c01744310';
+    '7361ab47abef9d65ed7dbf11ea05a31323ecada5d223628dea4757f1559ec534';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('classic previews match their recorded provenance', () async {
     final lightBytes = await File(_lightPreviewPath).readAsBytes();
     final darkBytes = await File(_darkPreviewPath).readAsBytes();
 
     expect(sha256.convert(lightBytes).toString(), _lightPreviewHash);
-    expect(_pngSize(lightBytes), (360, 640));
     expect(sha256.convert(darkBytes).toString(), _darkPreviewHash);
-    expect(_pngSize(darkBytes), (360, 640));
+    for (final bytes in [lightBytes, darkBytes]) {
+      final image = await decodeImageFromList(bytes);
+      addTearDown(image.dispose);
+      expect((image.width, image.height), (360, 640));
+    }
     expect(AppConfigState.initial.themeAccent, AppThemeAccent.forest);
 
     final provenance = await File(
@@ -56,18 +61,4 @@ void main() {
       ),
     );
   });
-}
-
-(int, int) _pngSize(Uint8List bytes) {
-  const signature = <int>[137, 80, 78, 71, 13, 10, 26, 10];
-  if (bytes.length < 24) {
-    throw const FormatException('PNG header is incomplete');
-  }
-  for (var index = 0; index < signature.length; index += 1) {
-    if (bytes[index] != signature[index]) {
-      throw const FormatException('Invalid PNG signature');
-    }
-  }
-  final header = ByteData.sublistView(bytes);
-  return (header.getUint32(16), header.getUint32(20));
 }

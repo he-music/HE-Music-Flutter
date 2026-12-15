@@ -14,13 +14,13 @@ AppSkinPackage forestSanctuarySkin() {
       allowsManualAccent: false,
       lightPreview: AppSkinAssetSlot.asset(
         AppSkinAssetDescriptor(
-          path: 'assets/skins/forest_sanctuary/preview_light.png',
+          path: 'assets/skins/forest_sanctuary/preview_light.webp',
           type: AppSkinAssetType.rasterImage,
         ),
       ),
       darkPreview: AppSkinAssetSlot.asset(
         AppSkinAssetDescriptor(
-          path: 'assets/skins/forest_sanctuary/preview_dark.png',
+          path: 'assets/skins/forest_sanctuary/preview_dark.webp',
           type: AppSkinAssetType.rasterImage,
         ),
       ),

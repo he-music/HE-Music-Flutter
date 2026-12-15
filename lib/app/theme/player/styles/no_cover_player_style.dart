@@ -6,7 +6,7 @@ const AppPlayerStageOption noCoverPlayerStage = AppPlayerStageOption(
   metadata: AppPlayerStyleMetadata(
     id: 'none',
     labelKey: 'player.style.none',
-    previewAsset: 'assets/player_styles/none/preview.png',
+    previewAsset: 'assets/player_styles/none/preview.webp',
   ),
   stageKind: AppPlayerStageKind.none,
   stageMaxWidth: classicPlayerStageMaxWidth,

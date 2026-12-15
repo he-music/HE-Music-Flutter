@@ -7,7 +7,7 @@ const AppPlayerBackdropOption coverGradientPlayerBackdrop =
       metadata: AppPlayerStyleMetadata(
         id: 'cover_gradient',
         labelKey: 'player.style.cover_gradient',
-        previewAsset: 'assets/player_styles/cover_gradient/preview.png',
+        previewAsset: 'assets/player_styles/cover_gradient/preview.webp',
       ),
       backdropKind: AppPlayerBackdropKind.coverGradient,
       backgroundStart: classicPlayerBackgroundStart,

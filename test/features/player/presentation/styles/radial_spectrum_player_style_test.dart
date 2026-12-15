@@ -144,7 +144,7 @@ void main() {
 
   testWidgets('同一歌曲的封面晚到时重新提取频谱色板', (tester) async {
     final artworkBytes = await tester.runAsync(
-      () => File('assets/icons/logo.png').readAsBytes(),
+      () => File('assets/icons/logo.webp').readAsBytes(),
     );
     final spectrum = _TestRealtimeSpectrumController();
     final container = ProviderContainer(

@@ -7,7 +7,7 @@ const AppPlayerBackdropOption fluidPlayerBackdrop = AppPlayerBackdropOption(
   metadata: AppPlayerStyleMetadata(
     id: 'fluid',
     labelKey: 'player.style.fluid',
-    previewAsset: 'assets/player_styles/fluid/preview.png',
+    previewAsset: 'assets/player_styles/fluid/preview.webp',
   ),
   backdropKind: AppPlayerBackdropKind.fluid,
   backgroundStart: Color(0xFF315A88),

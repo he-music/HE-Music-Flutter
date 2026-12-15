@@ -204,7 +204,7 @@ void main() {
     tester,
   ) async {
     final imageProvider = ValueNotifier<ImageProvider<Object>>(
-      const AssetImage('assets/skins/classic/preview_light.png'),
+      const AssetImage('assets/skins/classic/preview_light.webp'),
     );
     final palettes = <List<Color>>[];
     addTearDown(imageProvider.dispose);
@@ -241,7 +241,7 @@ void main() {
     final firstPalette = palettes.last;
 
     imageProvider.value = const AssetImage(
-      'assets/skins/city_sound_creator/preview_dark.png',
+      'assets/skins/city_sound_creator/preview_dark.webp',
     );
     await pumpUntilPaletteCount(2);
 

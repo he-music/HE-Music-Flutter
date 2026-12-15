@@ -8,7 +8,7 @@ const AppPlayerBackdropOption albumCoverPlayerBackdrop =
       metadata: AppPlayerStyleMetadata(
         id: 'album_cover',
         labelKey: 'player.style.album_cover',
-        previewAsset: 'assets/player_styles/album_cover/preview.png',
+        previewAsset: 'assets/player_styles/album_cover/preview.webp',
       ),
       backdropKind: AppPlayerBackdropKind.albumCover,
       backgroundStart: Color(0xFF343A3B),

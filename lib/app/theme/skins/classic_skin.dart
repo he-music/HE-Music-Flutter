@@ -22,13 +22,13 @@ AppSkinPackage classicSkinForAccent(AppThemeAccent accent) {
       allowsManualAccent: true,
       lightPreview: AppSkinAssetSlot.asset(
         AppSkinAssetDescriptor(
-          path: 'assets/skins/classic/preview_light.png',
+          path: 'assets/skins/classic/preview_light.webp',
           type: AppSkinAssetType.rasterImage,
         ),
       ),
       darkPreview: AppSkinAssetSlot.asset(
         AppSkinAssetDescriptor(
-          path: 'assets/skins/classic/preview_dark.png',
+          path: 'assets/skins/classic/preview_dark.webp',
           type: AppSkinAssetType.rasterImage,
         ),
       ),

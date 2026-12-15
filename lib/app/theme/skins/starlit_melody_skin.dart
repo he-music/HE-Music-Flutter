@@ -15,13 +15,13 @@ AppSkinPackage starlitMelodySkin() {
       allowsManualAccent: false,
       lightPreview: AppSkinAssetSlot.asset(
         AppSkinAssetDescriptor(
-          path: 'assets/skins/starlit_melody/preview_light.png',
+          path: 'assets/skins/starlit_melody/preview_light.webp',
           type: AppSkinAssetType.rasterImage,
         ),
       ),
       darkPreview: AppSkinAssetSlot.asset(
         AppSkinAssetDescriptor(
-          path: 'assets/skins/starlit_melody/preview_dark.png',
+          path: 'assets/skins/starlit_melody/preview_dark.webp',
           type: AppSkinAssetType.rasterImage,
         ),
       ),

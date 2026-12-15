@@ -255,7 +255,7 @@ class _AboutHero extends StatelessWidget {
         child: Column(
           children: <Widget>[
             Image.asset(
-              'assets/icons/favicon-512x512.png',
+              'assets/icons/favicon-512x512.webp',
               key: const ValueKey<String>('about-logo'),
               width: 88,
               height: 88,

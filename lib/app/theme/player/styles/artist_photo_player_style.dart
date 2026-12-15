@@ -8,7 +8,7 @@ const AppPlayerBackdropOption artistPhotoPlayerBackdrop =
       metadata: AppPlayerStyleMetadata(
         id: 'artist_photo',
         labelKey: 'player.style.artist_photo',
-        previewAsset: 'assets/player_styles/artist_photo/preview.png',
+        previewAsset: 'assets/player_styles/artist_photo/preview.webp',
       ),
       backdropKind: AppPlayerBackdropKind.artistPhoto,
       backgroundStart: Color(0xFF343A3B),

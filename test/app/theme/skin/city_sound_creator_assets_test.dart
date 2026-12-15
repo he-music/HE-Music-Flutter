@@ -31,13 +31,13 @@ const _dark = _WallpaperContract(
 );
 
 const _lightPreview = _PreviewContract(
-  path: 'assets/skins/city_sound_creator/preview_light.png',
-  hash: '1673d00e21e38be45fc193b08315a82cf7e61957f88b84cda6675246b0839425',
+  path: 'assets/skins/city_sound_creator/preview_light.webp',
+  hash: '5e0a5b5effd477bf20f1b06a6a0e57e4e2b1ef50a65898a415de19c57cc4e310',
 );
 
 const _darkPreview = _PreviewContract(
-  path: 'assets/skins/city_sound_creator/preview_dark.png',
-  hash: '1b3ae6746176d5f459f037ab3a4d069a57372b29f6f380b7d7845454c3866932',
+  path: 'assets/skins/city_sound_creator/preview_dark.webp',
+  hash: '121b11b48ad185e4681b1bd2927793e80c285b9aea6349fe938058aa77bdc300',
 );
 
 const _iconDirectory = 'assets/skins/city_sound_creator/icons';
@@ -235,7 +235,9 @@ void main() {
       final contract = contracts[index];
       final bytes = await File(contract.path).readAsBytes();
       expect(sha256.convert(bytes).toString(), contract.hash);
-      expect(_pngSize(bytes), (360, 640));
+      final image = await decodeImageFromList(bytes);
+      addTearDown(image.dispose);
+      expect((image.width, image.height), (360, 640));
       expect(
         descriptors[index],
         AppSkinAssetDescriptor(
