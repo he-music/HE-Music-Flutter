@@ -9,6 +9,8 @@ import 'app_player_wide_view.dart';
 import 'app_player_appearance.dart';
 import '../../core/network/token_refresh_interceptor.dart';
 import '../../core/audio/cache/audio_cache_policy.dart';
+import '../../core/audio/mpv_audio_platform.dart';
+import '../../core/audio/mpv_equalizer_settings.dart';
 import '../theme/skin/app_custom_skin_store.dart';
 import 'app_config_data_source.dart';
 import 'app_config_state.dart';
@@ -176,6 +178,36 @@ class AppConfigController extends Notifier<AppConfigState> {
           persist: false,
         );
       });
+
+  Future<void> setMpvEqualizer(MpvEqualizerSettings settings) async {
+    await waitUntilHydrated();
+    await _enqueuePersistence(() async {
+      if (!ref.mounted || state.mpvEqualizer == settings) return;
+      final platform = ref.read(mpvAudioPlatformProvider);
+      if (platform == null)
+        throw StateError('MPV audio platform is not active');
+      final previous = state.mpvEqualizer;
+      final dataSource = ref.read(appConfigDataSourceProvider);
+      final filtersChanged =
+          previous.enabled != settings.enabled ||
+          !listEquals(previous.gains, settings.gains);
+      if (filtersChanged) await platform.setEqualizer(settings);
+      try {
+        await dataSource.saveMpvEqualizer(settings);
+      } catch (_) {
+        if (filtersChanged) {
+          try {
+            await platform.setEqualizer(previous);
+          } catch (error) {
+            debugPrint('Could not restore MPV equalizer: $error');
+          }
+        }
+        rethrow;
+      }
+      if (ref.mounted)
+        _update(state.copyWith(mpvEqualizer: settings), persist: false);
+    });
+  }
 
   void setCellularOnlineAudioQualityPreference(AppOnlineAudioQuality quality) {
     _update(state.copyWith(cellularOnlineAudioQualityPreference: quality));
@@ -414,6 +446,7 @@ class AppConfigController extends Notifier<AppConfigState> {
       keepQueueOnListSongTap: loaded.keepQueueOnListSongTap,
       playbackEnginePreference: loaded.playbackEnginePreference,
       clearPlaybackEnginePreference: loaded.playbackEnginePreference == null,
+      mpvEqualizer: loaded.mpvEqualizer,
       wifiOnlineAudioQualityPreference: loaded.wifiOnlineAudioQualityPreference,
       cellularOnlineAudioQualityPreference:
           loaded.cellularOnlineAudioQualityPreference,
@@ -495,6 +528,8 @@ final activePlaybackEngineProvider = Provider<AppPlaybackEngine>((ref) {
   return (ref.watch(bootstrapAppConfigProvider) ?? AppConfigState.initial)
       .playbackEngine;
 });
+
+final mpvAudioPlatformProvider = Provider<MpvAudioPlatform?>((ref) => null);
 
 final appConfigDataSourceProvider = Provider<AppConfigDataSource>((ref) {
   return const AppConfigDataSource();

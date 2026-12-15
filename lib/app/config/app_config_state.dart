@@ -4,6 +4,7 @@ import 'app_lyric_auxiliary_mode.dart';
 import 'app_environment.dart';
 import 'app_player_wide_view.dart';
 import '../../core/audio/cache/audio_cache_policy.dart';
+import '../../core/audio/mpv_equalizer_settings.dart';
 import 'app_custom_skin_config.dart';
 import 'app_lyric_font_preset.dart';
 import 'app_lyric_highlight_color.dart';
@@ -30,6 +31,7 @@ class AppConfigState {
     required this.localeCode,
     this.keepQueueOnListSongTap = false,
     this.playbackEnginePreference,
+    this.mpvEqualizer = MpvEqualizerSettings.off,
     required this.wifiOnlineAudioQualityPreference,
     required this.cellularOnlineAudioQualityPreference,
     required this.autoCheckUpdates,
@@ -73,6 +75,7 @@ class AppConfigState {
   final String localeCode;
   final bool keepQueueOnListSongTap;
   final AppPlaybackEngine? playbackEnginePreference;
+  final MpvEqualizerSettings mpvEqualizer;
 
   AppPlaybackEngine get playbackEngine => AppPlaybackEngine.resolve(
     playbackEnginePreference,
@@ -135,6 +138,7 @@ class AppConfigState {
     bool? keepQueueOnListSongTap,
     AppPlaybackEngine? playbackEnginePreference,
     bool clearPlaybackEnginePreference = false,
+    MpvEqualizerSettings? mpvEqualizer,
     AppOnlineAudioQuality? wifiOnlineAudioQualityPreference,
     AppOnlineAudioQuality? cellularOnlineAudioQualityPreference,
     bool? autoCheckUpdates,
@@ -205,6 +209,7 @@ class AppConfigState {
       playbackEnginePreference: clearPlaybackEnginePreference
           ? null
           : playbackEnginePreference ?? this.playbackEnginePreference,
+      mpvEqualizer: mpvEqualizer ?? this.mpvEqualizer,
       wifiOnlineAudioQualityPreference:
           wifiOnlineAudioQualityPreference ??
           this.wifiOnlineAudioQualityPreference,

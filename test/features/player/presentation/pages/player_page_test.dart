@@ -247,6 +247,7 @@ void main() {
           style: style,
           child: _buildPlayerTestApp(
             controllerFactory: _EmptyTrackPlayerController.new,
+            activeEngine: AppPlaybackEngine.mpv,
           ),
         ),
       );
@@ -255,6 +256,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Speed'), findsOneWidget);
       expect(find.text('Volume'), findsOneWidget);
+      expect(find.text('Equalizer'), findsOneWidget);
       await tester.tap(find.text('Speed'));
       await tester.pumpAndSettle();
       expect(
@@ -264,8 +266,57 @@ void main() {
         ),
         findsOneWidget,
       );
+      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('player-more-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Equalizer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enable equalizer'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  }
+
+  for (final style in AppUiStyle.values) {
+    testWidgets(
+      'native engine shows disabled EQ before MPV restart in $style',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          AppUiStyleScope(
+            style: style,
+            child: _buildPlayerTestApp(
+              controllerFactory: _EmptyTrackPlayerController.new,
+              activeEngine: AppPlaybackEngine.native,
+              config: AppConfigState.initial.copyWith(
+                localeCode: 'en',
+                playbackEnginePreference: AppPlaybackEngine.mpv,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('player-more-button')));
+        await tester.pumpAndSettle();
+        final equalizer = find.widgetWithText(
+          PlayerSheetActionTile,
+          'Equalizer',
+        );
+        expect(equalizer, findsOneWidget);
+        expect(
+          tester.widget<PlayerSheetActionTile>(equalizer).enabled,
+          isFalse,
+        );
+        expect(find.text('Requires MPV'), findsOneWidget);
+        await tester.ensureVisible(equalizer);
+        await tester.tap(equalizer);
+        await tester.pumpAndSettle();
+        expect(equalizer, findsOneWidget);
+        expect(find.text('Enable equalizer'), findsNothing);
+      },
+    );
   }
   for (final style in AppUiStyle.values) {
     for (final action in ['Speed', 'Volume']) {
@@ -1470,8 +1521,9 @@ void main() {
   testWidgets('player style selection uses previews and preserves playback', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(430, 1200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 844);
+    addTearDown(tester.view.reset);
     late _OnlineTrackPlayerController playerController;
 
     await tester.pumpWidget(
@@ -1491,9 +1543,12 @@ void main() {
 
     expect(find.text('Speed'), findsOneWidget);
     expect(find.text('Volume'), findsOneWidget);
-    expect(find.text('Player Style'), findsOneWidget);
+    final styleAction = find.text('Player Style');
+    expect(styleAction, findsOneWidget);
 
-    await tester.tap(find.text('Player Style'));
+    await tester.ensureVisible(styleAction);
+    await tester.pumpAndSettle();
+    await tester.tap(styleAction);
     await tester.pumpAndSettle();
 
     expect(find.byType(PlayerStyleLivePreview), findsOneWidget);

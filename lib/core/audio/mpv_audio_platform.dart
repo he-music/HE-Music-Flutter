@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
+import 'mpv_equalizer_settings.dart';
 import 'mpv_visualizer_fft.dart';
 
 @visibleForTesting
@@ -20,45 +21,89 @@ Stream<mpv.PlayerError> mpvPlaybackFailures(Stream<mpv.PlayerError> errors) =>
 
 /// Retains just_audio's source proxy and cache while using mpv for playback.
 final class MpvAudioPlatform extends JustAudioPlatform {
-  MpvAudioPlatform() : _createPlayer = mpv.Player.new;
+  MpvAudioPlatform({MpvEqualizerSettings equalizer = MpvEqualizerSettings.off})
+    : _createPlayer = mpv.Player.new,
+      _equalizer = equalizer;
 
   @visibleForTesting
-  MpvAudioPlatform.withPlayer(this._createPlayer);
+  MpvAudioPlatform.withPlayer(
+    this._createPlayer, {
+    MpvEqualizerSettings equalizer = MpvEqualizerSettings.off,
+  }) : _equalizer = equalizer;
 
   final mpv.Player Function() _createPlayer;
   final _players = <String, _MpvAudioPlayer>{};
+  MpvEqualizerSettings _equalizer;
+  Future<void> _playerOperations = Future.value();
 
-  static void register() {
+  static MpvAudioPlatform register({required MpvEqualizerSettings equalizer}) {
     mpv.MpvAudioKit.ensureInitialized();
-    JustAudioPlatform.instance = MpvAudioPlatform();
+    final platform = MpvAudioPlatform(equalizer: equalizer);
+    JustAudioPlatform.instance = platform;
+    return platform;
+  }
+
+  Future<T> _withPlayers<T>(Future<T> Function() operation) {
+    final result = _playerOperations.then((_) => operation());
+    _playerOperations = result.then<void>((_) {}, onError: (_, _) {});
+    return result;
   }
 
   @override
-  Future<AudioPlayerPlatform> init(InitRequest request) async =>
-      _players.putIfAbsent(
-        request.id,
-        () => _MpvAudioPlayer(request.id, _createPlayer()),
-      );
+  Future<AudioPlayerPlatform> init(InitRequest request) =>
+      _withPlayers(() async {
+        if (_players[request.id] case final player?) return player;
+        final player = _MpvAudioPlayer(request.id, _createPlayer());
+        if (_equalizer.hasEffect) {
+          try {
+            await player.setEqualizer(_equalizer);
+          } catch (error) {
+            // A refused saved filter must not prevent playback.
+            debugPrint('Could not restore MPV equalizer: $error');
+          }
+        }
+        return _players[request.id] = player;
+      });
+
+  Future<void> setEqualizer(MpvEqualizerSettings settings) =>
+      _withPlayers(() async {
+        final updated = <_MpvAudioPlayer>[];
+        try {
+          for (final player in _players.values) {
+            await player.setEqualizer(settings);
+            updated.add(player);
+          }
+        } catch (_) {
+          for (final player in updated) {
+            try {
+              await player.setEqualizer(_equalizer);
+            } catch (error) {
+              debugPrint('Could not restore MPV equalizer: $error');
+            }
+          }
+          rethrow;
+        }
+        _equalizer = settings;
+      });
 
   @override
-  Future<DisposePlayerResponse> disposePlayer(
-    DisposePlayerRequest request,
-  ) async {
-    await _players.remove(request.id)?.dispose(DisposeRequest());
-    return DisposePlayerResponse();
-  }
+  Future<DisposePlayerResponse> disposePlayer(DisposePlayerRequest request) =>
+      _withPlayers(() async {
+        await _players.remove(request.id)?.dispose(DisposeRequest());
+        return DisposePlayerResponse();
+      });
 
   @override
   Future<DisposeAllPlayersResponse> disposeAllPlayers(
     DisposeAllPlayersRequest request,
-  ) async {
+  ) => _withPlayers(() async {
     final players = _players.values.toList();
     _players.clear();
     await Future.wait(
       players.map((player) => player.dispose(DisposeRequest())),
     );
     return DisposeAllPlayersResponse();
-  }
+  });
 }
 
 final class _MpvAudioPlayer extends AudioPlayerPlatform {
@@ -133,6 +178,25 @@ final class _MpvAudioPlayer extends AudioPlayerPlatform {
     if (processingState == ProcessingStateMessage.completed || error != null) {
       _finishPlay();
     }
+  }
+
+  Future<void> setEqualizer(MpvEqualizerSettings settings) {
+    final frequencies = MpvEqualizerSettings.frequencies;
+    // The kit owns mpv's af chain and preserves it across seeks and loads.
+    // Keep the same filter slots as gains change so it can update them in place.
+    return _player.setAudioEffects([
+      if (settings.hasEffect) ...[
+        for (var band = 0; band < frequencies.length; band++)
+          mpv.EqualizerEffect(
+            frequency: frequencies[band],
+            gain: settings.gains[band],
+            // Match desktop and keep boosted peaks intact until the limiter.
+            precision: mpv.EqualizerPrecision.f64,
+            width: 1.4142135623730951, // Desktop EQ's sqrt(2) Q.
+          ),
+        const mpv.AlimiterEffect(limit: 0.98, level: false, latency: true),
+      ],
+    ]);
   }
 
   @override

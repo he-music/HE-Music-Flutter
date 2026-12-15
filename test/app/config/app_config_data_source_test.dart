@@ -14,11 +14,44 @@ import 'package:he_music_flutter/app/config/app_theme_accent.dart';
 import 'package:he_music_flutter/app/config/app_theme_mode.dart';
 import 'package:he_music_flutter/app/theme/player/app_player_style_registry.dart';
 import 'package:he_music_flutter/app/theme/skin/app_skin_registry.dart';
+import 'package:he_music_flutter/core/audio/mpv_equalizer_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  test(
+    'MPV equalizer gains persist when switched off or using native audio',
+    () async {
+      const source = AppConfigDataSource();
+      final initial = await source.load();
+      expect(initial.mpvEqualizer, MpvEqualizerSettings.off);
+      final custom = initial.mpvEqualizer.withEnabled(true).withGain(1, 7);
+      await source.saveMpvEqualizer(custom);
+      expect((await source.load()).mpvEqualizer, custom);
+
+      await source.save(
+        initial.copyWith(
+          playbackEnginePreference: AppPlaybackEngine.native,
+          mpvEqualizer: custom.withEnabled(false),
+        ),
+      );
+      final restored = await source.load();
+      expect(restored.mpvEqualizer.enabled, isFalse);
+      expect(restored.mpvEqualizer.gains, custom.gains);
+    },
+  );
+
+  test('malformed saved equalizer data falls back to bypass', () async {
+    SharedPreferences.setMockInitialValues({
+      'app_config.mpv_equalizer': '{"enabled":true,"gains":[9]}',
+    });
+    expect(
+      (await const AppConfigDataSource().load()).mpvEqualizer,
+      MpvEqualizerSettings.off,
+    );
   });
 
   test('only an explicit playback engine choice is persisted', () async {

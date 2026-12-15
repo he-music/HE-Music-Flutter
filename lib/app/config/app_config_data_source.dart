@@ -8,6 +8,7 @@ import 'app_ui_style.dart';
 import 'app_lyric_auxiliary_mode.dart';
 import 'app_player_wide_view.dart';
 import '../../core/audio/cache/audio_cache_policy.dart';
+import '../../core/audio/mpv_equalizer_settings.dart';
 
 import 'app_custom_skin_config.dart';
 import 'app_config_state.dart';
@@ -40,6 +41,7 @@ const _wifiOnlineAudioQualityPreferenceKey =
     'app_config.wifi_online_audio_quality_preference';
 const _keepQueueOnListSongTapKey = 'app_config.keep_queue_on_list_song_tap';
 const _playbackEngineKey = 'app_config.playback_engine';
+const _mpvEqualizerKey = 'app_config.mpv_equalizer';
 const _cellularOnlineAudioQualityPreferenceKey =
     'app_config.cellular_online_audio_quality_preference';
 const _lastSelectedOnlineAudioQualityNameKey =
@@ -169,6 +171,12 @@ class AppConfigDataSource {
       playbackEnginePreference: AppPlaybackEngine.fromPreference(
         prefs.getString(_playbackEngineKey),
       ),
+      mpvEqualizer: MpvEqualizerSettings.decode(switch (prefs.get(
+        _mpvEqualizerKey,
+      )) {
+        String value => value,
+        _ => null,
+      }),
       wifiOnlineAudioQualityPreference: _readNetworkAudioQuality(
         prefs,
         _wifiOnlineAudioQualityPreferenceKey,
@@ -257,6 +265,7 @@ class AppConfigDataSource {
       state.keepQueueOnListSongTap,
     );
     await _writePlaybackEnginePreference(prefs, state.playbackEnginePreference);
+    await _writeMpvEqualizer(prefs, state.mpvEqualizer);
     await prefs.setBool(_showContentBackgroundKey, state.showContentBackground);
     await prefs.setBool(_monochromeKey, state.isMonochrome);
     await prefs.setString(_localeKey, state.localeCode);
@@ -348,6 +357,20 @@ class AppConfigDataSource {
   Future<void> savePlaybackEnginePreference(AppPlaybackEngine engine) async {
     final prefs = await SharedPreferences.getInstance();
     await _writePlaybackEnginePreference(prefs, engine);
+  }
+
+  Future<void> saveMpvEqualizer(MpvEqualizerSettings settings) async {
+    await _writeMpvEqualizer(await SharedPreferences.getInstance(), settings);
+  }
+
+  Future<void> _writeMpvEqualizer(
+    SharedPreferences prefs,
+    MpvEqualizerSettings settings,
+  ) async {
+    final saved = settings == MpvEqualizerSettings.off
+        ? await prefs.remove(_mpvEqualizerKey)
+        : await prefs.setString(_mpvEqualizerKey, settings.encode());
+    if (!saved) throw StateError('Could not save MPV equalizer');
   }
 
   Future<void> _writePlaybackEnginePreference(

@@ -2,10 +2,88 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/core/audio/mpv_audio_platform.dart';
+import 'package:he_music_flutter/core/audio/mpv_equalizer_settings.dart';
 import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
 void main() {
+  test(
+    'restores the EQ to every player, changes a band and bypasses it',
+    () async {
+      final settings = MpvEqualizerSettings.off
+          .withEnabled(true)
+          .withPreset(MpvEqualizerPreset.rock);
+      final created = <_FakeMpvPlayer>[];
+      final platform = MpvAudioPlatform.withPlayer(() {
+        final native = _FakeMpvPlayer();
+        created.add(native);
+        return native;
+      }, equalizer: settings);
+      addTearDown(() => platform.disposeAllPlayers(DisposeAllPlayersRequest()));
+
+      await platform.init(InitRequest(id: 'first'));
+      final effects = created.single.effects.single;
+      final bands = effects.whereType<mpv.EqualizerEffect>();
+      expect(
+        bands.map((band) => band.frequency),
+        MpvEqualizerSettings.frequencies,
+      );
+      expect(bands.map((band) => band.gain), settings.gains);
+      expect(
+        bands.map((band) => band.precision),
+        everyElement(mpv.EqualizerPrecision.f64),
+      );
+      expect(
+        effects.last,
+        const mpv.AlimiterEffect(limit: 0.98, level: false, latency: true),
+      );
+
+      await platform.setEqualizer(settings.withGain(0, -6));
+      expect((created[0].effects.last.first as mpv.EqualizerEffect).gain, -6);
+      await platform.init(InitRequest(id: 'second'));
+      expect(created[1].effects.single, created[0].effects.last);
+
+      await platform.setEqualizer(settings.withEnabled(false));
+      expect(created.map((native) => native.effects.last), [isEmpty, isEmpty]);
+    },
+  );
+
+  test(
+    'a refused update does not replace the setting for new players',
+    () async {
+      final created = <_FakeMpvPlayer>[];
+      final platform = MpvAudioPlatform.withPlayer(() {
+        final native = _FakeMpvPlayer();
+        created.add(native);
+        return native;
+      });
+      addTearDown(() => platform.disposeAllPlayers(DisposeAllPlayersRequest()));
+      await platform.init(InitRequest(id: 'first'));
+      created.single.rejectEffects = true;
+
+      final enabled = MpvEqualizerSettings.off.withEnabled(true).withGain(0, 4);
+      await expectLater(platform.setEqualizer(enabled), throwsStateError);
+      await platform.init(InitRequest(id: 'second'));
+      expect(created.last.effects, isEmpty);
+    },
+  );
+
+  test(
+    'a refused saved filter does not stop new players from starting',
+    () async {
+      final native = _FakeMpvPlayer()..rejectEffects = true;
+      final platform = MpvAudioPlatform.withPlayer(
+        () => native,
+        equalizer: MpvEqualizerSettings.off.withEnabled(true).withGain(0, 4),
+      );
+      addTearDown(() => platform.disposeAllPlayers(DisposeAllPlayersRequest()));
+      expect(
+        await platform.init(InitRequest(id: 'first')),
+        isA<AudioPlayerPlatform>(),
+      );
+    },
+  );
+
   test('loading after EOF preserves playback intent until paused', () async {
     final native = _FakeMpvPlayer();
     final platform = MpvAudioPlatform.withPlayer(() => native);
@@ -92,6 +170,14 @@ class _FakeMpvPlayer extends Fake implements mpv.Player {
   mpv.PlayerState state = const mpv.PlayerState();
 
   int playCalls = 0;
+  bool rejectEffects = false;
+  final effects = <List<mpv.AudioEffect>>[];
+
+  @override
+  Future<void> setAudioEffects(List<mpv.AudioEffect> effects) async {
+    if (rejectEffects) throw StateError('Refused audio filters');
+    this.effects.add(effects);
+  }
 
   @override
   Future<void> open(mpv.Media media, {bool? play}) async {

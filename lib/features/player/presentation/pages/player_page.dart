@@ -12,6 +12,7 @@ import '../widgets/player_route_page.dart';
 import '../../../lyrics/presentation/widgets/full_lyric_controls.dart';
 import '../../../../app/app_message_service.dart';
 import '../../../../app/config/app_config_controller.dart';
+import '../../../../app/config/app_playback_engine.dart';
 import '../../../../app/config/app_player_wide_view.dart';
 import '../../../../app/i18n/app_i18n.dart';
 import '../../../../app/router/app_route_observers.dart';
@@ -83,6 +84,7 @@ import '../widgets/player_quality_selection_sheet.dart';
 import '../widgets/player_progress_bar.dart';
 import '../widgets/player_queue_sheet.dart';
 import '../widgets/player_sleep_timer_sheet.dart';
+import '../widgets/player_equalizer_sheet.dart';
 import '../widgets/player_style_selection_sheet.dart';
 
 class PlayerPage extends ConsumerStatefulWidget {
@@ -1267,6 +1269,8 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
         );
         String label(String key) =>
             AppI18n.tByLocaleCode(menuConfig.localeCode, key);
+        final supportsEqualizer =
+            ref.watch(activePlaybackEngineProvider) == AppPlaybackEngine.mpv;
         final controller = ref.read(playerControllerProvider.notifier);
         final track = selection.track;
         final platform = (track?.platform ?? '').trim();
@@ -1318,6 +1322,16 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
           PlayerSleepTimerActionTile(
             onTap: () =>
                 unawaited(open(() => _openSleepTimerSheet(rootContext))),
+          ),
+          PlayerSheetActionTile(
+            icon: Icons.equalizer_rounded,
+            title: label('player.equalizer.title'),
+            subtitle: supportsEqualizer
+                ? null
+                : label('player.equalizer.requires_mpv'),
+            enabled: supportsEqualizer,
+            onTap: () =>
+                unawaited(open(() => showPlayerEqualizerSheet(rootContext))),
           ),
           PlayerSheetActionTile(
             icon: Icons.palette_outlined,

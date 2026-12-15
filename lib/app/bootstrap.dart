@@ -47,9 +47,9 @@ Future<void> bootstrap({
     debugIosSimulatorCache: debugIosSimulatorCache,
   );
   final engine = audio.config.playbackEngine;
-  if (engine == AppPlaybackEngine.mpv) {
-    MpvAudioPlatform.register();
-  }
+  final mpvPlatform = engine == AppPlaybackEngine.mpv
+      ? MpvAudioPlatform.register(equalizer: audio.config.mpvEqualizer)
+      : null;
   await initHeAudioHandler(
     createHandler: () =>
         createAudioHandler?.call(audio.config, audio.runtime) ??
@@ -82,6 +82,7 @@ Future<void> bootstrap({
       overrides: [
         bootstrapAppConfigProvider.overrideWithValue(audio.config),
         activePlaybackEngineProvider.overrideWithValue(engine),
+        mpvAudioPlatformProvider.overrideWithValue(mpvPlatform),
         audioCacheRuntimeProvider.overrideWithValue(audio.runtime),
       ],
       child: createApp?.call(audio.config, audio.runtime) ?? const HeMusicApp(),
