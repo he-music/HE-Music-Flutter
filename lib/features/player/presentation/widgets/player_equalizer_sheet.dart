@@ -127,7 +127,29 @@ class _PlayerEqualizerSheetState extends ConsumerState<PlayerEqualizerSheet> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
+                  if (preset == null)
+                    OverflowBar(
+                      alignment: MainAxisAlignment.spaceBetween,
+                      overflowAlignment: OverflowBarAlignment.end,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            label('manual_adjustment'),
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                        AppButton.text(
+                          onPressed: canEdit && settings.hasEffect
+                              ? () => unawaited(_apply(settings.resetCustom()))
+                              : null,
+                          child: Text(label('restore_flat')),
+                        ),
+                      ],
+                    )
+                  else
+                    const SizedBox(height: 4),
                   for (
                     var band = 0;
                     band < MpvEqualizerSettings.frequencies.length;

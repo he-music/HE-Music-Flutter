@@ -22,8 +22,13 @@ enum MpvEqualizerPreset {
 
 @immutable
 final class MpvEqualizerSettings {
-  const MpvEqualizerSettings._(this.enabled, this.gains, {bool custom = false})
-    : _custom = custom;
+  const MpvEqualizerSettings._(
+    this.enabled,
+    this.gains, {
+    bool custom = false,
+    List<double>? savedCustomGains,
+  }) : _custom = custom,
+       _savedCustomGains = savedCustomGains;
 
   static const frequencies = [
     31.25,
@@ -54,6 +59,8 @@ final class MpvEqualizerSettings {
   final bool enabled;
   final List<double> gains;
   final bool _custom;
+  // When custom is active, its curve is already stored in gains.
+  final List<double>? _savedCustomGains;
 
   MpvEqualizerPreset? get preset {
     if (_custom) return null;
@@ -65,14 +72,28 @@ final class MpvEqualizerSettings {
 
   bool get hasEffect => enabled && gains.any((gain) => gain != 0);
 
-  MpvEqualizerSettings withEnabled(bool value) =>
-      MpvEqualizerSettings._(value, gains, custom: _custom);
+  MpvEqualizerSettings withEnabled(bool value) => MpvEqualizerSettings._(
+    value,
+    gains,
+    custom: _custom,
+    savedCustomGains: _savedCustomGains,
+  );
 
-  MpvEqualizerSettings withPreset(MpvEqualizerPreset preset) =>
-      MpvEqualizerSettings._(enabled, preset.gains);
+  MpvEqualizerSettings withPreset(MpvEqualizerPreset value) =>
+      MpvEqualizerSettings._(
+        enabled,
+        value.gains,
+        savedCustomGains: preset == null ? gains : _savedCustomGains,
+      );
 
   MpvEqualizerSettings withCustom() =>
-      MpvEqualizerSettings._(enabled, gains, custom: true);
+      MpvEqualizerSettings._(enabled, _savedCustomGains ?? gains, custom: true);
+
+  MpvEqualizerSettings resetCustom() => MpvEqualizerSettings._(
+    enabled,
+    MpvEqualizerPreset.flat.gains,
+    custom: true,
+  );
 
   MpvEqualizerSettings withGain(int band, double gain) {
     final next = gains.toList();
@@ -88,27 +109,27 @@ final class MpvEqualizerSettings {
     'enabled': enabled,
     'gains': gains,
     if (_custom) 'custom': true,
+    if (_savedCustomGains != null) 'savedCustomGains': _savedCustomGains,
   });
 
   static MpvEqualizerSettings decode(String? value) {
     if (value == null) return off;
     try {
       final decoded = jsonDecode(value);
-      if (decoded
-          case {
-            'enabled': final bool enabled,
-            'gains': final List<dynamic> gains,
-          }
-          when gains.length == frequencies.length &&
-              gains.every((gain) => gain is num && gain.isFinite)) {
+      if (decoded case {
+        'enabled': final bool enabled,
+        'gains': final rawGains,
+      }) {
+        final gains = _decodeGains(rawGains);
+        if (gains == null) return off;
+        final custom = decoded['custom'] == true;
         return MpvEqualizerSettings._(
           enabled,
-          List.unmodifiable(
-            gains.cast<num>().map(
-              (gain) => gain.clamp(-maxGain, maxGain).toDouble(),
-            ),
-          ),
-          custom: decoded['custom'] == true,
+          gains,
+          custom: custom,
+          savedCustomGains: custom
+              ? null
+              : _decodeGains(decoded['savedCustomGains']),
         );
       }
     } on FormatException {
@@ -117,13 +138,30 @@ final class MpvEqualizerSettings {
     return off;
   }
 
+  static List<double>? _decodeGains(Object? value) {
+    if (value is! List ||
+        value.length != frequencies.length ||
+        !value.every((gain) => gain is num && gain.isFinite)) {
+      return null;
+    }
+    return List.unmodifiable(
+      value.cast<num>().map((gain) => gain.clamp(-maxGain, maxGain).toDouble()),
+    );
+  }
+
   @override
   bool operator ==(Object other) =>
       other is MpvEqualizerSettings &&
       enabled == other.enabled &&
       _custom == other._custom &&
+      listEquals(_savedCustomGains, other._savedCustomGains) &&
       listEquals(gains, other.gains);
 
   @override
-  int get hashCode => Object.hash(enabled, _custom, Object.hashAll(gains));
+  int get hashCode => Object.hash(
+    enabled,
+    _custom,
+    Object.hashAll(gains),
+    Object.hashAll(_savedCustomGains ?? const <double>[]),
+  );
 }

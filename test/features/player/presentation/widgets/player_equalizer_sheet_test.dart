@@ -12,6 +12,7 @@ import 'package:he_music_flutter/app/theme/skin/app_custom_skin_store.dart';
 import 'package:he_music_flutter/core/audio/mpv_audio_platform.dart';
 import 'package:he_music_flutter/core/audio/mpv_equalizer_settings.dart';
 import 'package:he_music_flutter/features/player/presentation/widgets/player_equalizer_sheet.dart';
+import 'package:he_music_flutter/shared/widgets/app_button.dart';
 import 'package:he_music_flutter/shared/widgets/app_slider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -112,6 +113,49 @@ void main() {
       expect(
         edited.mpvEqualizer.gains[1],
         MpvEqualizerPreset.deepBass.gains[1],
+      );
+
+      final bass = find.text('Bass boost');
+      await tester.ensureVisible(bass);
+      await tester.tap(bass);
+      await tester.pumpAndSettle();
+      expect(find.text('Presets · Bass boost'), findsOneWidget);
+      final reset = find.text('Reset to flat');
+      expect(reset, findsNothing);
+      await tester.ensureVisible(custom);
+      await tester.tap(custom);
+      await tester.pumpAndSettle();
+      expect(find.text('Presets · Custom'), findsOneWidget);
+      expect(
+        (await const AppConfigDataSource().load()).mpvEqualizer,
+        edited.mpvEqualizer,
+      );
+
+      await tester.ensureVisible(reset);
+      await tester.tap(reset);
+      await tester.pumpAndSettle();
+      final resetSettings =
+          (await const AppConfigDataSource().load()).mpvEqualizer;
+      expect(resetSettings.preset, isNull);
+      expect(resetSettings.gains, MpvEqualizerPreset.flat.gains);
+      expect(find.text('Presets · Custom'), findsOneWidget);
+      expect(
+        tester
+            .widget<AppButton>(
+              find.ancestor(of: reset, matching: find.byType(AppButton)),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.ensureVisible(bass);
+      await tester.tap(bass);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(custom);
+      await tester.tap(custom);
+      await tester.pumpAndSettle();
+      expect(
+        (await const AppConfigDataSource().load()).mpvEqualizer,
+        resetSettings,
       );
 
       await tester.ensureVisible(sliders.last);

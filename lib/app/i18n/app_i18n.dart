@@ -793,6 +793,8 @@ abstract final class AppI18n {
       'player.equalizer.dance': '舞曲',
       'player.equalizer.classical': '古典',
       'player.equalizer.custom': '自定义',
+      'player.equalizer.manual_adjustment': '手动调节',
+      'player.equalizer.restore_flat': '恢复平直',
       'player.equalizer.error': '无法应用或保存均衡器，请重试。',
       'player.action.style': '播放器样式',
       'player.appearance.title': '配色与动画',
@@ -2040,6 +2042,8 @@ abstract final class AppI18n {
       'player.equalizer.dance': 'Dance',
       'player.equalizer.classical': 'Classical',
       'player.equalizer.custom': 'Custom',
+      'player.equalizer.manual_adjustment': 'Manual adjustments',
+      'player.equalizer.restore_flat': 'Reset to flat',
       'player.equalizer.error':
           'Unable to apply or save the equalizer. Try again.',
       'player.action.style': 'Player Style',

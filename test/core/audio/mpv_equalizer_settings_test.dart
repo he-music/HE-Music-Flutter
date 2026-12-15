@@ -14,6 +14,10 @@ void main() {
     final updated = settings.withPreset(MpvEqualizerPreset.bass);
     expect(updated.preset, MpvEqualizerPreset.bass);
     expect(updated.gains.take(5), [5.5, 4.25, 3.5, 2.5, 1.25]);
+    expect(
+      MpvEqualizerSettings.decode(updated.encode()).withCustom().gains,
+      settings.gains,
+    );
   });
 
   test('fractional presets round-trip with no loss of precision', () {
@@ -43,7 +47,24 @@ void main() {
     expect(manual.preset, isNull);
     expect(MpvEqualizerSettings.decode(manual.encode()), manual);
     expect(manual.withEnabled(false).withEnabled(true).preset, isNull);
-    expect(manual.withPreset(MpvEqualizerPreset.deepBass), preset);
+    final edited = manual.withGain(2, 2.75);
+    final away = edited
+        .withPreset(MpvEqualizerPreset.deepBass)
+        .withPreset(MpvEqualizerPreset.flat)
+        .withEnabled(false);
+    final restored = MpvEqualizerSettings.decode(away.encode());
+    expect(restored.preset, MpvEqualizerPreset.flat);
+    expect(restored.withEnabled(true).withCustom(), edited);
+  });
+
+  test('ignores a malformed custom slot without dropping the active curve', () {
+    const saved =
+        '{"enabled":true,"gains":[0,0,0,0,0,0,0,0,0,0],'
+        '"savedCustomGains":[1]}';
+    final settings = MpvEqualizerSettings.decode(saved);
+
+    expect(settings.preset, MpvEqualizerPreset.flat);
+    expect(settings.withCustom().gains, settings.gains);
   });
 
   test('a non-finite decoded gain invalidates the settings', () {
