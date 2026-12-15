@@ -120,7 +120,7 @@ void main() {
     );
     expect(
       skin.light.background.wallpaper.descriptor?.path,
-      'assets/skins/starlit_melody/wallpaper_light.png',
+      'assets/skins/starlit_melody/wallpaper_light.webp',
     );
     expect(
       skin.light.background.animation,
@@ -135,7 +135,7 @@ void main() {
     expect(skin.light.colors.cardBackground.a, 0.6);
     expect(
       skin.dark.background.wallpaper.descriptor?.path,
-      'assets/skins/starlit_melody/wallpaper_dark_evaluation.png',
+      'assets/skins/starlit_melody/wallpaper_dark_evaluation.webp',
     );
     expect(
       skin.dark.background.animation,

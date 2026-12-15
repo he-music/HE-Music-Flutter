@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/config/app_theme_accent.dart';
 import 'package:he_music_flutter/app/theme/skin/app_skin_models.dart';
@@ -13,9 +14,9 @@ const _light = _WallpaperContract(
       'wallpaper_light_provider_v5.png',
   sourceHash:
       '6716a96c0e87206237c020d1d5268d0dcdf0b11c351860b2e1c8b25f47a24808',
-  productionPath: 'assets/skins/city_sound_creator/wallpaper_light.png',
+  productionPath: 'assets/skins/city_sound_creator/wallpaper_light.webp',
   productionHash:
-      '5da529d8fa41a4c2a487de2c3078dd9c1aff918a13bb3cd64edf51246e845a49',
+      'f4791c7b82ed090e044320cb4a19448d0048c4e43b4752d397a4b845c643ad83',
 );
 
 const _dark = _WallpaperContract(
@@ -24,9 +25,9 @@ const _dark = _WallpaperContract(
       'wallpaper_dark_graded_v1.png',
   sourceHash:
       '5d6b1dc447f70dfc2c05be26e87fd649a4d69b290345838b86864568a09949f0',
-  productionPath: 'assets/skins/city_sound_creator/wallpaper_dark.png',
+  productionPath: 'assets/skins/city_sound_creator/wallpaper_dark.webp',
   productionHash:
-      '4364a6fdd1e14e7f854ff599aed1f8bb349734d10e759d602b69fc131ed46706',
+      '89d987f6b4c2d11d6f950489b6c0e8c27e82ea16921094342498a835530b9e36',
 );
 
 const _lightPreview = _PreviewContract(
@@ -46,6 +47,8 @@ const _ambientHash =
     '0c40df781b4f6d0125a9d1054cb7080a6e67ef2c7ad1bafbb308de546761d218';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('production wallpapers match approved provenance', () async {
     for (final contract in <_WallpaperContract>[_light, _dark]) {
       final sourceBytes = await File(contract.sourcePath).readAsBytes();
@@ -57,7 +60,9 @@ void main() {
         sha256.convert(productionBytes).toString(),
         contract.productionHash,
       );
-      expect(_pngSize(productionBytes), (1882, 3344));
+      final wallpaper = await decodeImageFromList(productionBytes);
+      addTearDown(wallpaper.dispose);
+      expect((wallpaper.width, wallpaper.height), (1882, 3344));
     }
 
     final provenance = await File(

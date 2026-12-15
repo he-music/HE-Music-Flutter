@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/config/app_theme_accent.dart';
 import 'package:he_music_flutter/app/theme/skin/app_skin_models.dart';
@@ -12,13 +13,13 @@ const _sourcePath =
     'assets/skins/starlit_melody/sources/wallpaper_light_provider.png';
 const _sourceHash =
     'ef01feb3bc440b514881287d9bf2c271fc3c8b25fa94e890722e6f41b3577820';
-const _wallpaperPath = 'assets/skins/starlit_melody/wallpaper_light.png';
+const _wallpaperPath = 'assets/skins/starlit_melody/wallpaper_light.webp';
 const _wallpaperHash =
-    '7232392767ae9f99f6289130ffc446fe4a45986df91cfb7691846560b6d9c78c';
+    'c3ae19332c62abd56971b5258b1ebf4d45230d646170c848f375f9ab354ac061';
 const _darkEvaluationPath =
-    'assets/skins/starlit_melody/wallpaper_dark_evaluation.png';
+    'assets/skins/starlit_melody/wallpaper_dark_evaluation.webp';
 const _darkEvaluationHash =
-    '704ad67cc9b98dfe86d25b7a35d289a2d4bb0ff7ba9763cb7fac68638176650a';
+    'ba8bbbbf6d5cc62507b79bcaf55ed2e75bb9885e56d8e991a94287d1631a49dd';
 const _lightPreviewPath = 'assets/skins/starlit_melody/preview_light.png';
 const _lightPreviewHash =
     '5afae20a9b4a33e59ac782c69a42f813c609e965e74fddcd1fdf860e979af13f';
@@ -27,6 +28,8 @@ const _darkPreviewHash =
     '981f3c6f32a75e5abcbad2969383e9908cd1b471188a7fc1ea451f8ba524b758';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('evaluation assets match their recorded provenance', () async {
     final sourceBytes = await File(_sourcePath).readAsBytes();
     final wallpaperBytes = await File(_wallpaperPath).readAsBytes();
@@ -37,13 +40,17 @@ void main() {
     expect(sha256.convert(sourceBytes).toString(), _sourceHash);
     expect(_pngSize(sourceBytes), (941, 1672));
     expect(sha256.convert(wallpaperBytes).toString(), _wallpaperHash);
-    expect(_pngSize(wallpaperBytes), (1882, 3344));
+    final wallpaper = await decodeImageFromList(wallpaperBytes);
+    addTearDown(wallpaper.dispose);
+    expect((wallpaper.width, wallpaper.height), (1882, 3344));
     expect(sha256.convert(lightPreviewBytes).toString(), _lightPreviewHash);
     expect(_pngSize(lightPreviewBytes), (360, 640));
     expect(sha256.convert(darkPreviewBytes).toString(), _darkPreviewHash);
     expect(_pngSize(darkPreviewBytes), (360, 640));
     expect(sha256.convert(darkEvaluationBytes).toString(), _darkEvaluationHash);
-    expect(_pngSize(darkEvaluationBytes), (941, 1672));
+    final darkWallpaper = await decodeImageFromList(darkEvaluationBytes);
+    addTearDown(darkWallpaper.dispose);
+    expect((darkWallpaper.width, darkWallpaper.height), (941, 1672));
 
     final provenance = await File(
       'assets/skins/starlit_melody/LICENSES.md',
@@ -72,11 +79,11 @@ void main() {
     expect(pubspec, isNot(contains(_sourcePath)));
     expect(
       pubspec,
-      isNot(contains('assets/skins/starlit_melody/wallpaper_dark.png')),
+      isNot(contains('assets/skins/starlit_melody/wallpaper_dark.webp')),
     );
     expect(pubspec, isNot(contains('assets/skins/starlit_melody/icons/')));
     expect(
-      File('assets/skins/starlit_melody/wallpaper_dark.png').existsSync(),
+      File('assets/skins/starlit_melody/wallpaper_dark.webp').existsSync(),
       isFalse,
     );
     expect(

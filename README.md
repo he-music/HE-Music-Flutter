@@ -169,6 +169,8 @@ Android Release 使用分 ABI APK。Flutter 会将 ABI 编号写入实际 `versi
 make gen
 ```
 
+构建原生排序库需要在 `PATH` 中提供 `rustup`。首次运行测试或构建时，Flutter 通过 `rustup` 安装固定版本的 Rust，再由 Cargo 下载依赖并为目标平台构建 ICU4X 排序库。
+
 提交前建议至少执行：
 
 ```bash
@@ -178,7 +180,7 @@ make test
 
 ### Android 清理构建缓存后缺少原生库
 
-Flutter 3.41.9 下，如果只清理 `build/` 而保留 `.dart_tool/flutter_build/`，增量构建可能跳过原生库的重新拷贝，导致 APK 缺少 `libsqlite3.so` 或 `libicu_capi.so`。请用项目的清理命令同步清理构建产物和 Flutter 缓存，再重新运行：
+Flutter 3.41.9 下，如果只清理 `build/` 而保留 `.dart_tool/flutter_build/`，增量构建可能跳过原生库的重新拷贝，导致 APK 缺少 `libsqlite3.so` 或排序库。请用项目的清理命令同步清理构建产物和 Flutter 缓存，再重新运行：
 
 ```bash
 make clean && make get

@@ -62,18 +62,20 @@
 
 ### Light production derivative
 
-- Path: `assets/skins/city_sound_creator/wallpaper_light.png`.
+- Path: `assets/skins/city_sound_creator/wallpaper_light.webp`.
+- Encoding: lossless WebP from the approved production PNG.
 - Actual dimensions: `1882x3344`.
-- SHA-256: `5da529d8fa41a4c2a487de2c3078dd9c1aff918a13bb3cd64edf51246e845a49`.
+- SHA-256: `f4791c7b82ed090e044320cb4a19448d0048c4e43b4752d397a4b845c643ad83`.
 - Source: `wallpaper_light_provider_v5.png`.
 - Scale: `2x`.
 - Upscaled: `true`.
 
 ### Dark production derivative
 
-- Path: `assets/skins/city_sound_creator/wallpaper_dark.png`.
+- Path: `assets/skins/city_sound_creator/wallpaper_dark.webp`.
+- Encoding: lossless WebP from the approved production PNG.
 - Actual dimensions: `1882x3344`.
-- SHA-256: `4364a6fdd1e14e7f854ff599aed1f8bb349734d10e759d602b69fc131ed46706`.
+- SHA-256: `89d987f6b4c2d11d6f950489b6c0e8c27e82ea16921094342498a835530b9e36`.
 - Source: `wallpaper_dark_graded_v1.png`.
 - Scale: `2x`.
 - Upscaled: `true`.

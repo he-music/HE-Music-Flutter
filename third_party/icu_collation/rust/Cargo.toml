@@ -1,0 +1,18 @@
+[package]
+name = "he_music_collation"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+icu_collator = "=2.2.0"
+icu_locale_core = "=2.2.0"
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"
+strip = "symbols"

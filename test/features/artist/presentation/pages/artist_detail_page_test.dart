@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/rendering.dart';
 import 'package:he_music_flutter/app/config/app_custom_skin_config.dart';
 import 'package:he_music_flutter/app/theme/app_theme.dart';
+import 'package:he_music_flutter/app/theme/skins/city_sound_creator_skin.dart';
 import 'package:he_music_flutter/app/theme/skins/custom_image_skin.dart';
 import 'package:he_music_flutter/shared/widgets/song_info_list_section.dart';
 import 'package:flutter/services.dart';
@@ -153,57 +154,58 @@ void main() {
     );
   }
   for (final brightness in Brightness.values) {
-    testWidgets('artist image controls blend and remain usable in $brightness', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(const Size(390, 844));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await _cacheArtistPhoto(tester);
-      await tester.pumpWidget(_buildStyledArtistApp(brightness: brightness));
-      await tester.runAsync(
-        () => precacheImage(
-          AssetImage(
-            'assets/skins/city_sound_creator/wallpaper_${brightness.name}.png',
+    testWidgets(
+      'artist image controls blend and remain usable in $brightness',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await _cacheArtistPhoto(tester);
+        await tester.pumpWidget(_buildStyledArtistApp(brightness: brightness));
+        await tester.runAsync(
+          () => precacheImage(
+            AssetImage(_artistWallpaper(brightness)),
+            tester.element(find.byKey(_artistPreviewKey)),
           ),
-          tester.element(find.byKey(_artistPreviewKey)),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(TabBar), findsOneWidget);
-      await _saveArtistPreview(tester, '${brightness.name}-expanded');
-      final songs = tester.widget<SongInfoListSection>(
-        find.byType(SongInfoListSection),
-      );
+        expect(find.byType(TabBar), findsOneWidget);
+        await _saveArtistPreview(tester, '${brightness.name}-expanded');
+        final songs = tester.widget<SongInfoListSection>(
+          find.byType(SongInfoListSection),
+        );
 
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
-      await tester.pumpAndSettle();
-      expect(
-        identical(
-          songs,
-          tester.widget<SongInfoListSection>(find.byType(SongInfoListSection)),
-        ),
-        isTrue,
-      );
-      await _saveArtistPreview(tester, '${brightness.name}-pinned');
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+        await tester.pumpAndSettle();
+        expect(
+          identical(
+            songs,
+            tester.widget<SongInfoListSection>(
+              find.byType(SongInfoListSection),
+            ),
+          ),
+          isTrue,
+        );
+        await _saveArtistPreview(tester, '${brightness.name}-pinned');
 
-      await tester.tap(find.text('专辑').hitTestable().first);
-      await tester.pumpAndSettle();
-      expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 1);
-      expect(find.text('暂无专辑'), findsOneWidget);
-      await tester.drag(find.byType(TabBarView), const Offset(350, 0));
-      await tester.pumpAndSettle();
-      expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 0);
-      tester
-          .state<NestedScrollViewState>(find.byType(NestedScrollView))
-          .outerController
-          .jumpTo(0);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('批量操作'));
-      await tester.pumpAndSettle();
-      expect(find.text('已选 0 首'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        await tester.tap(find.text('专辑').hitTestable().first);
+        await tester.pumpAndSettle();
+        expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 1);
+        expect(find.text('暂无专辑'), findsOneWidget);
+        await tester.drag(find.byType(TabBarView), const Offset(350, 0));
+        await tester.pumpAndSettle();
+        expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 0);
+        tester
+            .state<NestedScrollViewState>(find.byType(NestedScrollView))
+            .outerController
+            .jumpTo(0);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('批量操作'));
+        await tester.pumpAndSettle();
+        expect(find.text('已选 0 首'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   for (final highContrast in [false, true]) {
@@ -689,6 +691,12 @@ Future<void> _saveArtistPreview(WidgetTester tester, String name) async {
   });
 }
 
+String _artistWallpaper(Brightness brightness) {
+  final skin = citySoundCreatorSkin();
+  final variant = brightness == Brightness.dark ? skin.dark : skin.light;
+  return variant.background.wallpaper.descriptor!.path;
+}
+
 Widget _buildStyledArtistApp({
   Brightness brightness = Brightness.light,
   bool highContrast = false,
@@ -739,10 +747,7 @@ Widget _buildStyledArtistApp({
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset(
-                'assets/skins/city_sound_creator/wallpaper_${brightness.name}.png',
-                fit: BoxFit.cover,
-              ),
+              Image.asset(_artistWallpaper(brightness), fit: BoxFit.cover),
               const ArtistDetailPage(
                 id: 'artist-1',
                 platform: 'qq',

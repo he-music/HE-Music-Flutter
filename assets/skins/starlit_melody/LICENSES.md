@@ -18,8 +18,9 @@ The provider returned a smaller image than requested. The source is retained unc
 
 ## Light Production Derivative
 
-- Path: `assets/skins/starlit_melody/wallpaper_light.png`
-- SHA-256: `7232392767ae9f99f6289130ffc446fe4a45986df91cfb7691846560b6d9c78c`
+- Path: `assets/skins/starlit_melody/wallpaper_light.webp`
+- Encoding: lossless WebP from the approved production PNG.
+- SHA-256: `c3ae19332c62abd56971b5258b1ebf4d45230d646170c848f375f9ab354ac061`
 - Actual dimensions: `1882x3344`
 - `upscaled=true`
 - Scale factor: `2x`
@@ -48,9 +49,10 @@ No generative enhancement, face repair, spatial crop, or composition change was 
 
 ## Dark Runtime Evaluation Candidate
 
-- Path: `assets/skins/starlit_melody/wallpaper_dark_evaluation.png`
+- Path: `assets/skins/starlit_melody/wallpaper_dark_evaluation.webp`
+- Encoding: lossless WebP from the approved evaluation PNG.
 - Candidate source: `.trellis/tasks/07-28-anime-skin/outputs/wallpaper_dark_graded_candidate_v1.png`
-- SHA-256: `704ad67cc9b98dfe86d25b7a35d289a2d4bb0ff7ba9763cb7fac68638176650a`
+- SHA-256: `ba8bbbbf6d5cc62507b79bcaf55ed2e75bb9885e56d8e991a94287d1631a49dd`
 - Actual dimensions: `941x1672`
 - `upscaled=false`
 - Image API generation/edit call: not used
@@ -62,7 +64,7 @@ The deterministic grade command, star-overlay parameters, rejected halo experime
 
 ## Deferred Production Scope
 
-- `wallpaper_dark.png` does not exist. Dark mode and its real-UI preview use the original-size evaluation candidate until production upscaling is approved.
+- `wallpaper_dark.webp` does not exist. Dark mode and its real-UI preview use the original-size evaluation candidate until production upscaling is approved.
 - `icons/` does not exist. All 81 semantic roles inherit their classic Material icon fallback.
 - No Rive asset is declared. Both evaluation backgrounds are static.
 - Only the light production wallpaper, original-size dark evaluation candidate, and two real-UI previews are declared in `pubspec.yaml`; provider sources and task review artifacts remain outside the runtime bundle.

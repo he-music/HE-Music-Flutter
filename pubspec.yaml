@@ -54,8 +54,8 @@ dependencies:
   path_provider: ^2.1.6
   permission_handler: ^12.0.3
   shared_preferences: ^2.5.4
-  # ICU4X 中文排序；固定版本以保持原生库和构建校验一致。
-  icu_kit: 0.2.0
+  icu_collation:
+    path: third_party/icu_collation
   background_downloader: ^9.5.8
   flutter_lyric: ^3.0.7
   marquee: ^2.3.0
@@ -155,14 +155,14 @@ flutter:
     - assets/player_styles/claddagh_lyrics/preview.png
     - assets/skins/classic/preview_light.png
     - assets/skins/classic/preview_dark.png
-    - assets/skins/city_sound_creator/wallpaper_light.png
-    - assets/skins/city_sound_creator/wallpaper_dark.png
+    - assets/skins/city_sound_creator/wallpaper_light.webp
+    - assets/skins/city_sound_creator/wallpaper_dark.webp
     - assets/skins/city_sound_creator/preview_light.png
     - assets/skins/city_sound_creator/preview_dark.png
     - assets/skins/city_sound_creator/ambient.riv
     - assets/skins/city_sound_creator/icons/
-    - assets/skins/starlit_melody/wallpaper_light.png
-    - assets/skins/starlit_melody/wallpaper_dark_evaluation.png
+    - assets/skins/starlit_melody/wallpaper_light.webp
+    - assets/skins/starlit_melody/wallpaper_dark_evaluation.webp
     - assets/skins/starlit_melody/preview_light.png
     - assets/skins/starlit_melody/preview_dark.png
     - assets/skins/forest_sanctuary/scene-0.jpg

@@ -82,7 +82,7 @@ AppSkinBrightnessConfig _lightBrightnessConfig() {
     background: const AppSkinBackgroundConfig(
       wallpaper: AppSkinAssetSlot.asset(
         AppSkinAssetDescriptor(
-          path: 'assets/skins/starlit_melody/wallpaper_light.png',
+          path: 'assets/skins/starlit_melody/wallpaper_light.webp',
           type: AppSkinAssetType.rasterImage,
         ),
       ),
@@ -135,7 +135,7 @@ AppSkinBrightnessConfig _darkBrightnessConfig() {
         AppSkinAssetDescriptor(
           path:
               'assets/skins/starlit_melody/'
-              'wallpaper_dark_evaluation.png',
+              'wallpaper_dark_evaluation.webp',
           type: AppSkinAssetType.rasterImage,
         ),
       ),

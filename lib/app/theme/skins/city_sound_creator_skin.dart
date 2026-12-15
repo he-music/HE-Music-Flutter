@@ -216,7 +216,7 @@ AppSkinBrightnessConfig _brightnessConfig({required Brightness brightness}) {
         AppSkinAssetDescriptor(
           path:
               'assets/skins/city_sound_creator/'
-              'wallpaper_${isDark ? 'dark' : 'light'}.png',
+              'wallpaper_${isDark ? 'dark' : 'light'}.webp',
           type: AppSkinAssetType.rasterImage,
         ),
       ),

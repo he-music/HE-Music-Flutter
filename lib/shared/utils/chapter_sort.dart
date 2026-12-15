@@ -1,7 +1,8 @@
-import 'package:icu_kit/icu_kit.dart' as icu;
+import 'package:icu_collation/icu_collation.dart';
 
 // This collator is deliberately separate from the SQLite text collation.
-final _compareChapterText = icu.IcuCollator(locale: 'zh-CN-u-kn-true').compare;
+int _compareChapterText(String left, String right) =>
+    compareChineseText(left, right, numeric: true);
 
 const _numeral = r'[0-9零〇一二两三四五六七八九十百千]+|[IVXLCDM]+';
 final _season = RegExp('第\\s*($_numeral)\\s*[季部]', caseSensitive: false);
