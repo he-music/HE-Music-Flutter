@@ -38,6 +38,7 @@ import 'package:he_music_flutter/shared/widgets/app_back_button.dart';
 import 'package:he_music_flutter/features/settings/presentation/pages/settings_page.dart';
 import 'package:he_music_flutter/features/settings/presentation/pages/skin_selection_page.dart';
 import 'package:he_music_flutter/features/settings/presentation/pages/settings_item_presentation_registry.dart';
+import 'package:he_music_flutter/features/settings/presentation/widgets/settings_tiles.dart';
 import 'package:toastification/toastification.dart';
 
 void main() {
@@ -580,6 +581,58 @@ void main() {
       expect(keepQueueDescription, findsNothing);
     },
   );
+
+  for (final (platform, style) in [
+    (TargetPlatform.android, AppUiStyle.material),
+    (TargetPlatform.iOS, AppUiStyle.cupertino),
+    (TargetPlatform.macOS, AppUiStyle.cupertino),
+  ]) {
+    testWidgets('$platform shows the audio mixing switch only on mobile', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      final container = _createContainer(authToken: null, localeCode: 'en');
+      addTearDown(container.dispose);
+      final skin = AppSkinRegistry.withCustom(
+        AppThemeAccent.appleBlue,
+        null,
+      ).resolve(null);
+      await tester.pumpWidget(
+        _buildSettingsApp(
+          container: container,
+          theme: AppTheme.light(skin, uiStyle: style),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Playback'));
+      await tester.pumpAndSettle();
+
+      final title = find.text('Play alongside other apps');
+      if (platform == TargetPlatform.macOS) {
+        expect(title, findsNothing);
+        return;
+      }
+      final toggle = find.ancestor(
+        of: title,
+        matching: find.byType(SettingsSwitchTile),
+      );
+      expect(tester.widget<SettingsSwitchTile>(toggle).value, isFalse);
+      final switchControl = find.descendant(
+        of: toggle,
+        matching: find.byType(
+          style == AppUiStyle.material ? Switch : CupertinoSwitch,
+        ),
+      );
+      await tester.ensureVisible(switchControl);
+      await tester.pumpAndSettle();
+      await tester.tap(switchControl);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SettingsSwitchTile>(toggle).value, isTrue);
+      expect(container.read(appConfigProvider).mixWithOtherApps, isTrue);
+    }, variant: TargetPlatformVariant({platform}));
+  }
 
   testWidgets(
     'engine can defer restart, revert, and restart after saving the choice',

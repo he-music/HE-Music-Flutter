@@ -22,6 +22,19 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
+  test('mixing with other apps defaults off and persists changes', () async {
+    const source = AppConfigDataSource();
+    final initial = await source.load();
+    expect(initial.mixWithOtherApps, isFalse);
+
+    await source.save(initial.copyWith(mixWithOtherApps: true));
+    final enabled = await source.load();
+    expect(enabled.mixWithOtherApps, isTrue);
+
+    await source.save(enabled.copyWith(mixWithOtherApps: false));
+    expect((await source.load()).mixWithOtherApps, isFalse);
+  });
+
   test(
     'MPV equalizer gains persist when switched off or using native audio',
     () async {

@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -350,6 +351,8 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   late final StreamSubscription<NetworkConnectionType>
   _networkStatusSubscription;
   late final StreamSubscription<PlayerException> _playbackErrorSubscription;
+  StreamSubscription<dynamic>? _mixingBecomingNoisySubscription;
+  bool _mixWithOtherApps = false;
   final StreamController<AudioSpectrumFrame> _spectrumFrameController =
       StreamController<AudioSpectrumFrame>.broadcast();
   final AudioSpectrumProjector _spectrumProjector =
@@ -1443,7 +1446,43 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     }
   }
 
+  Future<void> setMixWithOtherApps(bool enabled) async {
+    if (_mixWithOtherApps == enabled) return;
+    _mixWithOtherApps = enabled;
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+
+    if (Platform.isAndroid) {
+      // just_audio normally requests media focus on every play. Keep its
+      // interruption handling enabled, but skip the request while mixing.
+      _player.handleAudioSessionActivation = !enabled;
+      if (enabled) {
+        _mixingBecomingNoisySubscription = const EventChannel(
+          'com.hemusic/playback_becoming_noisy',
+        ).receiveBroadcastStream().listen((_) => unawaited(pause()));
+      } else {
+        unawaited(_mixingBecomingNoisySubscription?.cancel());
+        _mixingBecomingNoisySubscription = null;
+      }
+      final session = await AudioSession.instance;
+      if (enabled) {
+        await session.setActive(false);
+      } else if (_player.playing && !await session.setActive(true)) {
+        if (!_mixWithOtherApps) await pause();
+      }
+    } else {
+      final session = await AudioSession.instance;
+      await session.configure(
+        const AudioSessionConfiguration.music().copyWith(
+          avAudioSessionCategoryOptions: enabled
+              ? AVAudioSessionCategoryOptions.mixWithOthers
+              : AVAudioSessionCategoryOptions.none,
+        ),
+      );
+    }
+  }
+
   Future<void> disposeHandler() async {
+    await _mixingBecomingNoisySubscription?.cancel();
     _songListQueueVersion += 1;
     _lyricGeneration++;
     await _lyricStoreSubscription?.cancel();

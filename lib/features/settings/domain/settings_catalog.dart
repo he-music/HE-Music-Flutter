@@ -50,6 +50,7 @@ abstract final class SettingsItemIds {
     clearAudioCache,
   };
   static const replayGain = 'replay-gain';
+  static const mixWithOtherApps = 'mix-with-other-apps';
   static const playbackEngine = 'playback-engine';
   static const writeDownloadReplayGainTags = 'write-download-replay-gain-tags';
   static const wifiOnlineAudioQuality = 'wifi-online-audio-quality';
@@ -286,6 +287,15 @@ const List<SettingsItemNode> settingsItems = <SettingsItemNode>[
     kind: SettingsItemKind.toggle,
     icon: Icons.equalizer_rounded,
     keywords: <String>['响度', '音量', '播放', 'ReplayGain', 'normalization'],
+  ),
+  SettingsItemNode(
+    id: SettingsItemIds.mixWithOtherApps,
+    sectionId: SettingsSectionIds.playback,
+    groupId: SettingsGroupIds.playbackAudio,
+    titleKey: 'settings.mix_with_other_apps',
+    kind: SettingsItemKind.toggle,
+    icon: Icons.library_music_rounded,
+    keywords: ['混播', '音频焦点', 'audio mixing', 'audio focus'],
   ),
   SettingsItemNode(
     id: SettingsItemIds.playbackEngine,

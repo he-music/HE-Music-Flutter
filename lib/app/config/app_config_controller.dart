@@ -217,6 +217,10 @@ class AppConfigController extends Notifier<AppConfigState> {
     _update(state.copyWith(enableReplayGain: value));
   }
 
+  void setMixWithOtherApps(bool value) {
+    _update(state.copyWith(mixWithOtherApps: value));
+  }
+
   void setWriteDownloadReplayGainTags(bool value) {
     _update(state.copyWith(writeDownloadReplayGainTags: value));
   }
@@ -451,6 +455,7 @@ class AppConfigController extends Notifier<AppConfigState> {
       cellularOnlineAudioQualityPreference:
           loaded.cellularOnlineAudioQualityPreference,
       enableReplayGain: loaded.enableReplayGain,
+      mixWithOtherApps: loaded.mixWithOtherApps,
       writeDownloadReplayGainTags: loaded.writeDownloadReplayGainTags,
       enablePlaybackAudioCache: loaded.enablePlaybackAudioCache,
       enableCellularAudioCache: loaded.enableCellularAudioCache,

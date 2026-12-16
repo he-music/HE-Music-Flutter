@@ -94,23 +94,27 @@ void main() {
         matching: find.byType(SwitchListTile),
       ),
     );
+    Future<void> tapCacheSwitch(String title) async {
+      final label = find.text(title);
+      await tester.ensureVisible(label);
+      await tester.pumpAndSettle();
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+    }
+
     expect(find.textContaining('后台、弱网或省电模式'), findsOneWidget);
     expect(tile('播放时自动缓存').value, isTrue);
     expect(tile('蜂窝网络自动缓存').value, isFalse);
-    await tester.tap(find.text('蜂窝网络自动缓存'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('播放时自动缓存'));
-    await tester.pumpAndSettle();
+    await tapCacheSwitch('蜂窝网络自动缓存');
+    await tapCacheSwitch('播放时自动缓存');
     expect(tile('蜂窝网络自动缓存').value, isTrue);
     expect(tile('蜂窝网络自动缓存').onChanged, isNull);
-    await tester.tap(find.text('蜂窝网络自动缓存'));
-    await tester.pumpAndSettle();
+    await tapCacheSwitch('蜂窝网络自动缓存');
     expect(
       fixture.container.read(appConfigProvider).enableCellularAudioCache,
       isTrue,
     );
-    await tester.tap(find.text('播放时自动缓存'));
-    await tester.pumpAndSettle();
+    await tapCacheSwitch('播放时自动缓存');
     expect(tile('蜂窝网络自动缓存').onChanged, isNotNull);
     expect(tile('蜂窝网络自动缓存').value, isTrue);
     expect(tester.takeException(), isNull);

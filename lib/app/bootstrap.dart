@@ -76,6 +76,7 @@ Future<void> bootstrap({
               ),
         ),
   );
+  await globalHeAudioHandler.setMixWithOtherApps(audio.config.mixWithOtherApps);
   await _enableSystemStatusBar();
   runApp(
     ProviderScope(

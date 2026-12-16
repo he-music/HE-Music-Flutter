@@ -432,6 +432,8 @@ abstract final class AppI18n {
           '为 FLAC 下载写入 ReplayGain 标签，并保留已有的有效标签。',
       'settings.replay_gain': '响度均衡',
       'settings.replay_gain.desc': '缩小歌曲间的响度差异。仅对含响度数据的音源生效。',
+      'settings.mix_with_other_apps': '与其他应用同时播放',
+      'settings.mix_with_other_apps.desc': '开启后，其他应用播放音乐或视频时，本应用的音乐可以继续播放。',
       'settings.audio_quality.wifi': 'Wi-Fi 播放音质',
       'settings.playback_engine': '播放引擎',
       'settings.playback_engine.native': '原生引擎',
@@ -1617,6 +1619,9 @@ abstract final class AppI18n {
       'settings.download.replay_gain_tags.desc':
           'Write ReplayGain tags to FLAC downloads and keep existing valid tags.',
       'settings.replay_gain': 'Loudness Normalization',
+      'settings.mix_with_other_apps': 'Play alongside other apps',
+      'settings.mix_with_other_apps.desc':
+          'Keep playing music when another app plays music or video.',
       'settings.replay_gain.desc':
           'Reduce loudness differences between tracks with loudness data.',
       'settings.audio_quality.wifi': 'Wi-Fi Audio Quality',

@@ -653,6 +653,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         onChanged: ref.read(appConfigProvider.notifier).setEnableReplayGain,
         highlighted: _highlightedItemId == item.id,
       ),
+      SettingsItemIds.mixWithOtherApps => SettingsSwitchTile(
+        icon: item.icon,
+        iconRole: settingsItemIconRole(item.id),
+        title: AppI18n.t(config, item.titleKey),
+        subtitle: settingsItemSubtitle(item.id, config),
+        value: config.mixWithOtherApps,
+        onChanged: ref.read(appConfigProvider.notifier).setMixWithOtherApps,
+        highlighted: _highlightedItemId == item.id,
+      ),
       SettingsItemIds.listSongPlayMode => SettingsNavigationTile(
         icon: item.icon,
         iconRole: settingsItemIconRole(item.id),
@@ -896,6 +905,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   bool _isItemVisible(String itemId, AppConfigState config) {
+    if (itemId == SettingsItemIds.mixWithOtherApps) {
+      return !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS);
+    }
     if (itemId == SettingsItemIds.playbackEngine) {
       return AppPlaybackEngine.canChoose(
         platform: defaultTargetPlatform,

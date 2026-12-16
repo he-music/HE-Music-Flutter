@@ -89,6 +89,10 @@ final Map<String, SettingsItemPresentation> settingsItemPresentations =
         subtitleBuilder: (config) =>
             AppI18n.t(config, 'settings.replay_gain.desc'),
       ),
+      SettingsItemIds.mixWithOtherApps: SettingsItemPresentation(
+        subtitleBuilder: (config) =>
+            AppI18n.t(config, 'settings.mix_with_other_apps.desc'),
+      ),
       SettingsItemIds.wifiOnlineAudioQuality: SettingsItemPresentation(
         subtitleBuilder: (config) => settingsOnlineAudioQualityDescription(
           config.wifiOnlineAudioQualityPreference,
@@ -188,6 +192,7 @@ AppSkinIconRole settingsItemIconRole(String itemId) {
     SettingsItemIds.contentBackground => AppSkinIconRole.settingsSkin,
     SettingsItemIds.monochrome => AppSkinIconRole.settingsMonochrome,
     SettingsItemIds.replayGain ||
+    SettingsItemIds.mixWithOtherApps ||
     SettingsItemIds.playbackEngine ||
     SettingsItemIds.wifiOnlineAudioQuality ||
     SettingsItemIds.cellularOnlineAudioQuality =>

@@ -196,7 +196,9 @@ class AudioPlayer {
   WebCrossOrigin? _webCrossOrigin;
   String _webSinkId = '';
   final bool _androidApplyAudioAttributes;
-  final bool _handleAudioSessionActivation;
+
+  /// Whether [play] automatically activates the audio session.
+  bool handleAudioSessionActivation;
 
   /// Counts how many times [_setPlatformActive] is called.
   int _activationCount = 0;
@@ -252,7 +254,7 @@ class AudioPlayer {
     String? userAgent,
     bool handleInterruptions = true,
     bool androidApplyAudioAttributes = true,
-    bool handleAudioSessionActivation = true,
+    this.handleAudioSessionActivation = true,
     AudioLoadConfiguration? audioLoadConfiguration,
     AudioPipeline? audioPipeline,
     AndroidAudioOffloadPreferences? androidAudioOffloadPreferences,
@@ -266,7 +268,6 @@ class AudioPlayer {
         _userAgent = userAgent,
         _androidApplyAudioAttributes =
             androidApplyAudioAttributes && _isAndroid(),
-        _handleAudioSessionActivation = handleAudioSessionActivation,
         _audioLoadConfiguration = audioLoadConfiguration,
         _audioPipeline = audioPipeline ?? AudioPipeline(),
         _androidOffloadSchedulingEnabled = androidOffloadSchedulingEnabled,
@@ -1192,7 +1193,7 @@ class AudioPlayer {
     ));
     final playCompleter = Completer<dynamic>();
     final audioSession = await AudioSession.instance;
-    if (!_handleAudioSessionActivation || await audioSession.setActive(true)) {
+    if (!handleAudioSessionActivation || await audioSession.setActive(true)) {
       if (!playing) return;
       // TODO: rewrite this to more cleanly handle simultaneous load/play
       // requests which each may result in platform play requests.
