@@ -143,6 +143,17 @@ void main() {
     expect((await source.load()).enableReplayGain, isFalse);
   });
 
+  test('AutoMix defaults off and persists changes', () async {
+    const source = AppConfigDataSource();
+    final initial = await source.load();
+    expect(initial.enableAutoMix, isFalse);
+    await source.save(initial.copyWith(enableAutoMix: true));
+    final enabled = await source.load();
+    expect(enabled.enableAutoMix, isTrue);
+    await source.save(enabled.copyWith(enableAutoMix: false));
+    expect((await source.load()).enableAutoMix, isFalse);
+  });
+
   test(
     'player colors persist independently and restore one automatic channel',
     () async {

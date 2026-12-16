@@ -56,6 +56,7 @@ class AppConfigState {
     this.lyricPhotoBrightness = 1.0,
     this.lyricAuxiliaryMode = AppLyricAuxiliaryMode.translation,
     this.enableReplayGain = false,
+    this.enableAutoMix = false,
     this.mixWithOtherApps = false,
     this.writeDownloadReplayGainTags = false,
     this.enablePlaybackAudioCache = true,
@@ -110,6 +111,7 @@ class AppConfigState {
   final double lyricPhotoBrightness;
   final AppLyricAuxiliaryMode lyricAuxiliaryMode;
   final bool enableReplayGain;
+  final bool enableAutoMix;
   final bool mixWithOtherApps;
   final bool writeDownloadReplayGainTags;
   final bool enablePlaybackAudioCache;
@@ -170,6 +172,7 @@ class AppConfigState {
     double? lyricPhotoBrightness,
     AppLyricAuxiliaryMode? lyricAuxiliaryMode,
     bool? enableReplayGain,
+    bool? enableAutoMix,
     bool? mixWithOtherApps,
     bool? writeDownloadReplayGainTags,
     bool? enablePlaybackAudioCache,
@@ -180,6 +183,7 @@ class AppConfigState {
       lyricPhotoBrightness: lyricPhotoBrightness ?? this.lyricPhotoBrightness,
       lyricAuxiliaryMode: lyricAuxiliaryMode ?? this.lyricAuxiliaryMode,
       enableReplayGain: enableReplayGain ?? this.enableReplayGain,
+      enableAutoMix: enableAutoMix ?? this.enableAutoMix,
       mixWithOtherApps: mixWithOtherApps ?? this.mixWithOtherApps,
       writeDownloadReplayGainTags:
           writeDownloadReplayGainTags ?? this.writeDownloadReplayGainTags,

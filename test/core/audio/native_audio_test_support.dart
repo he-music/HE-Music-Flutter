@@ -39,12 +39,17 @@ class NativeAudioTestPlayer extends AudioPlayerPlatform {
   Future<void> Function(LoadRequest request)? beforeLoad;
   Future<void> Function(LoadRequest request)? afterLoad;
   bool disposed = false;
+  double volume = 1;
 
   void emitError(int code) => events.add(event(errorCode: code));
 
-  PlaybackEventMessage event({int? errorCode}) => PlaybackEventMessage(
-    processingState: ProcessingStateMessage.ready,
-    updatePosition: Duration.zero,
+  PlaybackEventMessage event({
+    int? errorCode,
+    Duration position = Duration.zero,
+    ProcessingStateMessage state = ProcessingStateMessage.ready,
+  }) => PlaybackEventMessage(
+    processingState: state,
+    updatePosition: position,
     updateTime: DateTime.now(),
     bufferedPosition: Duration.zero,
     duration: const Duration(minutes: 3),
@@ -84,8 +89,11 @@ class NativeAudioTestPlayer extends AudioPlayerPlatform {
   @override
   Future<SeekResponse> seek(SeekRequest request) async => SeekResponse();
   @override
-  Future<SetVolumeResponse> setVolume(SetVolumeRequest request) async =>
-      SetVolumeResponse();
+  Future<SetVolumeResponse> setVolume(SetVolumeRequest request) async {
+    volume = request.volume;
+    return SetVolumeResponse();
+  }
+
   @override
   Future<SetSpeedResponse> setSpeed(SetSpeedRequest request) async =>
       SetSpeedResponse();

@@ -50,6 +50,7 @@ abstract final class SettingsItemIds {
     clearAudioCache,
   };
   static const replayGain = 'replay-gain';
+  static const autoMix = 'auto-mix';
   static const mixWithOtherApps = 'mix-with-other-apps';
   static const playbackEngine = 'playback-engine';
   static const writeDownloadReplayGainTags = 'write-download-replay-gain-tags';
@@ -287,6 +288,15 @@ const List<SettingsItemNode> settingsItems = <SettingsItemNode>[
     kind: SettingsItemKind.toggle,
     icon: Icons.equalizer_rounded,
     keywords: <String>['响度', '音量', '播放', 'ReplayGain', 'normalization'],
+  ),
+  SettingsItemNode(
+    id: SettingsItemIds.autoMix,
+    sectionId: SettingsSectionIds.playback,
+    groupId: SettingsGroupIds.playbackAudio,
+    titleKey: 'settings.auto_mix',
+    kind: SettingsItemKind.toggle,
+    icon: Icons.multitrack_audio_rounded,
+    keywords: <String>['混音', '淡入', '淡出', '切歌', 'AutoMix', 'crossfade'],
   ),
   SettingsItemNode(
     id: SettingsItemIds.mixWithOtherApps,

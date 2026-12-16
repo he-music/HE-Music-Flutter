@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:rxdart/rxdart.dart';
 
 import '../../features/download/domain/repositories/downloaded_music_repository.dart';
 import '../../app/config/app_lyric_auxiliary_mode.dart';
@@ -57,6 +58,8 @@ import 'cache/audio_cache_policy.dart';
 import 'cache/audio_cache_runtime.dart';
 import 'cache/audio_cache_source_plan.dart';
 
+part 'he_audio_handler_auto_mix.dart';
+
 class HeAudioHandlerRuntimeConfig {
   const HeAudioHandlerRuntimeConfig({
     required this.apiBaseUrl,
@@ -75,6 +78,7 @@ class HeAudioHandlerRuntimeConfig {
     required this.enableWordByWordLyric,
     this.lyricAuxiliaryMode = AppLyricAuxiliaryMode.translation,
     this.enableReplayGain = false,
+    this.enableAutoMix = false,
   });
 
   final String apiBaseUrl;
@@ -93,6 +97,7 @@ class HeAudioHandlerRuntimeConfig {
   final bool enableWordByWordLyric;
   final AppLyricAuxiliaryMode lyricAuxiliaryMode;
   final bool enableReplayGain;
+  final bool enableAutoMix;
 }
 
 typedef HeAudioHandlerFetchSongUrl =
@@ -177,6 +182,7 @@ Future<HeAudioHandlerRuntimeConfig> loadHeAudioHandlerRuntimeConfig({
     enableWordByWordLyric: config.enableWordByWordLyric,
     lyricAuxiliaryMode: config.lyricAuxiliaryMode,
     enableReplayGain: config.enableReplayGain,
+    enableAutoMix: config.enableAutoMix,
   );
 }
 
@@ -202,6 +208,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   HeAudioHandler({
     AudioPlayer? player,
+    AudioPlayer Function()? createAutoMixPlayer,
     HeAudioHandlerFetchSongUrl? fetchSongUrlOverride,
     HeAudioHandlerFetchRadioSongs? fetchRadioSongsOverride,
     Future<SongListPage> Function(SongListPagination)?
@@ -231,6 +238,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     HeAudioHandlerCreateCachingSource? createCachingSourceOverride,
     HeAudioHandlerReleaseAudioSource? releaseAudioSourceOverride,
   }) : _player = player ?? createHeAudioPlayer(),
+       _createAutoMixPlayer = createAutoMixPlayer ?? createHeAudioPlayer,
        _fetchSongUrlOverride = fetchSongUrlOverride,
        _fetchRadioSongsOverride = fetchRadioSongsOverride,
        _fetchSongListPageOverride = fetchSongListPageOverride,
@@ -272,36 +280,55 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           _logTransition('network.status.failure', _transitionId),
     );
     unawaited(_syncInitialNetworkStatus());
-    _player.playerStateStream.listen((_) {
-      _refreshDurationFromPlayer();
-      _broadcastPlaybackState();
-    });
-    _player.durationStream.listen((duration) {
-      _refreshDuration(duration);
-    });
-    _player.playbackEventStream.listen((_) {
-      _refreshDurationFromPlayer();
-      _broadcastPlaybackState();
-    });
-    _playbackErrorSubscription = _player.errorStream.listen((error) {
-      _handlePlaybackStreamError(error, StackTrace.empty);
-    });
-    _player
-        .createPositionStream(
-          minPeriod: _overlayPositionPeriod,
-          maxPeriod: _overlayPositionPeriod,
-        )
-        .listen((position) {
-          unawaited(_syncOverlayPosition(position));
-          unawaited(_refreshNextTrackUrlNearEnd(position));
-        });
-    _player.playerStateStream.listen((state) {
-      if (state.processingState != ProcessingState.completed) {
-        return;
-      }
-      final generation = _sourceGeneration;
-      unawaited(_handlePlaybackCompleted(generation));
-    });
+    _primaryPlayers = BehaviorSubject.seeded(_player);
+    _bindPrimaryPlayer();
+  }
+
+  void _bindPrimaryPlayer() {
+    for (final subscription in _playerSubscriptions) {
+      unawaited(subscription.cancel());
+    }
+    _playerSubscriptions.clear();
+    final player = _player;
+    _playerSubscriptions.add(
+      player.playerStateStream.listen((state) {
+        _refreshDurationFromPlayer();
+        _broadcastPlaybackState();
+        if (!player.playing) _cancelAutoMix();
+        if (state.processingState == ProcessingState.completed) {
+          unawaited(_handlePlaybackCompleted(_sourceGeneration));
+        }
+      }),
+    );
+    _playerSubscriptions.add(
+      player.durationStream.listen((duration) {
+        _refreshDuration(duration);
+      }),
+    );
+    _playerSubscriptions.add(
+      player.playbackEventStream.listen((_) {
+        _refreshDurationFromPlayer();
+        _broadcastPlaybackState();
+      }),
+    );
+    _playerSubscriptions.add(
+      player.errorStream.listen((error) {
+        _cancelAutoMix();
+        _handlePlaybackStreamError(error, StackTrace.empty);
+      }),
+    );
+    _playerSubscriptions.add(
+      player
+          .createPositionStream(
+            minPeriod: _overlayPositionPeriod,
+            maxPeriod: _overlayPositionPeriod,
+          )
+          .listen((position) {
+            unawaited(_syncOverlayPosition(position));
+            unawaited(_refreshNextTrackUrlNearEnd(position));
+            _updateAutoMix(position);
+          }),
+    );
   }
 
   static const int _fetchSongUrlMaxAttempts = 3;
@@ -319,7 +346,16 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   static const Duration _preloadRefreshLeadTime = Duration(minutes: 1);
   static const Duration _preloadExpirySafetyMargin = Duration(seconds: 30);
 
-  final AudioPlayer _player;
+  AudioPlayer _player;
+  final AudioPlayer Function() _createAutoMixPlayer;
+  late final BehaviorSubject<AudioPlayer> _primaryPlayers;
+  final _playerSubscriptions = <StreamSubscription<Object?>>[];
+  bool _enableAutoMix = false;
+  double _playbackSpeed = 1;
+  _AutoMixCandidate? _autoMixCandidate;
+  _AutoMixFade? _autoMixFade;
+  final _autoMixCleanup = <Future<void>>{};
+  (int, int)? _failedAutoMixTarget;
   final HeAudioHandlerFetchSongUrl? _fetchSongUrlOverride;
   final HeAudioHandlerFetchRadioSongs? _fetchRadioSongsOverride;
   final Future<SongListPage> Function(SongListPagination)?
@@ -350,7 +386,6 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   late final AppLifecycleListener _appLifecycleListener;
   late final StreamSubscription<NetworkConnectionType>
   _networkStatusSubscription;
-  late final StreamSubscription<PlayerException> _playbackErrorSubscription;
   StreamSubscription<dynamic>? _mixingBecomingNoisySubscription;
   bool _mixWithOtherApps = false;
   final StreamController<AudioSpectrumFrame> _spectrumFrameController =
@@ -370,6 +405,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Future<void>? _spectrumCaptureConvergence;
   bool _spectrumCaptureTarget = false;
   bool _spectrumCaptureRunning = false;
+  AudioPlayer? _spectrumCapturePlayer;
   bool _spectrumDisposed = false;
 
   List<AudioTrack> _tracks = const <AudioTrack>[];
@@ -455,6 +491,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   int _apiPermissionRevision = 0;
 
   void _invalidateApiSession() {
+    _cancelAutoMixCandidate();
     _apiPermissionRevision++;
     for (final key in {
       ..._resolvedPlaybackUrls.keys,
@@ -503,9 +540,14 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     required int lyricFontPresetIndex,
     required bool enableWordByWordLyric,
     bool enableReplayGain = false,
+    bool enableAutoMix = false,
     AppLyricAuxiliaryMode lyricAuxiliaryMode =
         AppLyricAuxiliaryMode.translation,
   }) async {
+    if (_enableAutoMix != enableAutoMix) {
+      _enableAutoMix = enableAutoMix;
+      if (!enableAutoMix) _cancelAutoMix();
+    }
     final replayGainChanged = _enableReplayGain != enableReplayGain;
     _enableReplayGain = enableReplayGain;
     final shouldOpenOverlay = !_enableDesktopLyric && enableDesktopLyric;
@@ -525,6 +567,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         (nextActiveQuality.isAuto &&
             previousLastSelectedQualityName !=
                 normalizedLastSelectedQualityName);
+    if (shouldRefreshPreload) _cancelAutoMixCandidate();
     if (_apiSessionRevision != globalTokenHolder.sessionRevision ||
         _apiBaseUrl != apiBaseUrl.trim().replaceAll(RegExp(r'/+$'), '')) {
       _invalidateApiSession();
@@ -777,12 +820,14 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<void> setSingleLoopMode(bool enabled) async {
+    if (enabled != _singleLoopEnabled) _cancelAutoMix();
     _singleLoopEnabled = enabled;
     await _player.setLoopMode(enabled ? LoopMode.one : LoopMode.off);
     _broadcastPlaybackState();
   }
 
   Future<void> setShuffleModeEnabled(bool enabled) async {
+    if (enabled != _shuffleEnabled) _cancelAutoMix();
     _shuffleEnabled = enabled;
     _syncShuffleCursor(_committedIndex, forceRebuild: true);
     _broadcastQueueState();
@@ -796,11 +841,14 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   double get _effectiveVolume {
     final userVolume = _userVolume ??= _player.volume;
-    if (!_enableReplayGain) return userVolume;
     // AVPlayer and Media3 expose per-player volume in [0, 1]. Positive
     // gain can use headroom below full user volume without touching the OS.
-    final scale = _installingSourceVolume?.scale ?? _committedReplayGainScale;
-    return (userVolume * scale).clamp(0.0, 1.0);
+    final scale = _enableReplayGain
+        ? _installingSourceVolume?.scale ?? _committedReplayGainScale
+        : 1.0;
+    final fade = _autoMixFade;
+    return (userVolume * scale).clamp(0.0, 1.0) *
+        (fade == null ? 1.0 : fade.incomingGain);
   }
 
   double get _committedReplayGainScale {
@@ -842,6 +890,8 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<void> setSpeedValue(double speed) async {
+    if (speed != _playbackSpeed) _cancelAutoMix();
+    _playbackSpeed = speed;
     await _player.setSpeed(speed);
     _broadcastPlaybackState();
   }
@@ -871,11 +921,14 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Stream<bool> get playingStream =>
       playbackState.map((state) => state.playing).distinct();
 
-  Stream<Duration?> get durationStream => _player.durationStream;
+  Stream<Duration?> get durationStream =>
+      _primaryPlayers.switchMap((player) => player.durationStream);
 
-  Stream<Duration> get positionStream => _player.createPositionStream(
-    minPeriod: _positionStreamPeriod,
-    maxPeriod: _positionStreamPeriod,
+  Stream<Duration> get positionStream => _primaryPlayers.switchMap(
+    (player) => player.createPositionStream(
+      minPeriod: _positionStreamPeriod,
+      maxPeriod: _positionStreamPeriod,
+    ),
   );
 
   Stream<Duration> get bufferedPositionStream =>
@@ -1037,7 +1090,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       // 平台调用刚完成时目标仍可能变化；旧 Future 完成后必须再次核对最终目标。
       return activeConvergence.then((_) => _ensureSpectrumCaptureConvergence());
     }
-    if (_spectrumCaptureRunning == _spectrumCaptureTarget) {
+    if (_spectrumCaptureIsCurrent) {
       return Future<void>.value();
     }
 
@@ -1051,21 +1104,26 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     return trackedConvergence;
   }
 
+  bool get _spectrumCaptureIsCurrent =>
+      _spectrumCaptureRunning == _spectrumCaptureTarget &&
+      (!_spectrumCaptureRunning || identical(_spectrumCapturePlayer, _player));
+
   Future<void> _convergeSpectrumCapture() async {
-    while (_spectrumCaptureRunning != _spectrumCaptureTarget) {
-      if (_spectrumCaptureTarget) {
-        await _startSpectrumCaptureInternal();
-      } else {
+    while (!_spectrumCaptureIsCurrent) {
+      if (_spectrumCaptureRunning) {
         await _stopSpectrumCaptureInternal();
+      } else {
+        await _startSpectrumCaptureInternal();
       }
     }
   }
 
   Future<void> _startSpectrumCaptureInternal() async {
+    final player = _player;
     final captureGeneration = _sourceGeneration;
     final fftStream =
-        _visualizerFftStreamOverride?.call(_player) ??
-        _player.visualizerFftStream;
+        _visualizerFftStreamOverride?.call(player) ??
+        player.visualizerFftStream;
     _visualizerFftSubscription = fftStream.listen(
       (capture) => _acceptVisualizerFftCapture(capture, captureGeneration),
       onError: (Object error, StackTrace stackTrace) {
@@ -1076,9 +1134,9 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     try {
       final override = _startVisualizerOverride;
       if (override != null) {
-        await override(_player);
+        await override(player);
       } else {
-        await _player.startVisualizer(
+        await player.startVisualizer(
           enableWaveform: false,
           enableFft: true,
           captureRate: 30000,
@@ -1092,6 +1150,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       rethrow;
     }
 
+    _spectrumCapturePlayer = player;
     _spectrumCaptureRunning = true;
     _spectrumProjectionTimer = Timer.periodic(
       _spectrumProjectionPeriod,
@@ -1100,14 +1159,16 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<void> _stopSpectrumCaptureInternal() async {
+    final player = _spectrumCapturePlayer!;
+    _spectrumCapturePlayer = null;
     _spectrumCaptureRunning = false;
     await _clearSpectrumCaptureResources();
     try {
       final override = _stopVisualizerOverride;
       if (override != null) {
-        await override(_player);
+        await override(player);
       } else {
-        await _player.stopVisualizer();
+        await player.stopVisualizer();
       }
     } catch (error) {
       _logSpectrumFailure('spectrum.stop.failed', error);
@@ -1482,6 +1543,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<void> disposeHandler() async {
+    _playIntent = false;
     await _mixingBecomingNoisySubscription?.cancel();
     _songListQueueVersion += 1;
     _lyricGeneration++;
@@ -1493,7 +1555,11 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _clearSleepTimerState();
     _appLifecycleListener.dispose();
     await _networkStatusSubscription.cancel();
-    await _playbackErrorSubscription.cancel();
+    for (final subscription in _playerSubscriptions) {
+      await subscription.cancel();
+    }
+    await _primaryPlayers.close();
+    await Future.wait(_autoMixCleanup.toList());
     _spectrumDisposed = true;
     _spectrumCaptureTarget = false;
     try {
@@ -1723,7 +1789,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       final previous = _committedPlaybackSource;
       try {
         final setFuture = _setAudioSource(prepared.plan.source);
-        _sourceNativeFences[prepared.plan.source]?.bind(setFuture);
+        _sourceNativeFences[prepared.plan.source]?.bind(_player, setFuture);
         initialDuration = await setFuture;
       } finally {
         if (previous != null && identical(_committedPlaybackSource, previous)) {
@@ -1744,19 +1810,11 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         await transferredLease.dispose();
         rethrow;
       }
-      final committed = _CommittedPlaybackSource(
+      final committed = _makeCommittedPlaybackSource(
+        prepared,
+        transferredLease,
         transitionId: transitionId,
         generation: generation,
-        kind: prepared.plan.kind,
-        cacheKey: prepared.plan.cacheKey,
-        requiresNetwork: prepared.plan.requiresNetwork,
-        playbackSourceLease: transferredLease,
-        replayGain: prepared.plan.replayGain,
-        request: prepared.request,
-        remotePayload: prepared.remotePayload,
-        cachingSource: prepared.cachingSource,
-        cacheCompletion: prepared.cacheCompletion,
-        usesLocalDecryption: prepared.usesLocalDecryption,
       );
       _committedPlaybackSource = committed;
       _installingSourceVolume = null;
@@ -1773,17 +1831,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         forceShuffleRebuild: forceShuffleRebuild,
       );
       if (autoplay) _requestPlay(transitionId);
-      if (prepared.plan.kind == AudioSourceKind.localCacheHit) {
-        try {
-          await transferredLease.cacheLease?.touchAfterSourceCommit();
-        } catch (error) {
-          _logSourceFailure('cache.touch.failed', error);
-        }
-      }
-      final completion = prepared.cacheCompletion;
-      if (completion != null) {
-        _monitorCacheCompletion(committed, completion);
-      }
+      await _watchCommittedSource(prepared, committed);
     } finally {
       _activePendingSourcePlans.remove(prepared.plan);
       await prepared.plan.dispose();
@@ -1791,6 +1839,44 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         _installingSourceVolume = null;
         await _syncSourceVolume();
       }
+    }
+  }
+
+  _CommittedPlaybackSource _makeCommittedPlaybackSource(
+    _PreparedPlaybackSource prepared,
+    PlaybackSourceLease lease, {
+    required int generation,
+    required int transitionId,
+  }) => _CommittedPlaybackSource(
+    transitionId: transitionId,
+    generation: generation,
+    kind: prepared.plan.kind,
+    cacheKey: prepared.plan.cacheKey,
+    requiresNetwork: prepared.plan.requiresNetwork,
+    playbackSourceLease: lease,
+    replayGain: prepared.plan.replayGain,
+    request: prepared.request,
+    remotePayload: prepared.remotePayload,
+    cachingSource: prepared.cachingSource,
+    cacheCompletion: prepared.cacheCompletion,
+    usesLocalDecryption: prepared.usesLocalDecryption,
+  );
+
+  Future<void> _watchCommittedSource(
+    _PreparedPlaybackSource prepared,
+    _CommittedPlaybackSource committed,
+  ) async {
+    if (prepared.plan.kind == AudioSourceKind.localCacheHit) {
+      try {
+        await committed.playbackSourceLease?.cacheLease
+            ?.touchAfterSourceCommit();
+      } catch (error) {
+        _logSourceFailure('cache.touch.failed', error);
+      }
+    }
+    final completion = prepared.cacheCompletion;
+    if (completion != null) {
+      _monitorCacheCompletion(committed, completion);
     }
   }
 
@@ -1872,7 +1958,9 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     bool cancelManualIntent = true,
     bool preservePending = false,
     bool clearExpiredSleepTimer = true,
+    bool preserveAutoMix = false,
   }) {
+    if (!preserveAutoMix) _cancelAutoMix();
     _transitionId += 1;
     _pausedDuringTransition = false;
     _cancelPendingSourcePlans();
@@ -1969,6 +2057,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   void _handleNetworkStatusChanged(NetworkConnectionType next) {
     final previous = _networkConnectionType;
     _networkConnectionType = next;
+    if (previous != next) _cancelAutoMixCandidate();
     if (previous != next &&
         next != NetworkConnectionType.offline &&
         _tracks.isNotEmpty) {
@@ -2704,7 +2793,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     return PlaybackSourceLease(
       source: source,
       cacheLease: cacheLease,
-      releaseNative: () => nativeFence.release(_player),
+      releaseNative: nativeFence.release,
       cancelTransport: () async {
         try {
           await cachingSource?.cancelDownload();
@@ -2714,7 +2803,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       },
       releaseSourceRegistration: () async {
         try {
-          await _releaseAudioSource(source);
+          await _releaseAudioSource(source, nativeFence.player ?? _player);
         } finally {
           if (identical(_sourceNativeFences[source], nativeFence)) {
             _sourceNativeFences.remove(source);
@@ -2724,11 +2813,11 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     );
   }
 
-  Future<void> _releaseAudioSource(AudioSource source) {
+  Future<void> _releaseAudioSource(AudioSource source, AudioPlayer player) {
     final override = _releaseAudioSourceOverride;
     return override == null
-        ? _player.releaseAudioSource(source)
-        : override(source, _player);
+        ? player.releaseAudioSource(source)
+        : override(source, player);
   }
 
   LockCachingAudioSource _createCachingAudioSource({
@@ -2969,6 +3058,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       initialConfig: initialConfig,
     );
     if (!_configRecovered) _enableReplayGain = config.enableReplayGain;
+    if (!_configRecovered) _enableAutoMix = config.enableAutoMix;
     _apiBaseUrl = config.apiBaseUrl;
     globalTokenHolder.restoreStoredSession(
       config.authToken,
@@ -3157,6 +3247,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<void> _seek(Duration position) {
+    _cancelAutoMix();
     final override = _seekOverride;
     return override == null
         ? _player.seek(position)
@@ -3164,6 +3255,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<void> _pausePlayer() {
+    _cancelAutoMix();
     final override = _pauseOverride;
     return override == null ? _player.pause() : override(_player);
   }
@@ -4572,16 +4664,20 @@ class _AudioSourceNativeFence {
   _AudioSourceNativeFence(this.source);
 
   final AudioSource source;
+  AudioPlayer? player;
   Future<void>? _setFuture;
 
-  void bind(Future<Duration?> future) {
+  void bind(AudioPlayer player, Future<Duration?> future) {
+    this.player ??= player;
     _setFuture ??= future.then<void>(
       (_) {},
       onError: (Object error, StackTrace stackTrace) {},
     );
   }
 
-  Future<void> release(AudioPlayer player) async {
+  Future<void> release() async {
+    final player = this.player;
+    if (player == null) return;
     await _detach(player);
     try {
       await _setFuture;

@@ -86,6 +86,7 @@ final audioPlayerPortProvider = Provider<AudioPlayerPort>((ref) {
         lyricFontPreset: config.lyricFontPreset,
         enableWordByWordLyric: config.enableWordByWordLyric,
         enableReplayGain: config.enableReplayGain,
+        enableAutoMix: config.enableAutoMix,
         lyricAuxiliaryMode: config.lyricAuxiliaryMode,
       ),
     ),

@@ -34,6 +34,7 @@ class AudioHandlerPlayerAdapter
       lyricFontPresetIndex: config.lyricFontPreset.index,
       enableWordByWordLyric: config.enableWordByWordLyric,
       enableReplayGain: config.enableReplayGain,
+      enableAutoMix: config.enableAutoMix,
       lyricAuxiliaryMode: config.lyricAuxiliaryMode,
     );
   }
