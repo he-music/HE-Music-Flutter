@@ -56,6 +56,58 @@ void main() {
     expect(result.sections[5].rankings.single.previewSongs.single.name, '歌曲');
   });
 
+  test('推荐页首页不带 last_id，下一页回传游标并解析新的 last_id', () async {
+    String? path;
+    Map<String, dynamic>? firstQuery;
+    final first = _createClient(
+      <String, dynamic>{
+        'sections': <dynamic>[],
+        'has_more': true,
+        'last_id': 'cursor-1',
+      },
+      onFetch: (requestPath, parameters) {
+        path = requestPath;
+        firstQuery = parameters;
+      },
+    );
+
+    final firstResult = await first.fetchRecommendPage(
+      platformId: 'qq',
+      pageIndex: 1,
+    );
+
+    expect(path, '/v1/page/recommend');
+    expect(firstQuery, <String, dynamic>{'platform': 'qq', 'page_index': 1});
+    expect(firstResult.hasMore, isTrue);
+    expect(firstResult.lastId, 'cursor-1');
+
+    Map<String, dynamic>? nextQuery;
+    final next = _createClient(
+      <String, dynamic>{
+        'sections': <dynamic>[],
+        'has_more': false,
+        'last_id': '',
+      },
+      onFetch: (requestPath, parameters) {
+        nextQuery = parameters;
+      },
+    );
+
+    final nextResult = await next.fetchRecommendPage(
+      platformId: 'qq',
+      pageIndex: 2,
+      lastId: 'cursor-1',
+    );
+
+    expect(nextQuery, <String, dynamic>{
+      'platform': 'qq',
+      'page_index': 2,
+      'last_id': 'cursor-1',
+    });
+    expect(nextResult.hasMore, isFalse);
+    expect(nextResult.lastId, isNull);
+  });
+
   test('未知资源、空区块和跨类型载荷被忽略且不猜类型', () async {
     final client = _createClient(<String, dynamic>{
       'sections': <Map<String, dynamic>>[

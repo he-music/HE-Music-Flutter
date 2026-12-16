@@ -13,6 +13,7 @@ class HomeContentState {
     required this.sections,
     required this.hasMore,
     required this.nextPageIndex,
+    this.lastId,
     this.errorMessage,
     this.loadMoreErrorMessage,
   });
@@ -25,6 +26,9 @@ class HomeContentState {
   final List<HomePageSection> sections;
   final bool hasMore;
   final int nextPageIndex;
+
+  /// 推荐页下一页请求携带的游标，首次加载或已无更多时为空。
+  final String? lastId;
   final String? errorMessage;
   final String? loadMoreErrorMessage;
 
@@ -37,11 +41,13 @@ class HomeContentState {
     List<HomePageSection>? sections,
     bool? hasMore,
     int? nextPageIndex,
+    String? lastId,
     String? errorMessage,
     String? loadMoreErrorMessage,
     bool clearSelectedPlatform = false,
     bool clearError = false,
     bool clearLoadMoreError = false,
+    bool clearLastId = false,
   }) {
     return HomeContentState(
       initialized: initialized ?? this.initialized,
@@ -54,6 +60,7 @@ class HomeContentState {
       sections: sections ?? this.sections,
       hasMore: hasMore ?? this.hasMore,
       nextPageIndex: nextPageIndex ?? this.nextPageIndex,
+      lastId: clearLastId ? null : lastId ?? this.lastId,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
       loadMoreErrorMessage: clearLoadMoreError
           ? null

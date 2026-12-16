@@ -749,6 +749,7 @@ class _TestHomePageApiClient extends HomePageApiClient {
   Future<HomePageResult> fetchRecommendPage({
     required String platformId,
     required int pageIndex,
+    String? lastId,
   }) async {
     return const HomePageResult(sections: [], hasMore: false);
   }
@@ -767,11 +768,13 @@ class _TrackingHomePageApiClient extends _TestHomePageApiClient {
   Future<HomePageResult> fetchRecommendPage({
     required String platformId,
     required int pageIndex,
+    String? lastId,
   }) {
     fetchRecommendCallCount += 1;
     return super.fetchRecommendPage(
       platformId: platformId,
       pageIndex: pageIndex,
+      lastId: lastId,
     );
   }
 

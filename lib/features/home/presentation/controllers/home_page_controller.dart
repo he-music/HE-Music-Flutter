@@ -206,6 +206,8 @@ class HomePageController extends Notifier<HomePageState> {
               sections: result.sections,
               hasMore: page == HomePageKind.recommend && result.hasMore,
               nextPageIndex: 2,
+              lastId: result.lastId,
+              clearLastId: result.lastId == null,
               clearError: true,
               clearLoadMoreError: true,
             ),
@@ -255,7 +257,12 @@ class HomePageController extends Notifier<HomePageState> {
       content.copyWith(loadingMore: true, clearLoadMoreError: true),
     );
     try {
-      final result = await _fetchPage(page, platformId, pageIndex);
+      final result = await _fetchPage(
+        page,
+        platformId,
+        pageIndex,
+        lastId: content.lastId,
+      );
       if (!_canCommit(page, platformId, requestVersion)) {
         return;
       }
@@ -267,6 +274,8 @@ class HomePageController extends Notifier<HomePageState> {
           sections: appendRecommendSections(latest.sections, result.sections),
           hasMore: result.hasMore,
           nextPageIndex: pageIndex + 1,
+          lastId: result.lastId,
+          clearLastId: result.lastId == null,
           clearLoadMoreError: true,
         ),
       );
@@ -301,6 +310,7 @@ class HomePageController extends Notifier<HomePageState> {
         sections: clearContent ? const <HomePageSection>[] : current.sections,
         hasMore: false,
         nextPageIndex: 1,
+        clearLastId: true,
         clearError: true,
         clearLoadMoreError: true,
       ),
@@ -320,6 +330,8 @@ class HomePageController extends Notifier<HomePageState> {
               sections: result.sections,
               hasMore: page == HomePageKind.recommend && result.hasMore,
               nextPageIndex: 2,
+              lastId: result.lastId,
+              clearLastId: result.lastId == null,
               clearError: true,
               clearLoadMoreError: true,
             ),
@@ -337,6 +349,7 @@ class HomePageController extends Notifier<HomePageState> {
               loading: false,
               hasMore: false,
               nextPageIndex: 1,
+              clearLastId: true,
               errorMessage: '$error',
               clearLoadMoreError: true,
             ),
@@ -363,14 +376,16 @@ class HomePageController extends Notifier<HomePageState> {
   Future<HomePageResult> _fetchPage(
     HomePageKind page,
     String platformId,
-    int pageIndex,
-  ) {
+    int pageIndex, {
+    String? lastId,
+  }) {
     final key = '${page.name}|$platformId|$pageIndex';
     return _requests.run(key, () {
       if (page == HomePageKind.recommend) {
         return _apiClient.fetchRecommendPage(
           platformId: platformId,
           pageIndex: pageIndex,
+          lastId: lastId,
         );
       }
       return _apiClient.fetchDiscoverPage(platformId: platformId);

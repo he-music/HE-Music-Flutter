@@ -19,18 +19,22 @@ class HomePageApiClient {
   Future<HomePageResult> fetchRecommendPage({
     required String platformId,
     required int pageIndex,
+    String? lastId,
   }) async {
+    final cursor = lastId?.trim() ?? '';
     final response = await _fetchHomePage(
       '/v1/page/recommend',
       queryParameters: <String, dynamic>{
         'platform': platformId,
         'page_index': pageIndex,
+        if (cursor.isNotEmpty) 'last_id': cursor,
       },
     );
     final payload = _asMap(response.data);
     return HomePageResult(
       sections: _parseSections(payload, platformId),
       hasMore: _readBool(payload['has_more']),
+      lastId: _readNullableString(payload['last_id']),
     );
   }
 
@@ -253,6 +257,11 @@ class HomePageApiClient {
       }
     }
     return List<T>.unmodifiable(result);
+  }
+
+  String? _readNullableString(dynamic value) {
+    final normalized = '${value ?? ''}'.trim();
+    return normalized.isEmpty ? null : normalized;
   }
 
   bool _readBool(dynamic value) {

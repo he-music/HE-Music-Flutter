@@ -336,6 +336,33 @@ void main() {
     expect(state.loadingMore, isFalse);
     expect(state.hasMore, isFalse);
   });
+  test('加载更多沿 last_id 游标翻页并按 has_more 停止', () async {
+    final api = _CursorHomePageApiClient();
+    final container = _container(
+      api: api,
+      platforms: <OnlinePlatform>[_platform('qq', recommend: true)],
+    );
+    addTearDown(container.dispose);
+    await container.read(onlinePlatformsProvider.future);
+    final controller = container.read(homePageControllerProvider.notifier);
+
+    await controller.initialize();
+    await controller.loadMore();
+
+    final state = container.read(homePageControllerProvider).recommend;
+    expect(api.requests, <String>['1|', '2|cursor-1']);
+    expect(state.lastId, isNull);
+    expect(state.hasMore, isFalse);
+    expect(state.nextPageIndex, 3);
+    expect(state.sections.map((section) => section.title), <String>[
+      'page-1',
+      'page-2',
+    ]);
+
+    // has_more=false 后再次调用不应继续请求。
+    await controller.loadMore();
+    expect(api.requests, hasLength(2));
+  });
   test(
     'refreshed platform capabilities replace cached home navigation',
     () async {
@@ -414,6 +441,7 @@ class _ImmediateHomePageApiClient extends HomePageApiClient {
   Future<HomePageResult> fetchRecommendPage({
     required String platformId,
     required int pageIndex,
+    String? lastId,
   }) async {
     calls.add('recommend|$platformId|$pageIndex');
     return _result('$platformId-$pageIndex', hasMore: pageIndex == 1);
@@ -446,6 +474,7 @@ class _ControlledHomePageApiClient extends HomePageApiClient {
   Future<HomePageResult> fetchRecommendPage({
     required String platformId,
     required int pageIndex,
+    String? lastId,
   }) {
     return _request('recommend|$platformId|$pageIndex');
   }
@@ -474,6 +503,7 @@ class _RetryHomePageApiClient extends HomePageApiClient {
   Future<HomePageResult> fetchRecommendPage({
     required String platformId,
     required int pageIndex,
+    String? lastId,
   }) async {
     if (pageIndex == 1) {
       return _result('first', hasMore: true);
@@ -500,6 +530,7 @@ class _RefreshHomePageApiClient extends HomePageApiClient {
   Future<HomePageResult> fetchRecommendPage({
     required String platformId,
     required int pageIndex,
+    String? lastId,
   }) async {
     pageOneCalls += 1;
     if (pageOneCalls == 1) {
@@ -528,6 +559,7 @@ class _RefreshDuringLoadMoreApiClient extends HomePageApiClient {
   Future<HomePageResult> fetchRecommendPage({
     required String platformId,
     required int pageIndex,
+    String? lastId,
   }) {
     if (pageIndex == 2) {
       pageTwoStarted.complete();
@@ -537,6 +569,30 @@ class _RefreshDuringLoadMoreApiClient extends HomePageApiClient {
     return Future<HomePageResult>.value(
       pageOneCalls == 1 ? _result('old', hasMore: true) : _result('fresh'),
     );
+  }
+
+  @override
+  Future<HomePageResult> fetchDiscoverPage({required String platformId}) async {
+    return _result('discover');
+  }
+}
+
+class _CursorHomePageApiClient extends HomePageApiClient {
+  _CursorHomePageApiClient() : super(Dio());
+
+  final List<String> requests = <String>[];
+
+  @override
+  Future<HomePageResult> fetchRecommendPage({
+    required String platformId,
+    required int pageIndex,
+    String? lastId,
+  }) async {
+    requests.add('$pageIndex|${lastId ?? ''}');
+    if (pageIndex == 1) {
+      return _result('page-1', hasMore: true, lastId: 'cursor-1');
+    }
+    return _result('page-2');
   }
 
   @override
@@ -562,7 +618,7 @@ OnlinePlatform _platform(
   );
 }
 
-HomePageResult _result(String title, {bool hasMore = false}) {
+HomePageResult _result(String title, {bool hasMore = false, String? lastId}) {
   return HomePageResult(
     sections: <HomePageSection>[
       HomePageSection(
@@ -574,6 +630,7 @@ HomePageResult _result(String title, {bool hasMore = false}) {
       ),
     ],
     hasMore: hasMore,
+    lastId: lastId,
   );
 }
 

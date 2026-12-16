@@ -387,6 +387,7 @@ class _HomeApi extends HomePageApiClient {
   Future<HomePageResult> fetchRecommendPage({
     required String platformId,
     required int pageIndex,
+    String? lastId,
   }) async {
     calls.add('recommend|$platformId');
     return const HomePageResult(sections: [], hasMore: false);
