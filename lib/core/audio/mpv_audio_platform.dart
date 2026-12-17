@@ -65,6 +65,17 @@ final class MpvAudioPlatform extends JustAudioPlatform {
         return _players[request.id] = player;
       });
 
+  static MpvAudioPlatform? get active {
+    final platform = JustAudioPlatform.instance;
+    return platform is MpvAudioPlatform ? platform : null;
+  }
+
+  Future<void> setMixBass(String id, double decibels) => _withPlayers(() async {
+    final player = _players[id];
+    if (player == null) return;
+    await player.setEqualizer(_equalizer, bassCut: decibels);
+  });
+
   Future<void> setEqualizer(MpvEqualizerSettings settings) =>
       _withPlayers(() async {
         final updated = <_MpvAudioPlayer>[];
@@ -180,16 +191,21 @@ final class _MpvAudioPlayer extends AudioPlayerPlatform {
     }
   }
 
-  Future<void> setEqualizer(MpvEqualizerSettings settings) {
+  Future<void> setEqualizer(
+    MpvEqualizerSettings settings, {
+    double bassCut = 0,
+  }) {
     final frequencies = MpvEqualizerSettings.frequencies;
     // The kit owns mpv's af chain and preserves it across seeks and loads.
     // Keep the same filter slots as gains change so it can update them in place.
     return _player.setAudioEffects([
-      if (settings.hasEffect) ...[
+      if (settings.hasEffect || bassCut > 0) ...[
         for (var band = 0; band < frequencies.length; band++)
           mpv.EqualizerEffect(
             frequency: frequencies[band],
-            gain: settings.gains[band],
+            gain:
+                (settings.enabled ? settings.gains[band] : 0.0) -
+                (band < 3 ? bassCut : 0.0),
             // Match desktop and keep boosted peaks intact until the limiter.
             precision: mpv.EqualizerPrecision.f64,
             width: 1.4142135623730951, // Desktop EQ's sqrt(2) Q.
@@ -319,7 +335,10 @@ final class _MpvAudioPlayer extends AudioPlayerPlatform {
     if (_playback case final playback?) return playback.future;
     final playback = _playback = Completer<PlayResponse>();
     try {
-      if (_opened) await _player.play();
+      if (_opened) {
+        await _player.play();
+        _emit();
+      }
     } catch (error) {
       _finishPlay();
       rethrow;

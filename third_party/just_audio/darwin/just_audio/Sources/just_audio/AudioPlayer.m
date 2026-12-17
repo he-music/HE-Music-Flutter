@@ -13,6 +13,8 @@
 #include "AndroidFFT.h"
 
 typedef struct JATapStorage {
+    float bass[2];
+    BOOL floatPCM;
     void *self;
     Float64 samplingRate;
     int captureSize;
@@ -24,6 +26,7 @@ typedef struct JATapStorage {
 #define ERROR_ABORT 10000000
 
 @interface AudioPlayer ()
+@property(atomic, assign) float mixBassCut;
 - (BOOL)isVisualizerEnabled;
 @end
 
@@ -180,6 +183,13 @@ typedef struct JATapStorage {
         } else if ([@"pause" isEqualToString:call.method]) {
             [self pause];
             result(@{});
+        } else if ([@"setMixBass" isEqualToString:call.method]) {
+            self.mixBassCut = 1 - powf(10, -[request[@"db"] floatValue] / 20);
+            if (self.mixBassCut > 0) {
+                _visualizerTapPrepared = YES;
+                [self ensureTap];
+            }
+            result(nil);
         } else if ([@"setVolume" isEqualToString:call.method]) {
             [self setVolume:(float)[request[@"volume"] doubleValue]];
             result(@{});
@@ -479,6 +489,8 @@ static void initTap(MTAudioProcessingTapRef tap, void *clientInfo, void **tapSto
 static void prepareTap(MTAudioProcessingTapRef tap, CMItemCount maxFrames, const AudioStreamBasicDescription *processingFormat) {
     JATapStorage *storage = (JATapStorage *)MTAudioProcessingTapGetStorage(tap);
     storage->samplingRate = processingFormat->mSampleRate;
+    storage->floatPCM = (processingFormat->mFormatFlags & kAudioFormatFlagIsFloat) &&
+        processingFormat->mBitsPerChannel == 32;
     //NSLog(@"samplingRate: %d", (int)(storage->samplingRate));
     //NSLog(@"is pcm: %d", processingFormat->mFormatID == kAudioFormatLinearPCM);
     //NSLog(@"is float: %d", processingFormat->mFormatFlags & kAudioFormatFlagIsFloat);
@@ -492,6 +504,25 @@ static void processTap(MTAudioProcessingTapRef tap, CMItemCount frameCount, MTAu
     }
     JATapStorage *storage = (JATapStorage *)MTAudioProcessingTapGetStorage(tap);
     AudioPlayer *self = (__bridge AudioPlayer *)(storage->self);
+    // The deck tap also runs when the visualizer is hidden. Keep independent
+    // low-pass state for the two channels, including interleaved buffers.
+    const float cut = self.mixBassCut;
+    if (cut > 0 && storage->floatPCM && storage->samplingRate > 0) {
+        const float alpha = 1 - expf(-2 * M_PI * 180 / storage->samplingRate);
+        UInt32 channel = 0;
+        for (UInt32 b = 0; b < bufferListInOut->mNumberBuffers && channel < 2; b++) {
+            AudioBuffer buffer = bufferListInOut->mBuffers[b];
+            float *pcm = buffer.mData;
+            for (UInt32 c = 0; c < buffer.mNumberChannels && channel < 2; c++, channel++) {
+                float low = storage->bass[channel];
+                for (UInt32 i = c; i < buffer.mDataByteSize / sizeof(float); i += buffer.mNumberChannels) {
+                    low += alpha * (pcm[i] - low);
+                    pcm[i] -= cut * low;
+                }
+                storage->bass[channel] = low;
+            }
+        }
+    }
     if (![self isVisualizerEnabled]) {
         return;
     }

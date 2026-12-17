@@ -7,6 +7,7 @@ import 'package:just_audio_platform_interface/just_audio_platform_interface.dart
 class NativeAudioTestPlatform extends JustAudioPlatform {
   final players = <String, NativeAudioTestPlayer>{};
   late NativeAudioTestPlayer current;
+  Duration duration = const Duration(minutes: 3);
   Future<void> Function()? beforeDispose;
   Future<void> Function(LoadRequest request)? beforeLoad;
   Future<void> Function(LoadRequest request)? afterLoad;
@@ -14,6 +15,7 @@ class NativeAudioTestPlatform extends JustAudioPlatform {
   @override
   Future<AudioPlayerPlatform> init(InitRequest request) async {
     current = NativeAudioTestPlayer(request.id)
+      ..duration = duration
       ..beforeLoad = beforeLoad
       ..afterLoad = afterLoad;
     players[request.id] = current;
@@ -40,6 +42,8 @@ class NativeAudioTestPlayer extends AudioPlayerPlatform {
   Future<void> Function(LoadRequest request)? afterLoad;
   bool disposed = false;
   double volume = 1;
+  double speed = 1;
+  Duration duration = const Duration(minutes: 3);
 
   void emitError(int code) => events.add(event(errorCode: code));
 
@@ -52,7 +56,7 @@ class NativeAudioTestPlayer extends AudioPlayerPlatform {
     updatePosition: position,
     updateTime: DateTime.now(),
     bufferedPosition: Duration.zero,
-    duration: const Duration(minutes: 3),
+    duration: duration,
     icyMetadata: null,
     currentIndex: 0,
     androidAudioSessionId: null,
@@ -75,11 +79,12 @@ class NativeAudioTestPlayer extends AudioPlayerPlatform {
     lastLoad = request;
     events.add(event());
     await afterLoad?.call(request);
-    return LoadResponse(duration: const Duration(minutes: 3));
+    return LoadResponse(duration: duration);
   }
 
   @override
   Future<PlayResponse> play(PlayRequest request) async {
+    if (volume == 0) events.add(event());
     await playGate.future;
     return PlayResponse();
   }
@@ -95,8 +100,11 @@ class NativeAudioTestPlayer extends AudioPlayerPlatform {
   }
 
   @override
-  Future<SetSpeedResponse> setSpeed(SetSpeedRequest request) async =>
-      SetSpeedResponse();
+  Future<SetSpeedResponse> setSpeed(SetSpeedRequest request) async {
+    speed = request.speed;
+    return SetSpeedResponse();
+  }
+
   @override
   Future<SetPitchResponse> setPitch(SetPitchRequest request) async =>
       SetPitchResponse();

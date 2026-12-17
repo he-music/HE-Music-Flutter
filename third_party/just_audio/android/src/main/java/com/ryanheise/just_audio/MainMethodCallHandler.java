@@ -17,6 +17,7 @@ public class MainMethodCallHandler implements MethodCallHandler {
     private final BinaryMessenger messenger;
 
     private final Map<String, AudioPlayer> players = new HashMap<>();
+    private final MixEdge edges = new MixEdge();
 
     public MainMethodCallHandler(Context applicationContext,
             BinaryMessenger messenger) {
@@ -27,6 +28,13 @@ public class MainMethodCallHandler implements MethodCallHandler {
     @Override
     public void onMethodCall(MethodCall call, @NonNull Result result) {
         switch (call.method) {
+        case "readMixEdge":
+            edges.read(applicationContext, call, result);
+            break;
+        case "cancelMixEdge":
+            edges.cancel(call.argument("id"));
+            result.success(null);
+            break;
         case "init": {
             String id = call.argument("id");
             if (players.containsKey(id)) {
@@ -72,6 +80,7 @@ public class MainMethodCallHandler implements MethodCallHandler {
     }
 
     void dispose() {
+        edges.cancelAll();
         for (AudioPlayer player : new ArrayList<AudioPlayer>(players.values())) {
             player.dispose();
         }

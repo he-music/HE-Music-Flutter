@@ -373,6 +373,8 @@ CI 会把 `ANDROID_KEYSTORE_BASE64` 解码为 `android/keystore/release.jks`，�
 
 同时特别感谢 [Folia](https://github.com/chthollyphile/folia-major)（作者 chthollyphile）的歌词可视化设计。本项目中的 Monet、Partita、Cadenza、Tilt、Pendolo、Claddagh 等歌词视觉样式参考并移植自 Folia 的 lyrics visualizer 实现。Folia 基于 [GNU Affero General Public License v3.0](https://www.gnu.org/licenses/agpl-3.0.html) 开源，相关移植与衍生代码请遵循其许可条款。
 
+自动混音参考了 [Folia 的 Automix 模块](https://github.com/chthollyphile/folia-major/tree/main/src/services/automix)，包括按乐句和节拍规划过渡、利用人声时间选择交接点，以及在两首歌重叠时控制低频。感谢 [chthollyphile](https://github.com/chthollyphile) 和 Folia 的贡献者公开设计说明与源代码。
+
 ## 友情链接
 
 - [LINUX DO](https://linux.do/) - 真诚、友善、团结、专业，共建你我引以为荣之社区。

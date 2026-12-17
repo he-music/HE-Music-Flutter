@@ -8,6 +8,27 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
 void main() {
   test(
+    'outgoing bass cut respects saved EQ and leaves incoming player alone',
+    () async {
+      final players = <_FakeMpvPlayer>[];
+      final platform = MpvAudioPlatform.withPlayer(() {
+        final player = _FakeMpvPlayer();
+        players.add(player);
+        return player;
+      }, equalizer: MpvEqualizerSettings.off.withEnabled(true).withGain(0, 4));
+      addTearDown(() => platform.disposeAllPlayers(DisposeAllPlayersRequest()));
+      await platform.init(InitRequest(id: 'old'));
+      await platform.init(InitRequest(id: 'new'));
+      await platform.setMixBass('old', 6);
+      final gains = players.first.effects.last
+          .whereType<mpv.EqualizerEffect>()
+          .map((e) => e.gain);
+      expect(gains.take(4), [-2, -6, -6, 0]);
+      expect(players.last.effects.single, players.first.effects.first);
+    },
+  );
+
+  test(
     'restores the EQ to every player, changes a band and bypasses it',
     () async {
       final settings = MpvEqualizerSettings.off

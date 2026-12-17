@@ -38,6 +38,12 @@ JustAudioPlatform get _pluginPlatform {
   return pluginPlatform;
 }
 
+typedef AudioAnalysisResource = ({
+  Uri uri,
+  Map<String, String>? headers,
+  Future<File>? cachedFile,
+});
+
 /// An audio player that plays a gapless playlist of [AudioSource]s.
 ///
 /// ```
@@ -122,6 +128,9 @@ class AudioPlayer {
   StreamSubscription<void>? _errorsResetSubscription;
 
   String? _id;
+
+  /// Current backend instance, for deck-specific effects. Changes on reload.
+  String? get platformPlayerId => _id;
   final _proxy = _ProxyHttpServer();
   // ignore: deprecated_member_use_from_same_package
   final ConcatenatingAudioSource _playlist;
@@ -470,6 +479,27 @@ class AudioPlayer {
 
   /// The first [AudioSource] in the playlist, if any.
   AudioSource? get audioSource => _playlist.children.firstOrNull;
+
+  /// The exact resource attached to this deck, including the local proxy for
+  /// stream and encrypted sources. It is valid only while the source is loaded.
+  AudioAnalysisResource? get analysisResource {
+    final source = audioSource;
+    if (source is UriAudioSource) {
+      return (
+        uri: source._effectiveUri,
+        headers: source._overrideUri == null ? source._mergedHeaders : null,
+        cachedFile: null,
+      );
+    }
+    if (source is StreamAudioSource && source._uri != null) {
+      final cachedFile = source is LockCachingAudioSource &&
+              source.downloadState == LockCachingAudioSourceState.completed
+          ? source.completedFile
+          : null;
+      return (uri: source._uri!, headers: null, cachedFile: cachedFile);
+    }
+    return null;
+  }
 
   /// The latest [PlayerEvent].
   PlayerEvent get playerEvent => _playerEventSubject.nvalue!;
@@ -1242,10 +1272,34 @@ class AudioPlayer {
     await (await _platform).pause(PauseRequest());
   }
 
+  // playing is optimistic and play() completes at the end of playback. A
+  // muted deck must instead wait for the platform's first ready event.
+  Completer<bool>? _startAck;
+  bool _playSent = false;
+
+  Future<bool> confirmPlaybackStart(Future<void> Function() start) async {
+    final ack = _startAck = Completer<bool>();
+    _playSent = false;
+    try {
+      return await Future.any([
+        ack.future,
+        start().then((_) => false),
+      ]);
+    } finally {
+      _startAck = null;
+    }
+  }
+
+  void _finishStart(bool success) {
+    final ack = _startAck;
+    if (ack != null && !ack.isCompleted) ack.complete(success);
+  }
+
   Future<void> _sendPlayRequest(
       AudioPlayerPlatform platform, Completer<void>? playCompleter) async {
     try {
       if (!playing) return; // defensive
+      _playSent = true;
       await platform.play(PlayRequest());
       playCompleter?.complete();
     } catch (e, stackTrace) {
@@ -1263,6 +1317,7 @@ class AudioPlayer {
   /// decoders alive so that the app can quickly resume audio playback.
   Future<void> stop() async {
     if (_disposed) return;
+    _finishStart(false);
     final future =
         _setPlatformActive(false)?.catchError((dynamic e) async => null);
 
@@ -1680,6 +1735,14 @@ class AudioPlayer {
       });
       _playbackEventSubscription =
           platform.playbackEventMessageStream.listen((message) {
+        if (_startAck != null && _playSent) {
+          if (message.errorCode != null ||
+              message.processingState == ProcessingStateMessage.completed) {
+            _finishStart(false);
+          } else if (playing && message.processingState == ProcessingStateMessage.ready) {
+            _finishStart(true);
+          }
+        }
         var duration = message.duration;
         var index = message.currentIndex ?? currentIndex;
         if (index != null && index < sequence.length) {

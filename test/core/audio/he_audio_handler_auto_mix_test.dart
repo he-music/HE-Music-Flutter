@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/config/app_config_state.dart';
 import 'package:he_music_flutter/core/audio/audio_track.dart';
+import 'package:he_music_flutter/core/audio/auto_mix_profile.dart';
 import 'package:he_music_flutter/core/audio/he_audio_handler.dart';
+import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_document.dart';
+import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_line.dart';
 import 'package:just_audio/just_audio.dart';
 // The fake implements the same protocol as the vendored Dart player.
 // ignore: depend_on_referenced_packages
@@ -30,13 +35,24 @@ void main() {
     });
   });
 
-  Future<NativeAudioTestPlayer> playQueue({bool enabled = true}) async {
+  Future<NativeAudioTestPlayer> playQueue({
+    bool enabled = true,
+    bool failIncoming = false,
+    HeAudioHandlerFetchLyrics? lyrics,
+  }) async {
     AudioPlayer createPlayer() => AudioPlayer(
       handleAudioSessionActivation: false,
       handleInterruptions: false,
     );
+    final first = createPlayer();
     handler = HeAudioHandler(
-      player: createPlayer(),
+      player: first,
+      playOverride: failIncoming
+          ? (p) => identical(p, first)
+                ? p.play()
+                : Future.error(StateError('start failed'))
+          : null,
+      fetchLyricsOverride: lyrics,
       createAutoMixPlayer: createPlayer,
       initialConfig: AppConfigState.initial.copyWith(enableAutoMix: enabled),
     );
@@ -45,6 +61,190 @@ void main() {
     await handler.play();
     return platform.current;
   }
+
+  test('a failed silent start leaves the first track audible', () async {
+    final outgoing = await playQueue(failIncoming: true);
+    outgoing.events.add(outgoing.event(position: const Duration(seconds: 178)));
+    await _until(() => !identical(platform.current, outgoing));
+    await _until(
+      () =>
+          platform.players.length == 1 ||
+          handler.mediaItem.value?.id == 'second',
+    );
+    expect(handler.mediaItem.value?.id, 'first');
+    expect(outgoing.disposed, isFalse);
+    expect(outgoing.volume, 1);
+    expect(handler.playbackState.value.playing, isTrue);
+  });
+
+  test('shared edge is cancelled only after the last deck leaves', () async {
+    final cache = MixProfileCache();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final requests = <Object>[];
+    final cancelled = <Object>[];
+    final pending = Completer<void>();
+    messenger.setMockMethodCallHandler(MixProfileCache.channel, (call) async {
+      if (call.method == 'readMixEdge') {
+        requests.add(call.arguments['id'] ?? 'missing');
+        await pending.future;
+      } else if (call.method == 'cancelMixEdge') {
+        cancelled.add(call.arguments['id']);
+        pending.complete();
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(MixProfileCache.channel, null),
+    );
+    final players = [AudioPlayer(), AudioPlayer()];
+    for (final player in players) {
+      await player.setUrl('https://example.org/a.mp3', preload: false);
+    }
+    final results = [
+      for (final p in players)
+        cache.read(p, const Duration(minutes: 2), true, 1, 0),
+    ];
+    await _until(() => requests.isNotEmpty);
+    expect(requests, hasLength(1));
+    await players.first.dispose();
+    expect(cancelled, isEmpty);
+    await players.last.dispose();
+    await _until(() => cancelled.isNotEmpty);
+    expect(cancelled, requests);
+    expect(await Future.wait(results), [null, null]);
+  });
+
+  test(
+    'a short vocal handoff survives an update just inside the 800 ms window',
+    () async {
+      final outgoing = await playQueue(
+        lyrics: ({required trackId, platform, localPath}) async =>
+            const LyricDocument(
+              lines: [
+                LyricLine(start: Duration.zero, text: 'First'),
+                LyricLine(start: Duration(seconds: 179), text: 'Last'),
+              ],
+            ),
+      );
+      outgoing.events.add(
+        outgoing.event(position: const Duration(seconds: 155)),
+      );
+      await _until(() => platform.players.length == 2);
+      outgoing.events.add(
+        outgoing.event(position: const Duration(seconds: 177)),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(handler.mediaItem.value?.id, 'first');
+      outgoing.events.add(
+        outgoing.event(position: const Duration(milliseconds: 179320)),
+      );
+      await _until(() => handler.mediaItem.value?.id == 'second');
+    },
+  );
+
+  test('long same-album songs prefetch and hand off at double speed', () async {
+    platform.duration = const Duration(minutes: 10);
+    final outgoing = await playQueue();
+    await handler.setSpeedValue(2);
+    outgoing.events.add(outgoing.event(position: const Duration(seconds: 550)));
+    await _until(
+      () => platform.players.length == 2 && platform.current.speed == 2,
+    );
+    outgoing.events.add(outgoing.event(position: const Duration(seconds: 593)));
+    await _until(() => handler.mediaItem.value?.id == _tracks[1].id);
+    expect(platform.current.speed, 2);
+  });
+
+  test('late entry with failed analysis still overlaps', () async {
+    final outgoing = await playQueue(
+      lyrics: ({required trackId, platform, localPath}) async =>
+          throw StateError('lyrics unavailable'),
+    );
+    outgoing.events.add(outgoing.event(position: const Duration(seconds: 178)));
+    await _until(() => handler.mediaItem.value?.id == _tracks[1].id);
+    expect(outgoing.disposed, isFalse);
+  });
+
+  test(
+    'without a tempo, long vocal margins leave the default fade intact',
+    () async {
+      final outgoing = await playQueue(
+        lyrics: ({required trackId, platform, localPath}) async =>
+            const LyricDocument(
+              lines: [
+                LyricLine(start: Duration(seconds: 12), text: 'First line'),
+                LyricLine(start: Duration(seconds: 160), text: 'Last line'),
+              ],
+            ),
+      );
+      outgoing.events.add(
+        outgoing.event(position: const Duration(seconds: 155)),
+      );
+      await _until(() => platform.players.length == 2);
+      outgoing.events.add(
+        outgoing.event(position: const Duration(seconds: 173)),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(handler.mediaItem.value?.id, _tracks.first.id);
+      outgoing.events.add(
+        outgoing.event(position: const Duration(seconds: 175)),
+      );
+      await _until(() => handler.mediaItem.value?.id == _tracks[1].id);
+      expect(outgoing.disposed, isFalse);
+    },
+  );
+
+  test(
+    'slow playback protects the wall-clock sleep deadline and loop mode',
+    () async {
+      final outgoing = await playQueue();
+      await handler.setSpeedValue(.5);
+      await handler.setSleepTimer(
+        const Duration(seconds: 5),
+        stopAfterCurrent: true,
+      );
+      outgoing.events.add(
+        outgoing.event(position: const Duration(seconds: 176)),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(platform.players.length, 1);
+      await handler.setSingleLoopMode(true);
+      await handler.cancelSleepTimer();
+      outgoing.events.add(
+        outgoing.event(position: const Duration(seconds: 179)),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(platform.players.length, 1);
+      expect(handler.mediaItem.value?.id, _tracks.first.id);
+    },
+  );
+
+  test(
+    'pending lyric analysis cannot hold or resurrect a canceled deck',
+    () async {
+      final next = Completer<LyricDocument>();
+      var pending = false;
+      final outgoing = await playQueue(
+        lyrics: ({required trackId, platform, localPath}) async {
+          if (trackId == 'first') return const LyricDocument.empty();
+          pending = true;
+          return next.future;
+        },
+      );
+      outgoing.events.add(
+        outgoing.event(position: const Duration(seconds: 155)),
+      );
+      await _until(() => pending);
+      final incoming = platform.current;
+      await handler.pause();
+      await _until(() => incoming.disposed);
+      next.complete(const LyricDocument.empty());
+      await Future<void>.delayed(Duration.zero);
+      expect(platform.players.values.single, same(outgoing));
+      expect(handler.mediaItem.value?.id, _tracks.first.id);
+    },
+  );
 
   test('preloads, crossfades and moves existing progress listeners', () async {
     final outgoing = await playQueue();
@@ -168,12 +368,14 @@ const _tracks = [
   AudioTrack(
     id: 'first',
     title: 'First',
+    album: 'Same album',
     url: '',
     path: '/tmp/auto-mix-first.mp3',
   ),
   AudioTrack(
     id: 'second',
     title: 'Second',
+    album: 'Same album',
     url: '',
     path: '/tmp/auto-mix-second.mp3',
   ),

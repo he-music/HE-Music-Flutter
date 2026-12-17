@@ -115,6 +115,7 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
 
     private ExoPlayer player;
     private Integer audioSessionId;
+    private Equalizer mixBass;
     private Integer errorCode;
     private String errorMessage;
     private Integer currentIndex;
@@ -507,6 +508,23 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                 pause();
                 result.success(new HashMap<String, Object>());
                 break;
+            case "setMixBass": {
+                double cut = ((Number) call.argument("db")).doubleValue();
+                if (cut == 0) {
+                    releaseMixBass();
+                } else if (audioSessionId != null && audioSessionId > 0) {
+                    if (mixBass == null) mixBass = new Equalizer(0, audioSessionId);
+                    short floor = mixBass.getBandLevelRange()[0];
+                    for (short band = 0; band < mixBass.getNumberOfBands(); band++) {
+                        if (mixBass.getCenterFreq(band) <= 180000) {
+                            mixBass.setBandLevel(band, (short) Math.max(floor, -cut * 100));
+                        }
+                    }
+                    mixBass.setEnabled(true);
+                }
+                result.success(null);
+                break;
+            }
             case "setVolume":
                 setVolume((float) ((double) ((Double) call.argument("volume"))));
                 result.success(new HashMap<String, Object>());
@@ -773,7 +791,15 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         }
     }
 
+    private void releaseMixBass() {
+        if (mixBass != null) {
+            mixBass.release();
+            mixBass = null;
+        }
+    }
+
     private void clearAudioEffects() {
+        releaseMixBass();
         for (Iterator<AudioEffect> it = audioEffects.iterator(); it.hasNext();) {
             AudioEffect audioEffect = it.next();
             audioEffect.release();

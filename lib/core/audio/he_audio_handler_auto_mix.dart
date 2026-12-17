@@ -1,9 +1,6 @@
 part of 'he_audio_handler.dart';
 
-const _autoMixLookahead = Duration(seconds: 30);
-const _autoMixFadeDuration = Duration(seconds: 4);
-const _autoMixLatestStart = Duration(milliseconds: 3200);
-const _autoMixMaxTrackDuration = Duration(minutes: 6);
+final _autoMixLookahead = maximumMixOverlap + const Duration(seconds: 5);
 const _autoMixVolumePeriod = Duration(milliseconds: 50);
 
 class _AutoMixCandidate {
@@ -22,10 +19,24 @@ class _AutoMixCandidate {
   final int generation;
   final int session;
   final int permission;
+  final cancelAnalysis = Completer<void>();
   late final Future<void> preparation;
   _PreparedPlaybackSource? prepared;
   Duration? duration;
   Future<void>? starting;
+  Future<void>? cue;
+  final beats = AutoMixBeatTracker();
+  MixProfile? head;
+  MixProfile? tail;
+  Duration? intro;
+  Duration? outro;
+  int analysisRevision = 0;
+  (LyricDocument, int, Duration)? analyzedLyrics;
+  LyricRequest get request => LyricRequest(
+    trackId: track.id,
+    platform: track.platform,
+    localPath: track.path,
+  );
 }
 
 class _AutoMixFade {
@@ -34,12 +45,19 @@ class _AutoMixFade {
     required this.source,
     required this.start,
     required this.end,
+    required this.speed,
+    required this.cutBass,
+    required this.rate,
   });
 
   final AudioPlayer player;
   final _CommittedPlaybackSource source;
   final Duration start;
   final Duration end;
+  final double speed;
+  bool cutBass;
+  final double rate;
+  int bassStep = 0;
   final elapsed = Stopwatch()..start();
   Timer? timer;
   Future<void>? spectrumTransfer;
@@ -59,7 +77,8 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
     if (!_playIntent ||
         !_player.playing ||
         _player.processingState != ProcessingState.ready ||
-        _playbackSpeed != 1 ||
+        !_playbackSpeed.isFinite ||
+        _playbackSpeed <= 0 ||
         _singleLoopEnabled ||
         _isRadioMode ||
         _pendingIndex != null ||
@@ -70,15 +89,16 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
         _committedIndex < 0 ||
         _committedIndex >= _tracks.length ||
         duration == null ||
-        duration <= _autoMixFadeDuration * 2 ||
-        duration > _autoMixMaxTrackDuration ||
         remaining == null ||
-        remaining < _autoMixLatestStart ||
-        remaining > _autoMixLookahead ||
+        remaining <= Duration.zero ||
+        (_autoMixCandidate == null &&
+            remaining < minimumMixOverlap * _playbackSpeed) ||
+        remaining > _autoMixLookahead * _playbackSpeed ||
         _sleepTimerWaitingForTrackEnd ||
         (deadline != null &&
             deadline.difference(_now()) <=
-                remaining + const Duration(seconds: 1)) ||
+                remaining * (1 / _playbackSpeed) +
+                    const Duration(seconds: 1)) ||
         (_songListHasMore && _atTraversalEnd)) {
       return null;
     }
@@ -91,13 +111,7 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
         : (_committedIndex + 1) % _tracks.length;
     final current = _tracks[_committedIndex];
     final next = _tracks[index];
-    final album = current.album?.trim().toLowerCase();
-    if ((current.id == next.id && current.platform == next.platform) ||
-        (album != null &&
-            album.isNotEmpty &&
-            album == next.album?.trim().toLowerCase() &&
-            current.artist?.trim().toLowerCase() ==
-                next.artist?.trim().toLowerCase())) {
+    if (current.id == next.id && current.platform == next.platform) {
       return null;
     }
     return index;
@@ -123,7 +137,6 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
     }
     final remaining = _duration! - position;
     if (candidate == null) {
-      if (remaining <= _autoMixFadeDuration) return;
       final next = _AutoMixCandidate(
         player: _createAutoMixPlayer(),
         index: index,
@@ -134,17 +147,146 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
       );
       _autoMixCandidate = next;
       next.preparation = _prepareAutoMix(next);
+      if (MpvAudioPlatform.active != null) _setMixSpectrum(true);
       return;
     }
-    if (candidate.duration != null &&
+    final incomingDuration = candidate.duration;
+    if (incomingDuration == null || candidate.starting != null) return;
+    final lyrics = (_currentLyricDocument, _currentLyricOffset, _duration!);
+    if (candidate.analyzedLyrics != lyrics) {
+      candidate.analyzedLyrics = lyrics;
+      candidate.outro = analyzeVocals(
+        _effectiveLyricDocument,
+        _duration!,
+      )?.outro;
+    }
+    final plan = planAutoMix(
+      outgoingDuration: _duration!,
+      incomingDuration: incomingDuration,
+      speed: _playbackSpeed,
+      intro: candidate.intro,
+      outro: candidate.outro,
+      beats: candidate.beats.gridAt(position),
+      tail: candidate.tail,
+      head: candidate.head,
+    );
+    if (remaining <= plan.overlap + plan.trim && plan.overlap > Duration.zero) {
+      candidate.starting = _startAutoMix(candidate, plan);
+    }
+  }
+
+  Future<void> _readMixEdge(_AutoMixCandidate candidate, bool tail) async {
+    final player = tail ? _player : candidate.player;
+    final duration = tail ? _duration : candidate.duration;
+    if (duration == null) return;
+    try {
+      final edge = await _mixProfiles.read(
+        player,
+        duration,
+        tail,
+        candidate.session,
+        candidate.permission,
+        cancelled: candidate.cancelAnalysis.future,
+      );
+      if (!identical(_autoMixCandidate, candidate) ||
+          candidate.starting != null) {
+        return;
+      }
+      if (tail) {
+        candidate.tail = edge;
+      } else {
+        candidate.head = edge;
+        // Seek the muted deck while the outgoing track is still playing.
+        if (edge != null && edge.trim > Duration.zero) {
+          candidate.cue = candidate.player.seek(edge.trim);
+          await candidate.cue;
+        }
+      }
+    } catch (error) {
+      _logSourceFailure('auto_mix.analysis.failed', error);
+    }
+  }
+
+  void _setMixSpectrum(bool target) {
+    if (_mixSpectrumTarget == target) return;
+    _mixSpectrumTarget = target;
+    unawaited(
+      _ensureSpectrumCaptureConvergence().catchError((Object error) {
+        _logSpectrumFailure('auto_mix.spectrum.failed', error);
+      }),
+    );
+  }
+
+  void _invalidateMixLyrics(String? key) {
+    _autoMixVocals.removeWhere(
+      (k, _) => key == null || lyricStorageKey(k.$1) == key,
+    );
+    final candidate = _autoMixCandidate;
+    if (candidate == null ||
+        candidate.duration == null ||
+        (key != null && lyricStorageKey(candidate.request) != key)) {
+      return;
+    }
+    candidate.intro = null;
+    unawaited(_analyzeIncoming(candidate));
+  }
+
+  Future<void> _analyzeIncoming(_AutoMixCandidate candidate) async {
+    final revision = ++candidate.analysisRevision;
+    bool current() =>
+        identical(_autoMixCandidate, candidate) &&
+        candidate.analysisRevision == revision &&
         candidate.starting == null &&
-        remaining <= _autoMixFadeDuration) {
-      candidate.starting = _startAutoMix(candidate);
+        candidate.session == globalTokenHolder.sessionRevision &&
+        candidate.permission == _apiPermissionRevision;
+    final request = candidate.request;
+    final key = (
+      request,
+      candidate.duration!,
+      candidate.session,
+      candidate.permission,
+    );
+    final cached = _autoMixVocals.remove(key);
+    if (cached != null) {
+      _autoMixVocals[key] = cached;
+      candidate.intro = cached.intro;
+      return;
+    }
+    try {
+      final document = await _fetchLyrics(
+        trackId: request.trackId,
+        platform: request.platform,
+        localPath: request.localPath,
+        quiet: true,
+      ).timeout(const Duration(seconds: 5));
+      if (!current() || document.isEmpty) return;
+      var correction = 0;
+      try {
+        correction = await _lyricStore
+            .readOffset(request, manual: document.source == LyricSource.manual)
+            .timeout(const Duration(seconds: 1));
+      } catch (_) {
+        // Keep the embedded LRC timing if the local correction is unavailable.
+      }
+      if (!current()) return;
+      final vocals = analyzeVocals(
+        document.withAdditionalOffset(correction),
+        candidate.duration!,
+      );
+      if (vocals == null) return;
+      candidate.intro = vocals.intro;
+      if (_autoMixVocals.length >= 64) {
+        _autoMixVocals.remove(_autoMixVocals.keys.first);
+      }
+      _autoMixVocals[key] = vocals;
+    } catch (_) {
+      // Optional analysis must not reject a prepared, playable source.
     }
   }
 
   Future<void> _prepareAutoMix(_AutoMixCandidate candidate) async {
     try {
+      unawaited(_readMixEdge(candidate, true));
       final request = await _freezePlaybackRequest(candidate.track);
       if (!identical(_autoMixCandidate, candidate)) return;
       final prepared = await _planPlaybackSource(
@@ -157,19 +299,24 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
       if (!identical(_autoMixCandidate, candidate)) return;
       await candidate.player.setVolume(0);
       if (!identical(_autoMixCandidate, candidate)) return;
+      if (_playbackSpeed != 1) {
+        await candidate.player.setSpeed(_playbackSpeed);
+        if (!identical(_autoMixCandidate, candidate)) return;
+      }
       final source = prepared.plan.source;
       final future =
           _setAudioSourceOverride?.call(source, candidate.player) ??
           candidate.player.setAudioSource(source);
       _sourceNativeFences[source]?.bind(candidate.player, future);
       final duration = await future;
-      if (duration == null ||
-          duration <= _autoMixFadeDuration * 2 ||
-          duration > _autoMixMaxTrackDuration) {
+      if (!identical(_autoMixCandidate, candidate)) return;
+      if (duration == null || duration <= Duration.zero) {
         _rejectAutoMix(candidate);
         return;
       }
       candidate.duration = duration;
+      unawaited(_readMixEdge(candidate, false));
+      unawaited(_analyzeIncoming(candidate));
     } catch (error) {
       _rejectAutoMix(candidate, error);
     }
@@ -182,11 +329,51 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
     _cancelAutoMixCandidate();
   }
 
-  Future<void> _startAutoMix(_AutoMixCandidate candidate) async {
+  Future<void> _startAutoMix(
+    _AutoMixCandidate candidate,
+    AutoMixPlan plan,
+  ) async {
     final prepared = candidate.prepared!;
     final generation = _sourceGeneration + 1;
     PlaybackSourceLease? lease;
     try {
+      if (plan.seek > Duration.zero) {
+        await (candidate.cue ?? candidate.player.seek(plan.seek));
+        if (!identical(_autoMixCandidate, candidate)) return;
+      }
+      if (plan.rate != 1) {
+        await candidate.player.setSpeed(_playbackSpeed * plan.rate);
+        if (!identical(_autoMixCandidate, candidate)) return;
+      }
+      if (plan.cutBass) await _applyDeckBass(candidate.player, 24);
+      if (!identical(_autoMixCandidate, candidate)) return;
+      final player = candidate.player;
+      final started = await player.confirmPlaybackStart(
+        () => _playOverride?.call(player) ?? player.play(),
+      );
+      if (!started ||
+          !_ownsAutoMixCandidate(
+            candidate,
+            _autoMixNextIndex(_currentPosition),
+          )) {
+        _rejectAutoMix(candidate);
+        return;
+      }
+      var rate = plan.rate;
+      final beat =
+          candidate.tail?.beat ?? candidate.beats.gridAt(_currentPosition);
+      if (rate != 1 &&
+          (beat == null ||
+              !mixPhaseAligned(
+                plan,
+                beat.period,
+                _duration! - _currentPosition,
+                player.position,
+              ))) {
+        rate = 1;
+        await player.setSpeed(_playbackSpeed);
+        if (!identical(_autoMixCandidate, candidate)) return;
+      }
       lease = await prepared.plan.commit(generation);
       final position = _currentPosition;
       if (lease == null) {
@@ -194,6 +381,7 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
         return;
       }
       if (!_ownsAutoMixCandidate(candidate, _autoMixNextIndex(position)) ||
+          !player.playing ||
           candidate.player.processingState != ProcessingState.ready) {
         _rejectAutoMix(candidate);
         return;
@@ -205,10 +393,17 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
         player: _player,
         source: previous,
         start: position,
-        end: _duration!,
+        end: _duration! - plan.trim > position
+            ? _duration! - plan.trim
+            : _duration!,
+        speed: _playbackSpeed,
+        rate: rate,
+        cutBass: plan.cutBass,
       );
       final transitionId = _beginTransition(preserveAutoMix: true);
+      candidate.cancelAnalysis.complete();
       _autoMixCandidate = null;
+      _mixSpectrumTarget = false;
       _autoMixFade = fade;
       _sourceGeneration = generation;
       _latestVisualizerFftCapture = null;
@@ -223,7 +418,6 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
       _committedPlaybackSource = committed;
       _stoppedPlaybackPosition = Duration.zero;
       _player = candidate.player;
-      _requestPlay(transitionId);
       _commitLoadedTrack(
         index: candidate.index,
         resolved: prepared.resolvedTrack,
@@ -259,9 +453,28 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
     }
   }
 
+  Future<void> _applyDeckBass(AudioPlayer player, double db) async {
+    final id = player.platformPlayerId;
+    if (id == null) return;
+    try {
+      final mpv = MpvAudioPlatform.active;
+      if (mpv != null) {
+        await mpv.setMixBass(id, db);
+      } else {
+        await MethodChannel(
+          'com.ryanheise.just_audio.methods.$id',
+        ).invokeMethod<void>('setMixBass', {'db': db});
+      }
+    } on MissingPluginException {
+      return;
+    } catch (error) {
+      _logSourceFailure('auto_mix.bass.failed', error);
+    }
+  }
+
   Future<void> _applyAutoMixVolumes(_AutoMixFade fade) async {
     if (!identical(_autoMixFade, fade) || fade.updating) return;
-    if (fade.elapsed.elapsed >= _autoMixFadeDuration ||
+    if (fade.elapsed.elapsed * fade.speed >= fade.end - fade.start ||
         !fade.player.playing ||
         fade.player.processingState == ProcessingState.completed ||
         fade.player.position >= fade.end) {
@@ -272,6 +485,12 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
         ((fade.player.position - fade.start).inMicroseconds /
                 (fade.end - fade.start).inMicroseconds)
             .clamp(fade.progress, 1.0);
+    final step = ((fade.progress - .375) * 64).round().clamp(0, 16);
+    if (fade.cutBass && step > fade.bassStep) {
+      fade.bassStep = step;
+      unawaited(_applyDeckBass(fade.player, min(8, step) * 3.0));
+      if (step > 8) unawaited(_applyDeckBass(_player, (16 - step) * 3.0));
+    }
     final scale = _enableReplayGain
         ? fade.source.replayGain?.scale ?? 1.0
         : 1.0;
@@ -298,6 +517,8 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
     final candidate = _autoMixCandidate;
     if (candidate == null) return;
     _autoMixCandidate = null;
+    candidate.cancelAnalysis.complete();
+    _setMixSpectrum(false);
     _trackAutoMixCleanup(() async {
       try {
         try {
@@ -319,6 +540,14 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
     if (fade == null) return;
     _autoMixFade = null;
     fade.timer?.cancel();
+    if (fade.cutBass) unawaited(_applyDeckBass(_player, 0));
+    if (fade.rate != 1) {
+      unawaited(
+        _player.setSpeed(_playbackSpeed).catchError((Object error) {
+          _logSourceFailure('auto_mix.speed.restore.failed', error);
+        }),
+      );
+    }
     _trackAutoMixCleanup(() async {
       try {
         // Silence the old deck immediately, then let the visualizer finish

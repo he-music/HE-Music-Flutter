@@ -48,6 +48,10 @@ import 'audio_player_factory.dart';
 import 'audio_spectrum_frame.dart';
 import 'audio_spectrum_projector.dart';
 import 'audio_track.dart';
+import 'auto_mix_analysis.dart';
+import 'auto_mix_plan.dart';
+import 'auto_mix_profile.dart';
+import 'mpv_audio_platform.dart';
 import 'decrypting_audio_source.dart';
 import 'flac_replay_gain.dart';
 import 'song_audio_source.dart';
@@ -352,6 +356,9 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   final _playerSubscriptions = <StreamSubscription<Object?>>[];
   bool _enableAutoMix = false;
   double _playbackSpeed = 1;
+  final _autoMixVocals = <(LyricRequest, Duration, int, int), VocalMargins>{};
+  final _mixProfiles = MixProfileCache();
+  bool _mixSpectrumTarget = false;
   _AutoMixCandidate? _autoMixCandidate;
   _AutoMixFade? _autoMixFade;
   final _autoMixCleanup = <Future<void>>{};
@@ -1105,7 +1112,8 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   bool get _spectrumCaptureIsCurrent =>
-      _spectrumCaptureRunning == _spectrumCaptureTarget &&
+      _spectrumCaptureRunning ==
+          (_spectrumCaptureTarget || _mixSpectrumTarget) &&
       (!_spectrumCaptureRunning || identical(_spectrumCapturePlayer, _player));
 
   Future<void> _convergeSpectrumCapture() async {
@@ -1145,6 +1153,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       }
     } catch (error) {
       _spectrumCaptureTarget = false;
+      _mixSpectrumTarget = false;
       await _clearSpectrumCaptureResources();
       _logSpectrumFailure('spectrum.start.failed', error);
       rethrow;
@@ -1180,11 +1189,11 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     VisualizerFftCapture capture,
     int captureGeneration,
   ) {
-    if (_spectrumDisposed ||
-        !_spectrumCaptureTarget ||
-        captureGeneration != _sourceGeneration) {
+    if (_spectrumDisposed || captureGeneration != _sourceGeneration) {
       return;
     }
+    _autoMixCandidate?.beats.add(_currentPosition, capture);
+    if (!_spectrumCaptureTarget) return;
     _latestVisualizerFftCapture = capture;
     _latestVisualizerSourceGeneration = captureGeneration;
   }
@@ -3791,12 +3800,14 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> _loadLyricsForCurrentTrack({required bool force}) async {
     _lyricStoreSubscription ??= _lyricStore.changes.listen((key) {
+      _invalidateMixLyrics(key);
       final request = _currentLyricRequest;
       if (request != null && (key == null || key == lyricStorageKey(request))) {
         unawaited(_loadLyricsForCurrentTrack(force: true));
       }
     });
     _lyricOffsetSubscription ??= _lyricStore.offsetChanges.listen((change) {
+      _invalidateMixLyrics(change.key);
       if (change.key == null) {
         unawaited(_reloadCurrentLyricOffset());
         return;
@@ -4254,6 +4265,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     required String trackId,
     String? platform,
     String? localPath,
+    bool quiet = false,
   }) async {
     final override = _fetchLyricsOverride;
     if (override != null) {
@@ -4271,7 +4283,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       store: _lyricStore,
       downloadedMusicRepository: _downloadedMusicRepository,
       onWarning: (message) {
-        if (generation == _lyricGeneration) {
+        if (!quiet && generation == _lyricGeneration) {
           customEvent.add({'type': 'lyricWarning', 'message': message});
         }
       },
