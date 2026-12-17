@@ -12,8 +12,8 @@ import 'package:he_music_flutter/features/player/domain/entities/player_track.da
 import 'package:he_music_flutter/features/player/presentation/controllers/player_controller.dart';
 import 'package:he_music_flutter/features/player/presentation/providers/player_providers.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/theme/app_theme.dart';
@@ -31,6 +31,8 @@ import 'package:he_music_flutter/shared/providers/song_sort_providers.dart';
 import 'package:he_music_flutter/shared/widgets/song_list_item.dart';
 import 'package:he_music_flutter/shared/widgets/underline_tab.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/tooltip_finder.dart';
 
 void main() {
   _cupertinoMenuTests();
@@ -189,7 +191,7 @@ void main() {
       final globalPreference = container.read(songSortPreferenceProvider);
       await tester.pumpAndSettle();
       final sortButton = find.byKey(const Key('song-sort-button'));
-      expect(find.byTooltip('歌曲排序: 标题 · 升序'), findsOneWidget);
+      expect(findMaterialTooltip('歌曲排序: 标题 · 升序'), findsOneWidget);
       await tester.tap(sortButton);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('song-sort-sheet')), findsOneWidget);
@@ -221,7 +223,7 @@ void main() {
           ascending: false,
         ),
       );
-      expect(find.byTooltip('歌曲排序: 最近添加 · 降序'), findsOneWidget);
+      expect(findMaterialTooltip('歌曲排序: 最近添加 · 降序'), findsOneWidget);
       expect(container.read(songSortPreferenceProvider), globalPreference);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('local_sort_by'), 'created_at');

@@ -1,4 +1,4 @@
-# 使用 Flutter SDK 的 Material 与 Cupertino 界面风格
+# 使用 Flutter 官方 Material 与 Cupertino 界面风格
 
 **状态：已接受，取代 [ADR 0009](0009-use-liquid-glass-as-control-surface.md)。**
 
@@ -36,7 +36,8 @@
 - 短队列与歌单选择按内容撑高，长队列使用统一屏幕高度上限并保持懒加载，不逐项测量列表。即时生效面板提供明确关闭；有草稿的表单仅通过确认提交，关闭和取消不提交。
 - 即时反馈统一由 `AppMessageService` 在根 Overlay 使用 Toastification 呈现：移动端顶部居中，桌面端右上角，不随界面风格或窗口宽度切换组件。提示跟随应用明暗与皮肤配色，在辅助导航模式下保留可操作消息，动作仅执行一次；同文去重限于同一 Overlay 宿主。确认弹窗、页面错误态与播放手势 HUD 保留原有用途。
 - 桌面菜单继续采用定位菜单并在根 Navigator 呈现，锚点使用根 Overlay 坐标，避免嵌套 Navigator 或底部控件遮挡。
-- 删除第三方 shader 预热、质量监测、相关构建开关、设置项、vendored code 与专用 skill；官方 Cupertino 不需要新增 pub 包。
+- 删除第三方 shader 预热、质量监测、相关构建开关、设置项、vendored code 与专用 skill。
+- Flutter 3.50 弃用 SDK 内的两套设计库入口后，应用直接使用官方 `material_ui` 和 `cupertino_ui`，并通过新版 GoRouter 为两种风格提供共享导航。
 
 ## 验证边界
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:he_music_flutter/app/router/app_router.dart';
 import 'package:dio/dio.dart';

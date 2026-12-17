@@ -2,9 +2,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/skin/app_skin_bottom_sheet.dart';
 import '../../../../shared/constants/layout_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../shared/widgets/app_button.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../../../../shared/widgets/app_adaptive_controls.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../app/theme/app_ui_theme.dart';
@@ -14,6 +13,7 @@ import '../../../../app/config/app_config_state.dart';
 import '../../../../app/i18n/app_i18n.dart';
 import '../../domain/entities/update_release.dart';
 import '../../domain/services/update_download_resolver.dart';
+import 'release_notes_markdown.dart';
 
 Future<void> showUpdateAvailableReleaseSheet({
   required BuildContext context,
@@ -66,7 +66,7 @@ Future<void> showUpdateAvailableReleaseSheet({
                 ),
                 textAlign: TextAlign.center,
               );
-              final notes = MarkdownBody(
+              final notes = ReleaseNotesMarkdown(
                 data: releaseNotes,
                 onTapLink: (_, href, _) async {
                   final uri = href == null ? null : Uri.tryParse(href);
@@ -78,8 +78,6 @@ Future<void> showUpdateAvailableReleaseSheet({
                   }
                   await onOpenUrl(uri.toString());
                 },
-                // 更新日志来自远端，图片仅显示替代文本，避免隐式加载外部资源。
-                imageBuilder: (_, _, alt) => Text(alt ?? ''),
               );
               final content = Column(
                 mainAxisSize: MainAxisSize.min,

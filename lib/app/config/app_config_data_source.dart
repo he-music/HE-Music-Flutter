@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_player_appearance.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'app_ui_style.dart';
 import 'app_lyric_auxiliary_mode.dart';
 import 'app_player_wide_view.dart';

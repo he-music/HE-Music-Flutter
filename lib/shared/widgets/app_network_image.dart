@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 带统一加载和失败兜底的网络图片。
 class AppNetworkImage extends StatelessWidget {

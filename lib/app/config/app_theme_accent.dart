@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum AppThemeAccent {
   appleBlue('apple_blue', Color(0xFF007AFF), Color(0xFF0A84FF)),

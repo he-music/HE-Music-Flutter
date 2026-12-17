@@ -1,5 +1,5 @@
 import '../../../../shared/widgets/app_alert_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../shared/widgets/app_activity_indicator.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/app_dialog.dart';

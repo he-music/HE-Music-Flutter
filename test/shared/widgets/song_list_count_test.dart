@@ -1,10 +1,11 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/config/app_ui_style.dart';
 import 'package:he_music_flutter/app/theme/app_ui_theme.dart';
 import 'package:he_music_flutter/shared/widgets/song_list_count.dart';
+
+import '../../support/tooltip_finder.dart';
 
 void main() {
   testWidgets(
@@ -27,7 +28,10 @@ void main() {
       expect(find.textContaining('已加载'), findsNothing);
       expect(find.textContaining('正在加载'), findsNothing);
       expect(find.byIcon(Icons.expand_more_rounded), findsOneWidget);
-      expect(find.byTooltip('已加载 1000 首，共 2000 首歌曲，点击加载全部歌曲'), findsOneWidget);
+      expect(
+        findMaterialTooltip('已加载 1000 首，共 2000 首歌曲，点击加载全部歌曲'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('1000/2000 首'));
       expect(taps, 1);
     },
@@ -105,7 +109,7 @@ void main() {
     );
     expect(find.text('1000 首'), findsOneWidget);
     expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
-    expect(find.byTooltip('已加载 1000 首歌曲，加载失败，点击继续加载全部歌曲'), findsOneWidget);
+    expect(findMaterialTooltip('已加载 1000 首歌曲，加载失败，点击继续加载全部歌曲'), findsOneWidget);
     await tester.tap(find.text('1000 首'));
     expect(taps, 1);
   });

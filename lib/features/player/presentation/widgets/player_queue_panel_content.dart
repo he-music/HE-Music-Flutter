@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,7 +15,7 @@ import '../../domain/entities/player_track.dart';
 import '../providers/player_providers.dart';
 import 'player_queue_list.dart';
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import '../../../../app/theme/app_ui_theme.dart';
 import '../../../../shared/widgets/app_adaptive_controls.dart';
 import '../../../../shared/widgets/app_search_field.dart';

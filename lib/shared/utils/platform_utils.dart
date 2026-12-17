@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 是否应使用桌面端上下文菜单（而非底部弹出面板）
 ///

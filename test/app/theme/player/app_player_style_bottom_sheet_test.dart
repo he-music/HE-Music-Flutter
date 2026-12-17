@@ -1,8 +1,8 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:he_music_flutter/shared/widgets/app_slider.dart';
 import 'package:he_music_flutter/shared/widgets/app_button.dart';
 import 'package:he_music_flutter/app/theme/player/app_player_style_theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

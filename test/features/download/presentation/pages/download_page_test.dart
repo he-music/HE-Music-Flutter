@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:he_music_flutter/app/config/app_ui_style.dart';
 import 'package:he_music_flutter/app/theme/app_ui_theme.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/config/app_config_controller.dart';
@@ -99,11 +98,7 @@ void main() {
         child: const MaterialApp(
           locale: Locale('zh'),
           supportedLocales: <Locale>[Locale('zh'), Locale('en')],
-          localizationsDelegates: <LocalizationsDelegate<dynamic>>[
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: DownloadPage(initialTab: DownloadPageTab.tasks),
         ),
       ),
@@ -128,11 +123,7 @@ void main() {
         child: const MaterialApp(
           locale: Locale('zh'),
           supportedLocales: <Locale>[Locale('zh'), Locale('en')],
-          localizationsDelegates: <LocalizationsDelegate<dynamic>>[
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: DownloadPage(initialTab: DownloadPageTab.tasks),
         ),
       ),
@@ -368,11 +359,7 @@ Future<void> _pumpDownloadPage(
       child: MaterialApp(
         locale: const Locale('zh'),
         supportedLocales: const <Locale>[Locale('zh'), Locale('en')],
-        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: ThemeData(
           platform: platform,
           extensions: [AppUiTheme(style: uiStyle)],

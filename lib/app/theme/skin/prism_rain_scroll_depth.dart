@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Listens only to browsing surfaces that opt in, never to modal/player lists.
 class PrismRainScrollScene extends StatefulWidget {

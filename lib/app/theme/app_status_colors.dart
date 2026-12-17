@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Status text colors follow app brightness and participate in theme transitions.
 @immutable

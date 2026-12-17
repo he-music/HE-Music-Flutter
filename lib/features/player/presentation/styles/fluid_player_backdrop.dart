@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mesh_gradient/mesh_gradient.dart';
 
 import '../../../../app/config/app_player_appearance.dart';

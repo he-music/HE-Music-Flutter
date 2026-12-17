@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/config/app_config_controller.dart';
@@ -15,6 +15,8 @@ import 'package:he_music_flutter/shared/widgets/song_sort_button.dart';
 import 'package:he_music_flutter/app/config/app_ui_style.dart';
 import 'package:he_music_flutter/app/theme/app_ui_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/tooltip_finder.dart';
 
 void main() {
   setUpAll(() async {
@@ -44,7 +46,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.arrow_downward_rounded), findsOneWidget);
       expect(find.text('Title'), findsOneWidget);
-      expect(find.byTooltip('Sort songs: Title · Descending'), findsOneWidget);
+      expect(
+        findMaterialTooltip('Sort songs: Title · Descending'),
+        findsOneWidget,
+      );
       expect(
         find.bySemanticsLabel('Sort songs: Title · Descending'),
         findsOneWidget,
@@ -75,7 +80,7 @@ void main() {
       await tester.tap(find.byKey(const Key('song-sort-confirm')));
       await tester.pumpAndSettle();
       expect(changes, [const SongSortPreference(field: SongSortField.chapter)]);
-      expect(find.byTooltip('歌曲排序: 章节 · 升序'), findsOneWidget);
+      expect(findMaterialTooltip('歌曲排序: 章节 · 升序'), findsOneWidget);
       final prefs = await SharedPreferences.getInstance();
       expect(
         jsonDecode(prefs.getString(SongSortPreferenceController.storageKey)!),
@@ -399,7 +404,10 @@ void main() {
       ),
     ]);
     expect(container.read(songSortPreferenceProvider), global);
-    expect(find.byTooltip('Sort songs: Title · Ascending'), findsOneWidget);
+    expect(
+      findMaterialTooltip('Sort songs: Title · Ascending'),
+      findsOneWidget,
+    );
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(SongSortPreferenceController.storageKey), isNull);
   });

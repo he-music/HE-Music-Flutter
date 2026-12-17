@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/i18n/app_i18n.dart';
 import '../../domain/entities/sheet_music_info.dart';

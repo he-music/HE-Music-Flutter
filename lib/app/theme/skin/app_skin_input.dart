@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Optional scene hook. A skin chooses how to interpret a tap and how to draw
 /// its effect, whether with Flutter, Rive, or another scene-local renderer.

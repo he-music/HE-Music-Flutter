@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart' hide RefreshCallback;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' hide RefreshCallback;
+import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_ui_theme.dart';
 

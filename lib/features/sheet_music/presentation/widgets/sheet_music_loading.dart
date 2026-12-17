@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/skin/app_skin_surface.dart';
 import '../../../../shared/widgets/animated_skeleton.dart';

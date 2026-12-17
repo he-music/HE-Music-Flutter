@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../shared/widgets/app_activity_indicator.dart';
 import '../../../../shared/widgets/app_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../../../../shared/widgets/app_adaptive_controls.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -14,6 +13,7 @@ import '../../../../shared/widgets/scroll_to_top_overlay.dart';
 import '../../domain/entities/update_release.dart';
 import '../../domain/entities/update_version.dart';
 import '../providers/update_providers.dart';
+import '../widgets/release_notes_markdown.dart';
 
 class ReleaseHistoryPage extends ConsumerStatefulWidget {
   const ReleaseHistoryPage({super.key, this.latestVersion});
@@ -335,11 +335,10 @@ class _ReleaseHistoryPageState extends ConsumerState<ReleaseHistoryPage> {
   }
 
   Widget _details(UpdateRelease release) {
-    return MarkdownBody(
+    return ReleaseNotesMarkdown(
       data: release.releaseNotes.isEmpty
           ? _t('settings.about.release_notes.empty')
           : release.releaseNotes,
-      imageBuilder: (_, _, alt) => Text(alt ?? ''),
       onTapLink: (_, href, _) async {
         final uri = href == null ? null : Uri.tryParse(href);
         if (uri == null ||

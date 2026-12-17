@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Keeps the displayed artwork until its replacement is decoded. Late loads from
 /// skipped tracks never replace the current request.

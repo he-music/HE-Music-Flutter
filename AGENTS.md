@@ -22,7 +22,7 @@
 
 ## Material 与 Cupertino 界面风格
 
-- 应用仅维护 Flutter SDK 的 Material 与 Cupertino 两种界面风格，不引入第三方液态玻璃渲染库。
+- 应用通过 Flutter 官方 `material_ui` 和 `cupertino_ui` 维护 Material 与 Cupertino 两种界面风格，不引入第三方液态玻璃渲染库。
 - `AppUiStyle` 是用户明确选择的设计语言，独立于皮肤、主题色、深浅色、系统平台和皮肤动画。不得通过伪造 `ThemeData.platform` 实现风格切换。
 - 优先在共享组件中适配两种风格，共用业务页面、GoRouter 和 Riverpod 状态。切换风格不得重新挂载 Navigator 或丢失播放、输入和浏览状态。
 - Cupertino 的普通顶部标题栏跟随实际页面背景：透明壁纸页面使用透明标题栏并关闭背景模糊，经典或实色页面保留正常底色。壁纸皮肤下，MiniPlayer 和底部导航使用带底色的半透明磨砂表面，纯色皮肤保持不透明；弹窗面板保持稳定的不透明底色。复杂底部面板保留 PopupRoute 语义、键盘避让及返回值；不得直接全量换为 PageRoute 类型的 Cupertino Sheet。

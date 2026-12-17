@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/config/app_config_state.dart';
 import '../../../../app/config/app_lyric_highlight_color.dart';

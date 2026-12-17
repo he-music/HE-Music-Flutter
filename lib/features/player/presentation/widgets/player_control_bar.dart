@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../shared/widgets/app_activity_indicator.dart';
 
 import '../../../../app/theme/player/app_player_scene_palette.dart';

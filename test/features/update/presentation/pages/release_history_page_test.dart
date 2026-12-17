@@ -1,5 +1,5 @@
 import 'package:he_music_flutter/shared/widgets/app_adaptive_controls.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/features/update/domain/entities/update_current_app_info.dart';

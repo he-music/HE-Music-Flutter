@@ -1,6 +1,6 @@
 import 'package:flutter/gestures.dart';
 import '../shared/widgets/app_scrollbar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'config/app_ui_style.dart';

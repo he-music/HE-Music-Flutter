@@ -1,6 +1,6 @@
 import '../../../../shared/widgets/app_alert_dialog.dart';
 import '../../../../shared/widgets/app_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../shared/widgets/app_adaptive_controls.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

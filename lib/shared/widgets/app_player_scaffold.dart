@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Fixed playback chrome overlays the body in both design languages.
 class AppPlayerScaffold extends StatelessWidget {

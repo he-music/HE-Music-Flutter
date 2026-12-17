@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app/bootstrap.dart';
 import 'features/lyrics_overlay/presentation/overlay_lyrics_window.dart';

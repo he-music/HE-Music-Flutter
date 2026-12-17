@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../config/app_theme_accent.dart';
 import '../skin/app_skin_models.dart';
