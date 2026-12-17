@@ -1524,7 +1524,10 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     if (Platform.isAndroid) {
       // just_audio normally requests media focus on every play. Keep its
       // interruption handling enabled, but skip the request while mixing.
-      _player.handleAudioSessionActivation = !enabled;
+      final activateSession = !enabled;
+      _player.handleAudioSessionActivation = activateSession;
+      _autoMixCandidate?.player.handleAudioSessionActivation = activateSession;
+      _autoMixFade?.player.handleAudioSessionActivation = activateSession;
       if (enabled) {
         _mixingBecomingNoisySubscription = const EventChannel(
           'com.hemusic/playback_becoming_noisy',

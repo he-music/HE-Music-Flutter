@@ -13,8 +13,8 @@ import '../../domain/entities/home_page_state.dart';
 import '../providers/home_page_providers.dart';
 
 class HomePageController extends Notifier<HomePageState> {
-  InFlightRequestCache<String, HomePageResult> _requests =
-      InFlightRequestCache<String, HomePageResult>();
+  InFlightRequestCache<(HomePageKind, String, int, String?), HomePageResult>
+  _requests = InFlightRequestCache();
   final Map<HomePageKind, int> _requestVersions = <HomePageKind, int>{
     HomePageKind.recommend: 0,
     HomePageKind.discover: 0,
@@ -36,7 +36,7 @@ class HomePageController extends Notifier<HomePageState> {
     _generation++;
     _initialized = false;
     _initializing = null;
-    _requests = InFlightRequestCache<String, HomePageResult>();
+    _requests = InFlightRequestCache();
     for (final page in HomePageKind.values) {
       _platformContents[page]?.clear();
       _nextRequestVersion(page);
@@ -379,7 +379,7 @@ class HomePageController extends Notifier<HomePageState> {
     int pageIndex, {
     String? lastId,
   }) {
-    final key = '${page.name}|$platformId|$pageIndex';
+    final key = (page, platformId, pageIndex, lastId);
     return _requests.run(key, () {
       if (page == HomePageKind.recommend) {
         return _apiClient.fetchRecommendPage(

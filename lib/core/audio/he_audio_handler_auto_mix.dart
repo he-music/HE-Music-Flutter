@@ -137,8 +137,10 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
     }
     final remaining = _duration! - position;
     if (candidate == null) {
+      final player = _createAutoMixPlayer()
+        ..handleAudioSessionActivation = _player.handleAudioSessionActivation;
       final next = _AutoMixCandidate(
-        player: _createAutoMixPlayer(),
+        player: player,
         index: index,
         track: _tracks[index],
         generation: _sourceGeneration,
