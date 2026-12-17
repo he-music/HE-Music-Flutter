@@ -68,7 +68,7 @@ dependencies:
   media_kit: ^1.2.6
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
-  saver_gallery: ^4.1.2
+  saver_gallery: ^5.1.0
   go_captcha_flutter: ^0.0.1
   screen_brightness: ^2.1.11
   local_audio_scan: ^2.0.0

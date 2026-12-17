@@ -62,7 +62,9 @@ class LyricCardExporter {
     final result = await SaverGallery.saveImage(
       bytes,
       fileName: fileName,
-      androidRelativePath: 'Pictures/HE Music',
+      albumPath: defaultTargetPlatform == TargetPlatform.android
+          ? 'HE Music'
+          : null,
       skipIfExists: false,
     );
     if (!result.isSuccess) throw StateError('Unable to save the lyric card');

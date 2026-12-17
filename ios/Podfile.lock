@@ -4,14 +4,11 @@ PODS:
     - Flutter
   - media_kit_video (0.0.1):
     - Flutter
-  - saver_gallery (0.0.1):
-    - Flutter
 
 DEPENDENCIES:
   - Flutter (from `Flutter`)
   - media_kit_libs_ios_video (from `.symlinks/plugins/media_kit_libs_ios_video/ios`)
   - media_kit_video (from `.symlinks/plugins/media_kit_video/ios`)
-  - saver_gallery (from `.symlinks/plugins/saver_gallery/ios`)
 
 EXTERNAL SOURCES:
   Flutter:
@@ -20,14 +17,11 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/media_kit_libs_ios_video/ios"
   media_kit_video:
     :path: ".symlinks/plugins/media_kit_video/ios"
-  saver_gallery:
-    :path: ".symlinks/plugins/saver_gallery/ios"
 
 SPEC CHECKSUMS:
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
   media_kit_libs_ios_video: 5a18affdb97d1f5d466dc79988b13eff6c5e2854
   media_kit_video: 1746e198cb697d1ffb734b1d05ec429d1fcd1474
-  saver_gallery: c5ace923bbca25bcb925ad9be8847f9dfdd2f36b
 
 PODFILE CHECKSUM: b9084303aa722e7fcc0f045f84f2ce694390ea29
 

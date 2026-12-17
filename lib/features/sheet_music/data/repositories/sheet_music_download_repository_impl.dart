@@ -130,7 +130,9 @@ class _GalleryDestination extends SheetMusicDownloadDestination {
       final result = await SaverGallery.saveFile(
         filePath: file.path,
         fileName: fileName,
-        androidRelativePath: 'Pictures/HE Music/sheet_music',
+        albumPath: defaultTargetPlatform == TargetPlatform.android
+            ? 'HE Music/sheet_music'
+            : null,
         skipIfExists: false,
       );
       if (!result.isSuccess) {

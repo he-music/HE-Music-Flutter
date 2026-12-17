@@ -91,6 +91,7 @@ void main() {
         final path = args['filePath'] as String;
         savedPaths.add(path);
         expect(await File(path).readAsBytes(), png);
+        expect(args['albumPath'], isNull);
         expect(args['skipIfExists'], false);
         return {'isSuccess': true};
       });

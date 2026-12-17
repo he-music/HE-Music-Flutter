@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../widgets/app_activity_indicator.dart';
@@ -188,7 +189,7 @@ Future<bool> _saveCoverToGallery({
       Uint8List.fromList(bytes),
       quality: 100,
       fileName: _buildCoverFileName(title),
-      androidRelativePath: 'Pictures/HE Music/covers',
+      albumPath: Platform.isAndroid ? 'HE Music/covers' : null,
       skipIfExists: false,
     );
     return result.isSuccess;
@@ -204,8 +205,8 @@ Future<bool> _requestGalleryPermission() async {
   }
 
   if (Platform.isAndroid) {
-    await Permission.storage.request();
-    return true;
+    final sdk = (await DeviceInfoPlugin().androidInfo).version.sdkInt;
+    return sdk >= 29 || (await Permission.storage.request()).isGranted;
   }
 
   return false;
