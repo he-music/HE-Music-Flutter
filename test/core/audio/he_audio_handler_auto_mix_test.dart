@@ -62,6 +62,32 @@ void main() {
     return platform.current;
   }
 
+  test('the preloaded auto mix deck inherits audio session policy', () async {
+    final first = AudioPlayer(
+      handleAudioSessionActivation: false,
+      handleInterruptions: false,
+    );
+    final incoming = Completer<AudioPlayer>();
+    handler = HeAudioHandler(
+      player: first,
+      createAutoMixPlayer: () {
+        final next = AudioPlayer(handleInterruptions: false);
+        incoming.complete(next);
+        return next;
+      },
+      initialConfig: AppConfigState.initial.copyWith(enableAutoMix: true),
+    );
+    addTearDown(handler.disposeHandler);
+    await handler.setQueueData(_tracks);
+    await handler.play();
+
+    final outgoing = platform.current;
+    outgoing.events.add(outgoing.event(position: const Duration(seconds: 155)));
+    final next = await incoming.future.timeout(const Duration(seconds: 3));
+    expect(next.handleAudioSessionActivation, isFalse);
+    expect(handler.mediaItem.value?.id, _tracks.first.id);
+  });
+
   test('a failed silent start leaves the first track audible', () async {
     final outgoing = await playQueue(failIncoming: true);
     outgoing.events.add(outgoing.event(position: const Duration(seconds: 178)));

@@ -334,8 +334,34 @@ void main() {
     final state = container.read(homePageControllerProvider).recommend;
     expect(state.sections.map((section) => section.title), <String>['fresh']);
     expect(state.loadingMore, isFalse);
-    expect(state.hasMore, isFalse);
+    expect(state.hasMore, isTrue);
   });
+
+  test('刷新后的加载更多不复用旧游标的同页请求', () async {
+    final api = _RefreshDuringLoadMoreApiClient();
+    final container = _container(
+      api: api,
+      platforms: <OnlinePlatform>[_platform('qq', recommend: true)],
+    );
+    addTearDown(container.dispose);
+    await container.read(onlinePlatformsProvider.future);
+    final controller = container.read(homePageControllerProvider.notifier);
+
+    await controller.initialize();
+    final oldLoadMore = controller.loadMore();
+    await api.pageTwoStarted.future;
+    await controller.refresh();
+    final freshLoadMore = controller.loadMore();
+    api.pageTwo.complete(_result('stale-page-two'));
+    await Future.wait([oldLoadMore, freshLoadMore]);
+
+    final state = container.read(homePageControllerProvider).recommend;
+    expect(state.sections.map((section) => section.title), <String>[
+      'fresh',
+      'fresh-page-two',
+    ]);
+  });
+
   test('加载更多沿 last_id 游标翻页并按 has_more 停止', () async {
     final api = _CursorHomePageApiClient();
     final container = _container(
@@ -560,15 +586,16 @@ class _RefreshDuringLoadMoreApiClient extends HomePageApiClient {
     required String platformId,
     required int pageIndex,
     String? lastId,
-  }) {
+  }) async {
     if (pageIndex == 2) {
+      if (lastId == 'fresh-cursor') return _result('fresh-page-two');
       pageTwoStarted.complete();
       return pageTwo.future;
     }
     pageOneCalls += 1;
-    return Future<HomePageResult>.value(
-      pageOneCalls == 1 ? _result('old', hasMore: true) : _result('fresh'),
-    );
+    return pageOneCalls == 1
+        ? _result('old', hasMore: true, lastId: 'old-cursor')
+        : _result('fresh', hasMore: true, lastId: 'fresh-cursor');
   }
 
   @override
