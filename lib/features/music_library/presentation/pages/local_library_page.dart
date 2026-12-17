@@ -11,7 +11,8 @@ import '../../../../shared/widgets/app_dialog.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:cupertino_ui/cupertino_ui.dart' show kMinInteractiveDimensionCupertino;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show kMinInteractiveDimensionCupertino;
 import '../../../../shared/widgets/app_text_field.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
