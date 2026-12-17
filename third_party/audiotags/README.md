@@ -119,9 +119,9 @@ Command summary:
 - `make build-android`
   Rebuilds `android/src/main/jniLibs/*/libaudiotags.so` from the current Rust sources.
 - `make build-macos`
-  Rebuilds `macos/Libs/libaudiotags.a` as a universal macOS static library.
+  Rebuilds the universal static library in `macos/audiotags/Frameworks/audiotags.xcframework`.
 - `make build-ios`
-  Rebuilds `ios/Frameworks/audiotags.xcframework` from the current Rust sources.
+  Rebuilds `ios/audiotags/Frameworks/audiotags.xcframework` from the current Rust sources.
 - `make build-linux`
   Rebuilds the checked-in Linux prebuilt library `linux/libaudiotags.so` on a Linux host.
 - `make build-windows`
@@ -130,6 +130,10 @@ Command summary:
   Cross-compiles the Windows x64 MSVC DLL in a Podman container and checks its PE format, FRB exports, and binding hash before publishing the artifacts.
 - `make regen`
   Runs codegen and then rebuilds Android, macOS, and iOS checked-in artifacts.
+
+The iOS and macOS Swift packages and podspecs use the same checked-in native libraries.
+When upgrading Flutter Rust Bridge, update `AudiotagsLinker.c` in both packages
+to retain the native symbols Dart resolves at runtime.
 
 ### Prerequisites
 
@@ -166,7 +170,7 @@ make build-android ANDROID_SDK_DIR=/path/to/sdk ANDROID_NDK_VERSION=28.2.1367635
 iOS rebuild notes:
 
 - `make build-ios` must run on macOS.
-- It produces `ios/Frameworks/audiotags.xcframework`.
+- It produces `ios/audiotags/Frameworks/audiotags.xcframework`.
 
 Linux and Windows notes:
 

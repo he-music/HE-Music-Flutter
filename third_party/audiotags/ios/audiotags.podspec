@@ -1,6 +1,6 @@
-framework_path = File.join(__dir__, 'Frameworks', 'audiotags.xcframework')
-unless File.exist?(framework_path)
-  raise "Missing vendored audiotags iOS framework at #{framework_path}. Commit the prebuilt xcframework before building."
+framework_path = 'audiotags/Frameworks/audiotags.xcframework'
+unless File.directory?(File.join(__dir__, framework_path))
+  raise "Missing vendored audiotags iOS framework at #{File.join(__dir__, framework_path)}. Commit the prebuilt xcframework before building."
 end
 
 Pod::Spec.new do |s|
@@ -14,10 +14,10 @@ A new Flutter plugin project.
   s.license          = { :file => '../LICENSE' }
   s.author           = { 'Your Company' => 'email@example.com' }
   s.source           = { :path => '.' }
-  s.source_files = 'Classes/**/*'
+  s.source_files = 'Classes/**/*', 'audiotags/Sources/audiotags/*.swift', 'audiotags/Sources/AudiotagsLinker/**/*.{c,h}'
   s.dependency 'Flutter'
   s.platform = :ios, '9.0'
-  s.vendored_frameworks = 'Frameworks/**/*.xcframework'
+  s.vendored_frameworks = framework_path
   s.static_framework = true
 
   # Flutter.framework does not contain a i386 slice.

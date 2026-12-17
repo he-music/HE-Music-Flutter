@@ -1,6 +1,4 @@
 PODS:
-  - audiotags (1.4.5):
-    - Flutter
   - Flutter (1.0.0)
   - media_kit_libs_ios_video (1.0.4):
     - Flutter
@@ -10,15 +8,12 @@ PODS:
     - Flutter
 
 DEPENDENCIES:
-  - audiotags (from `.symlinks/plugins/audiotags/ios`)
   - Flutter (from `Flutter`)
   - media_kit_libs_ios_video (from `.symlinks/plugins/media_kit_libs_ios_video/ios`)
   - media_kit_video (from `.symlinks/plugins/media_kit_video/ios`)
   - saver_gallery (from `.symlinks/plugins/saver_gallery/ios`)
 
 EXTERNAL SOURCES:
-  audiotags:
-    :path: ".symlinks/plugins/audiotags/ios"
   Flutter:
     :path: Flutter
   media_kit_libs_ios_video:
@@ -29,7 +24,6 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/saver_gallery/ios"
 
 SPEC CHECKSUMS:
-  audiotags: 6e4c3a79c4a7f9d7c9300b5dd3258921f7c9e5f7
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
   media_kit_libs_ios_video: 5a18affdb97d1f5d466dc79988b13eff6c5e2854
   media_kit_video: 1746e198cb697d1ffb734b1d05ec429d1fcd1474

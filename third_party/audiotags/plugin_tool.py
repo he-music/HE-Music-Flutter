@@ -122,11 +122,9 @@ def build(targets: list[str]):
             assert result == 0
             os.system(f'lipo "./rust/target/aarch64-apple-darwin/release/lib{package_name}.a" "./rust/target/x86_64-apple-darwin/release/lib{package_name}.a" -output "lib{package_name}.a" -create')
 
-            if os.path.exists(f"./macos/Libs/lib{package_name}.a"):
-                os.remove(f"./macos/Libs/lib{package_name}.a")
-
-            os.makedirs("./macos/Libs", exist_ok=True)
-            shutil.move(f"./lib{package_name}.a", "./macos/Libs")
+            macos_slice = f"./macos/{package_name}/Frameworks/{package_name}.xcframework/macos-arm64_x86_64"
+            os.makedirs(macos_slice, exist_ok=True)
+            os.replace(f"./lib{package_name}.a", f"{macos_slice}/lib{package_name}.a")
 
         if "ios" in targets:
             # Build for iOS
@@ -145,11 +143,13 @@ def build(targets: list[str]):
             os.system(f"xcodebuild -create-xcframework -library ./rust/target/aarch64-apple-ios/release/lib{package_name}.a -library ./lib{package_name}.a -output {package_name}.xcframework")
             os.remove(f"./lib{package_name}.a")
 
-            if os.path.exists(f"./ios/Frameworks/{package_name}.xcframework"):
-                shutil.rmtree(f"./ios/Frameworks/{package_name}.xcframework")
+            ios_frameworks = f"./ios/{package_name}/Frameworks"
+            ios_xcframework = f"{ios_frameworks}/{package_name}.xcframework"
+            if os.path.exists(ios_xcframework):
+                shutil.rmtree(ios_xcframework)
 
-            os.makedirs("./ios/Frameworks", exist_ok=True)
-            shutil.move(f"./{package_name}.xcframework", "./ios/Frameworks")
+            os.makedirs(ios_frameworks, exist_ok=True)
+            shutil.move(f"./{package_name}.xcframework", ios_xcframework)
 
 
 def bump_version(version: str):

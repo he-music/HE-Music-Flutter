@@ -1,8 +1,14 @@
 import Cocoa
 import FlutterMacOS
 
+#if SWIFT_PACKAGE
+import AudiotagsLinker
+#endif
 public class AudiotagsPlugin: NSObject, FlutterPlugin {
   public static func register(with registrar: FlutterPluginRegistrar) {
+    #if SWIFT_PACKAGE
+    audiotags_link_rust()
+    #endif
     let channel = FlutterMethodChannel(name: "audiotags", binaryMessenger: registrar.messenger)
     let instance = AudiotagsPlugin()
     registrar.addMethodCallDelegate(instance, channel: channel)

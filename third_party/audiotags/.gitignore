@@ -36,11 +36,8 @@ example/windows/flutter/ephemeral/
 # Keep checked-in prebuilt artifacts that main app consumes
 !android/src/main/jniLibs/
 !android/src/main/jniLibs/**
-!ios/Frameworks/
-!ios/Frameworks/audiotags.xcframework/
-!ios/Frameworks/audiotags.xcframework/**
-!macos/Libs/
-!macos/Libs/libaudiotags.a
+!ios/audiotags/Frameworks/audiotags.xcframework/**
+!macos/audiotags/Frameworks/audiotags.xcframework/**
 !linux/
 !linux/libaudiotags.so
 !windows/
