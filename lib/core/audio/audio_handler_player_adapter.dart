@@ -15,6 +15,9 @@ class AudioHandlerPlayerAdapter
   final HeAudioHandler _handler;
   SongListPagination? get queuePagination => _handler.songListPagination;
 
+  Future<void> showRestoredPausedNotification() =>
+      _handler.showRestoredPausedNotification();
+
   Stream<({String id, String? platform})?> get locallyDecryptingTrackStream =>
       _handler.locallyDecryptingTrackStream;
 

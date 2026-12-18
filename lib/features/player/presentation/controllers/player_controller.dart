@@ -216,6 +216,9 @@ class PlayerController extends Notifier<PlayerPlaybackState>
           autoplay: false,
           restoreProgress: true,
         );
+        if (_audioPlayer case final AudioHandlerPlayerAdapter adapter) {
+          unawaited(adapter.showRestoredPausedNotification());
+        }
       }
       _initialized = true;
     } finally {

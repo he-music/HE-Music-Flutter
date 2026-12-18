@@ -11,6 +11,7 @@ include: package:flutter_lints/flutter.yaml
 
 analyzer:
   exclude:
+    - third_party/audio_service/**
     - third_party/flutter_lyric/**
     - third_party/audiotags/**
     - third_party/just_audio/**

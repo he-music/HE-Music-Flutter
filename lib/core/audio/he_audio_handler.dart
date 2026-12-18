@@ -3611,6 +3611,39 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     developer.log(message, name: 'HeAudioHandler');
   }
 
+  /// Publishes the media card after restoring a queue without starting playback.
+  Future<void> showRestoredPausedNotification() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    final item = mediaItem.value;
+    final state = playbackState.value;
+    final canRestore = switch (state.processingState) {
+      AudioProcessingState.ready || AudioProcessingState.buffering => true,
+      _ => false,
+    };
+    // Seeking to the saved position can still be buffering. Android waits
+    // for the matching ready state before it posts the notification.
+    if (item == null || state.playing || !canRestore) {
+      return;
+    }
+    try {
+      // App extension in third_party/audio_service, using its handler channel.
+      await const MethodChannel(
+        'com.ryanheise.audio_service.handler.methods',
+      ).invokeMethod<void>('showRestoredPausedNotification', <String, Object>{
+        'mediaId': item.id,
+      });
+    } on MissingPluginException {
+      // Some test or embedding environments do not register audio_service.
+    } on PlatformException catch (error, stack) {
+      developer.log(
+        'Unable to publish restored media notification',
+        name: 'HeAudioHandler',
+        error: error,
+        stackTrace: stack,
+      );
+    }
+  }
+
   static const mediaItemPlatformExtra = 'he_music.platform';
   static const _localDecryptionExtra = 'he_music.localDecryption';
 
