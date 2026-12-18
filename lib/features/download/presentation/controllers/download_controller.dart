@@ -41,6 +41,8 @@ class DownloadController extends Notifier<DownloadState> {
   bool _disposed = false;
   final Map<String, DateTime> _lastProgressWrite = {};
   Future<void>? _restoringTasks;
+  final Set<String> _startingTasks = {};
+  final Map<String, Future<bool>> _nativeStarts = {};
   final Set<String> _processingTasks = {};
   final Map<String, Completer<void>> _processingCompletions = {};
 
@@ -126,9 +128,18 @@ class DownloadController extends Notifier<DownloadState> {
       );
       return;
     }
-    await ref.read(downloadRepositoryProvider).pauseTask(task.id);
+    final nativeStart = _nativeStarts[taskId];
+    if (!_startingTasks.contains(taskId) || nativeStart != null) {
+      if (nativeStart != null) await nativeStart;
+      if (_disposed) return;
+      final found = await ref
+          .read(downloadRepositoryProvider)
+          .pauseTask(taskId);
+      // On Android the request returns before the transfer actually stops.
+      if (found) return;
+    }
     await _updateTask(
-      task.id,
+      taskId,
       (old) => old.copyWith(status: DownloadTaskStatus.paused),
     );
     await _dispatchQueuedTasks();
@@ -136,19 +147,21 @@ class DownloadController extends Notifier<DownloadState> {
 
   Future<void> resume(String taskId) async {
     final task = _findTask(taskId);
-    if (task == null) {
+    if (task == null || task.status != DownloadTaskStatus.paused) {
       return;
     }
     if (task.processingStage != DownloadProcessingStage.transfer) {
       await retry(task.id);
       return;
     }
-    await ref.read(downloadRepositoryProvider).resumeTask(task.id);
     await _updateTask(
       task.id,
-      (old) =>
-          old.copyWith(status: DownloadTaskStatus.preparing, clearError: true),
+      (old) => old.copyWith(
+        status: DownloadTaskStatus.queuedForResume,
+        clearError: true,
+      ),
     );
+    await _dispatchQueuedTasks();
   }
 
   Future<void> redownload(String taskId) async {
@@ -338,55 +351,64 @@ class DownloadController extends Notifier<DownloadState> {
   }
 
   Future<void> _dispatchQueuedTasks() async {
-    if (_disposed) {
-      return;
-    }
-    final runningCount = state.runningTasks.length;
-    final capacity = state.maxConcurrent - runningCount;
-    if (capacity <= 0) {
-      return;
-    }
-    final queued = state.waitingTasks
-        .where((task) => !_processingTasks.contains(task.id))
-        .take(capacity)
-        .toList(growable: false);
-    for (final task in queued) {
-      await _startTask(task);
+    while (!_disposed && state.canStartNewTask) {
+      final task = state.waitingTasks.where((task) {
+        return !_startingTasks.contains(task.id) &&
+            !_processingTasks.contains(task.id);
+      }).firstOrNull;
+      if (task == null) return;
+      // A paused preparation can still be unwinding. Do not start a second
+      // attempt for that task until the first one has exited.
+      _startingTasks.add(task.id);
+      try {
+        await _startTask(task);
+      } finally {
+        _nativeStarts.remove(task.id);
+        _startingTasks.remove(task.id);
+      }
     }
   }
 
   Future<void> _startTask(DownloadTask task) async {
-    if (_disposed) {
-      return;
-    }
-    final current = _findTask(task.id);
-    if (current == null || current.status != DownloadTaskStatus.queued) {
-      return;
-    }
+    final resuming = task.status == DownloadTaskStatus.queuedForResume;
+    bool isPreparing() =>
+        !_disposed &&
+        _findTask(task.id)?.status == DownloadTaskStatus.preparing;
+
     await _updateTask(
       task.id,
       (old) => old.copyWith(
         status: DownloadTaskStatus.preparing,
-        progress: 0,
+        progress: resuming ? old.progress : 0,
+        downloadedBytes: resuming ? old.downloadedBytes : 0,
         clearError: true,
       ),
     );
-    final repository = ref.read(downloadRepositoryProvider);
-    final currentTask = _findTask(task.id);
-    if (currentTask == null) {
-      return;
-    }
-    if (currentTask.processingStage != DownloadProcessingStage.transfer) {
+    if (!isPreparing()) return;
+    if (task.processingStage != DownloadProcessingStage.transfer) {
       await _finalizeTask(task.id);
       return;
     }
+    final repository = ref.read(downloadRepositoryProvider);
     try {
-      final resolvedSource = await _resolveDownloadSource(currentTask);
+      if (resuming) {
+        final resume = _nativeStarts[task.id] = repository.resumeTask(task.id);
+        if (await resume || !isPreparing()) return;
+        _nativeStarts.remove(task.id);
+        // A paused preparation may never have reached the native runner.
+        await _updateTask(
+          task.id,
+          (old) => old.copyWith(progress: 0, downloadedBytes: 0),
+        );
+        if (!isPreparing()) return;
+      }
+      final resolvedSource = await _resolveDownloadSource(task);
       var savePath = await repository.resolveSavePath(
-        title: currentTask.title,
-        artist: currentTask.artist,
+        title: task.title,
+        artist: task.artist,
         fileExtension: resolvedSource.fileExtension,
       );
+      if (!isPreparing()) return;
       if (state.tasks.any(
         (other) => other.id != task.id && other.filePath == savePath,
       )) {
@@ -412,7 +434,7 @@ class DownloadController extends Notifier<DownloadState> {
           decryptedFilePath: decryptedPath,
         ),
       );
-      if (_findTask(task.id)?.status != DownloadTaskStatus.preparing) return;
+      if (!isPreparing()) return;
       final userAgent = encrypted
           ? AudioTransformParameters.parse(
               resolvedSource.audioParams!,
@@ -429,8 +451,9 @@ class DownloadController extends Notifier<DownloadState> {
               : userAgent,
         },
       );
-      final enqueued = await repository.enqueueTask(request);
-      if (!enqueued) {
+      final enqueue = _nativeStarts[task.id] = repository.enqueueTask(request);
+      final enqueued = await enqueue;
+      if (!enqueued && isPreparing()) {
         await _updateTask(
           task.id,
           (old) => old.copyWith(
@@ -441,6 +464,7 @@ class DownloadController extends Notifier<DownloadState> {
         return;
       }
     } catch (_) {
+      if (!isPreparing()) return;
       await _updateTask(
         task.id,
         (old) => old.copyWith(
@@ -518,11 +542,7 @@ class DownloadController extends Notifier<DownloadState> {
       case DownloadRunnerStatus.enqueued:
         await _updateTask(
           task.id,
-          (old) => old.copyWith(
-            status: DownloadTaskStatus.preparing,
-            progress: 0,
-            downloadedBytes: 0,
-          ),
+          (old) => old.copyWith(status: DownloadTaskStatus.preparing),
         );
       case DownloadRunnerStatus.running:
         await _updateTask(
@@ -1035,7 +1055,7 @@ class DownloadController extends Notifier<DownloadState> {
   DownloadState _withProcessing(List<DownloadTask> tasks) {
     final hasPending = tasks.any(
       (task) =>
-          task.status == DownloadTaskStatus.queued ||
+          task.isWaiting ||
           task.status == DownloadTaskStatus.preparing ||
           task.status == DownloadTaskStatus.downloading,
     );

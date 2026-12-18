@@ -13,9 +13,8 @@ class DownloadState {
   final bool isProcessing;
   final int taskListRevision;
 
-  List<DownloadTask> get waitingTasks => tasks
-      .where((task) => task.status == DownloadTaskStatus.queued)
-      .toList(growable: false);
+  List<DownloadTask> get waitingTasks =>
+      tasks.where((task) => task.isWaiting).toList(growable: false);
 
   List<DownloadTask> get runningTasks => tasks
       .where(

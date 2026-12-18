@@ -27,6 +27,7 @@ import 'package:he_music_flutter/features/player/presentation/controllers/player
 import 'package:he_music_flutter/features/player/presentation/providers/player_providers.dart';
 import 'package:he_music_flutter/features/my/domain/entities/favorite_song_status_state.dart';
 import 'package:he_music_flutter/features/my/presentation/providers/favorite_song_status_providers.dart';
+import 'package:he_music_flutter/features/video/data/providers/video_detail_providers.dart';
 import 'package:he_music_flutter/features/video/domain/entities/video_detail_content.dart';
 import 'package:he_music_flutter/features/video/domain/entities/video_detail_link.dart';
 import 'package:he_music_flutter/features/video/domain/entities/video_detail_request.dart';
@@ -36,7 +37,6 @@ import 'package:he_music_flutter/features/video/domain/repositories/video_detail
 import 'package:he_music_flutter/features/video/presentation/controllers/video_feed_controller.dart';
 import 'package:he_music_flutter/features/video/presentation/pages/video_detail_page.dart';
 import 'package:he_music_flutter/features/video/presentation/widgets/video_fullscreen_controls.dart';
-import 'package:he_music_flutter/features/video/presentation/providers/video_detail_providers.dart';
 import 'package:he_music_flutter/features/video/presentation/providers/video_feed_providers.dart';
 import 'package:he_music_flutter/features/video/presentation/providers/video_plaza_providers.dart';
 import 'package:he_music_flutter/shared/models/he_music_models.dart';

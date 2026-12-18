@@ -450,6 +450,7 @@ class _DownloadTaskRow extends ConsumerWidget {
     final localeCode = Localizations.localeOf(context).languageCode;
     switch (task.status) {
       case DownloadTaskStatus.queued:
+      case DownloadTaskStatus.queuedForResume:
         return AppI18n.tByLocaleCode(localeCode, 'download.status.queued');
       case DownloadTaskStatus.preparing:
         return AppI18n.tByLocaleCode(localeCode, 'download.status.preparing');
@@ -479,6 +480,7 @@ class _DownloadTaskRow extends ConsumerWidget {
       case DownloadTaskStatus.completed:
         return statusColors.success;
       case DownloadTaskStatus.queued:
+      case DownloadTaskStatus.queuedForResume:
       case DownloadTaskStatus.paused:
         return colorScheme.onSurfaceVariant;
       case DownloadTaskStatus.preparing:

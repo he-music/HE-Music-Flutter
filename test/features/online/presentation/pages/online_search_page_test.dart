@@ -1022,6 +1022,50 @@ void main() {
       expect(find.byType(OnlineSearchResultPage), findsNothing);
     },
   );
+
+  testWidgets('a waiting default submission does not replace newer input', (
+    tester,
+  ) async {
+    final platforms = Completer<List<OnlinePlatform>>();
+    final client = _SearchPageOnlineApiClient();
+    await tester.pumpWidget(
+      _buildOnlineSearchApp(platformsFuture: platforms.future, client: client),
+    );
+    final input = find.byType(TextField);
+    await tester.enterText(input, '');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.enterText(input, 'New keyword');
+    platforms.complete(_searchPlatforms);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(input).controller!.text, 'New keyword');
+    expect(client.comprehensiveSearchCallCount, 0);
+  });
+
+  testWidgets('an off-screen result does not rebuild visible results', (
+    tester,
+  ) async {
+    final client = _DelayedSearchClient();
+    await tester.pumpWidget(
+      _buildOnlineSearchApp(initialKeyword: 'Love', client: client),
+    );
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Taylor');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    final results = find.byType(OnlineSearchResultPage);
+    final visible = tester.widget<OnlineSearchResultPage>(results);
+    expect(visible.comprehensiveResult?.keyword, 'Taylor');
+
+    client.result.complete(
+      const OnlineComprehensiveSearchResult(
+        keyword: 'Love',
+        song: OnlineComprehensiveSearchSection(items: [_searchSong]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<OnlineSearchResultPage>(results), same(visible));
+  });
 }
 
 class _DelayedSearchClient extends _SearchPageOnlineApiClient {
@@ -1030,7 +1074,9 @@ class _DelayedSearchClient extends _SearchPageOnlineApiClient {
   Future<OnlineComprehensiveSearchResult> comprehensiveSearch({
     required String keyword,
     required String platform,
-  }) => result.future;
+  }) => keyword == 'Love'
+      ? result.future
+      : super.comprehensiveSearch(keyword: keyword, platform: platform);
 }
 
 class _RecoveringSearchClient extends _SearchPageOnlineApiClient {

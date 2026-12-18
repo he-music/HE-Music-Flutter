@@ -11,6 +11,7 @@ import '../../domain/entities/lyric_document.dart';
 import '../helpers/cadenza_lyric_layout.dart';
 import '../providers/lyrics_providers.dart';
 import '../helpers/lyric_painter_owner.dart';
+import '../helpers/lyric_wheel_accumulator.dart';
 import 'cadenza_lyric_painter.dart';
 
 class CadenzaLyricRail extends ConsumerStatefulWidget {
@@ -53,7 +54,6 @@ class _CadenzaLyricRailState extends ConsumerState<CadenzaLyricRail>
     with TickerProviderStateMixin {
   static const _manualResetDelay = Duration(milliseconds: 1800);
   static const _defaultTransitionDuration = Duration(milliseconds: 300);
-  static const _wheelStep = 64.0;
   static const _dragStep = 48.0;
   static const _preheatMinimumLead = Duration(milliseconds: 180);
   static const _preheatMaximumLead = Duration(milliseconds: 1200);
@@ -82,8 +82,7 @@ class _CadenzaLyricRailState extends ConsumerState<CadenzaLyricRail>
   CadenzaLyricLayoutOptions? _lastLayoutOptions;
   int? _renderSignature;
   int? _manualAnchorIndex;
-  double _wheelAccumulator = 0;
-  int _wheelDirection = 0;
+  final _wheelAccumulator = LyricWheelAccumulator();
   double _dragAccumulator = 0;
   int _dragDirection = 0;
   bool _transitionScheduled = false;
@@ -641,19 +640,9 @@ class _CadenzaLyricRailState extends ConsumerState<CadenzaLyricRail>
 
   void _handlePointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent || _engine.lineCount == 0) return;
-    final delta = event.scrollDelta.dy;
-    final direction = delta == 0 ? 0 : (delta > 0 ? 1 : -1);
     _enterManualMode();
-    if (direction != 0 &&
-        _wheelDirection != 0 &&
-        direction != _wheelDirection) {
-      _wheelAccumulator = 0;
-    }
-    if (direction != 0) _wheelDirection = direction;
-    _wheelAccumulator += delta;
-    final steps = (_wheelAccumulator / _wheelStep).truncate().clamp(-1, 1);
+    final steps = _wheelAccumulator.add(event.scrollDelta.dy);
     if (steps != 0) {
-      _wheelAccumulator = 0;
       _moveManualAnchor(steps);
     } else {
       _restartManualResetTimer();
@@ -737,8 +726,7 @@ class _CadenzaLyricRailState extends ConsumerState<CadenzaLyricRail>
   }
 
   void _resetInputAccumulators() {
-    _wheelAccumulator = 0;
-    _wheelDirection = 0;
+    _wheelAccumulator.reset();
     _dragAccumulator = 0;
     _dragDirection = 0;
   }

@@ -68,22 +68,18 @@ class DownloadRunnerDataSource {
     return _downloader.enqueue(task);
   }
 
-  Future<void> pause(String pluginTaskId) async {
+  Future<bool> pause(String pluginTaskId) async {
     await _ensureStarted();
     final task = await _downloadTaskForId(pluginTaskId);
-    if (task == null) {
-      return;
-    }
+    if (task == null) return false;
     await _downloader.pause(task);
+    return true;
   }
 
-  Future<void> resume(String pluginTaskId) async {
+  Future<bool> resume(String pluginTaskId) async {
     await _ensureStarted();
     final task = await _downloadTaskForId(pluginTaskId);
-    if (task == null) {
-      return;
-    }
-    await _downloader.resume(task);
+    return task != null && await _downloader.resume(task);
   }
 
   Future<void> remove(String pluginTaskId) async {

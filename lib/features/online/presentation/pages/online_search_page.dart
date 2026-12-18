@@ -104,6 +104,7 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
   ));
   String _suggestionQuery = '';
   int _suggestionRevision = 0;
+  int _searchSubmission = 0;
   String _activeSearchKeyword = '';
   SearchDefaultEntry? _frozenPlaceholderEntry;
   List<String> _searchHistoryKeywords = const <String>[];
@@ -344,6 +345,8 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
   }
 
   Future<void> _search() async {
+    final submission = ++_searchSubmission;
+    final submittedText = _searchController.text;
     final resolved = _resolveSearchIntent();
     final config = ref.read(appConfigProvider);
     final keyword = resolved.keyword;
@@ -380,8 +383,8 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
         return;
       }
       if (!mounted ||
-          (!resolved.fillController &&
-              _searchController.text.trim() != keyword)) {
+          submission != _searchSubmission ||
+          _searchController.text != submittedText) {
         return;
       }
     }
@@ -431,7 +434,7 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
         if (!mounted) {
           return;
         }
-        setState(() {
+        _updateSearchCache(cacheKey, () {
           _comprehensiveResultCache[cacheKey] = result;
           _hasMoreCache[cacheKey] = false;
           _searchErrorCache.remove(cacheKey);
@@ -449,7 +452,7 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
         if (!mounted) {
           return;
         }
-        setState(() {
+        _updateSearchCache(cacheKey, () {
           _searchSongResultCache[cacheKey] = page.items;
           _nextPageCache[cacheKey] = page.pageIndex + 1;
           _hasMoreCache[cacheKey] = page.hasMore;
@@ -468,7 +471,7 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
       if (!mounted) {
         return;
       }
-      setState(() {
+      _updateSearchCache(cacheKey, () {
         _searchResultCache[cacheKey] = page.items;
         _nextPageCache[cacheKey] = page.pageIndex + 1;
         _hasMoreCache[cacheKey] = page.hasMore;
@@ -479,18 +482,26 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
       if (!mounted) {
         return;
       }
-      setState(() {
-        if (!_hasCachedResult(cacheKey, searchType)) {
+      if (!_hasCachedResult(cacheKey, searchType)) {
+        _updateSearchCache(cacheKey, () {
           _searchErrorCache[cacheKey] = _searchFailureMessage(error);
-        }
-      });
+        });
+      }
     } finally {
       if (mounted) {
-        setState(() {
+        _updateSearchCache(cacheKey, () {
           _loadingCacheKeys.remove(cacheKey);
           _pruneSearchCache();
         });
       }
+    }
+  }
+
+  void _updateSearchCache(String cacheKey, VoidCallback update) {
+    if (cacheKey == _currentCacheKey()) {
+      setState(update);
+    } else {
+      update();
     }
   }
 
@@ -574,7 +585,7 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
         if (!isCurrentRequest()) {
           return;
         }
-        setState(() {
+        _updateSearchCache(cacheKey, () {
           _searchSongResultCache[cacheKey] = <SearchSongInfo>[
             ...currentResults,
             ...page.items,
@@ -600,7 +611,7 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
       if (!isCurrentRequest()) {
         return;
       }
-      setState(() {
+      _updateSearchCache(cacheKey, () {
         _searchResultCache[cacheKey] = <Map<String, dynamic>>[
           ...currentResults,
           ...page.items,
@@ -610,13 +621,13 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
       });
     } catch (error) {
       if (isCurrentRequest()) {
-        setState(
-          () => _loadMoreErrorCache[cacheKey] = _searchFailureMessage(error),
-        );
+        _updateSearchCache(cacheKey, () {
+          _loadMoreErrorCache[cacheKey] = _searchFailureMessage(error);
+        });
       }
     } finally {
       if (isCurrentRequest()) {
-        setState(() {
+        _updateSearchCache(cacheKey, () {
           _loadMoreRequests.remove(cacheKey);
           _pruneSearchCache();
         });
@@ -674,7 +685,11 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
     if (!mounted) {
       return;
     }
-    setState(() => _searchHistoryKeywords = next);
+    if (_effectiveSearchKeyword().isEmpty) {
+      setState(() => _searchHistoryKeywords = next);
+    } else {
+      _searchHistoryKeywords = next;
+    }
   }
 
   Future<void> _clearSearchHistory() async {

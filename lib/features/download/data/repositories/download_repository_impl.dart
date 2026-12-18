@@ -96,12 +96,12 @@ class DownloadRepositoryImpl implements DownloadRepository {
   }
 
   @override
-  Future<void> pauseTask(String pluginTaskId) {
+  Future<bool> pauseTask(String pluginTaskId) {
     return _runnerDataSource.pause(pluginTaskId);
   }
 
   @override
-  Future<void> resumeTask(String pluginTaskId) {
+  Future<bool> resumeTask(String pluginTaskId) {
     return _runnerDataSource.resume(pluginTaskId);
   }
 

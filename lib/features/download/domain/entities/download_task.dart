@@ -2,6 +2,7 @@ import '../../../../core/audio/track_replay_gain.dart';
 
 enum DownloadTaskStatus {
   queued,
+  queuedForResume,
   preparing,
   downloading,
   tagging,
@@ -144,6 +145,10 @@ class DownloadTask {
   final String? decryptedFilePath;
   final String? publicationSourcePath;
   final DownloadProcessingStage processingStage;
+
+  bool get isWaiting =>
+      status == DownloadTaskStatus.queued ||
+      status == DownloadTaskStatus.queuedForResume;
 
   String get effectiveFileExtension {
     final resolved = (resolvedFileExtension ?? '').trim();

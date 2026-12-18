@@ -62,9 +62,11 @@ abstract class DownloadRepository {
 
   Future<bool> enqueueTask(DownloadEnqueueRequest request);
 
-  Future<void> pauseTask(String pluginTaskId);
+  /// Requests a pause if the native runner knows this task, returning whether
+  /// it was found. The runner's status event confirms an actual pause.
+  Future<bool> pauseTask(String pluginTaskId);
 
-  Future<void> resumeTask(String pluginTaskId);
+  Future<bool> resumeTask(String pluginTaskId);
 
   Future<void> removeTask(String pluginTaskId);
 

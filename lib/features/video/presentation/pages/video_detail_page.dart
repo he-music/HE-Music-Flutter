@@ -20,6 +20,7 @@ import '../../../../shared/widgets/app_button.dart';
 import '../../../../shared/widgets/app_network_image.dart';
 import '../../../online/presentation/pages/online_comments_page.dart';
 import '../../../player/presentation/providers/player_providers.dart';
+import '../../data/providers/video_detail_providers.dart';
 import '../../domain/entities/video_detail_content.dart';
 import '../../domain/entities/video_detail_link.dart';
 import '../../domain/entities/video_detail_request.dart';
@@ -29,7 +30,6 @@ import '../widgets/video_fullscreen_controls.dart';
 import '../../playback/entities/video_playback_surface.dart';
 import '../../playback/entities/video_surface_state.dart';
 import '../../playback/providers/video_playback_surface_provider.dart';
-import '../providers/video_detail_providers.dart';
 import '../providers/video_feed_providers.dart';
 
 void _debugVideoDetail(String message) {

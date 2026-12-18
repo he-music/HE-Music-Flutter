@@ -13,6 +13,7 @@ import 'package:he_music_flutter/features/music_library/domain/repositories/loca
 import 'package:he_music_flutter/features/download/data/services/download_lyric_resolver.dart';
 import 'package:he_music_flutter/features/download/data/services/download_audio_decryptor.dart';
 import 'package:he_music_flutter/features/download/data/services/download_metadata_writer.dart';
+import 'package:he_music_flutter/features/download/domain/entities/download_state.dart';
 import 'package:he_music_flutter/features/download/domain/entities/download_task.dart';
 import 'package:he_music_flutter/features/download/domain/repositories/download_repository.dart';
 import 'package:he_music_flutter/features/download/presentation/providers/download_providers.dart';
@@ -1600,7 +1601,7 @@ void main() {
     expect(library.paths, isEmpty);
   });
 
-  test('pause delegates to repository and marks task paused', () async {
+  test('native pause keeps the slot until the runner confirms it', () async {
     final repository = _FakeDownloadRepository(
       initialTasks: <DownloadTask>[
         DownloadTask(
@@ -1631,12 +1632,53 @@ void main() {
 
     expect(repository.pauseTaskCalls, <String>['task-1']);
     expect(
+      container.read(downloadControllerProvider).runningTasks.single.status,
+      DownloadTaskStatus.downloading,
+    );
+    repository.emit(
+      const DownloadRunnerEvent(
+        pluginTaskId: 'task-1',
+        status: DownloadRunnerStatus.paused,
+      ),
+    );
+    await _waitForCondition(
+      () => container.read(downloadControllerProvider).pausedTasks.isNotEmpty,
+    );
+    expect(
       container.read(downloadControllerProvider).tasks.single.status,
       DownloadTaskStatus.paused,
     );
   });
 
-  test('resume delegates to repository and marks task preparing', () async {
+  test('pausing an in-flight enqueue waits for native admission', () async {
+    final admission = Completer<bool>();
+    final repository = _FakeDownloadRepository()
+      ..onEnqueueTask = () => admission.future;
+    final container = ProviderContainer(
+      overrides: [downloadRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(downloadControllerProvider.notifier);
+    final enqueue = controller.enqueue(
+      taskId: 'admitting',
+      title: 'Admitting',
+      url: 'https://example.com/admitting.mp3',
+    );
+    await _waitForCondition(() => repository.enqueueTaskRequests.isNotEmpty);
+
+    final pause = controller.pause('admitting');
+    expect(repository.pauseTaskCalls, isEmpty);
+    admission.complete(true);
+    await Future.wait([enqueue, pause]);
+
+    expect(repository.pauseTaskCalls, ['admitting']);
+    expect(
+      container.read(downloadControllerProvider).runningTasks,
+      hasLength(1),
+    );
+  });
+
+  test('resuming a native task keeps its progress while preparing', () async {
     final repository = _FakeDownloadRepository(
       initialTasks: <DownloadTask>[
         DownloadTask(
@@ -1666,10 +1708,112 @@ void main() {
     await container.read(downloadControllerProvider.notifier).resume('task-1');
 
     expect(repository.resumeTaskCalls, <String>['task-1']);
-    expect(
-      container.read(downloadControllerProvider).tasks.single.status,
-      DownloadTaskStatus.preparing,
+    expect(repository.enqueueTaskRequests, isEmpty);
+    repository.emit(
+      const DownloadRunnerEvent(
+        pluginTaskId: 'task-1',
+        status: DownloadRunnerStatus.enqueued,
+      ),
     );
+    await Future<void>.delayed(Duration.zero);
+    final task = container.read(downloadControllerProvider).tasks.single;
+    expect(task.status, DownloadTaskStatus.preparing);
+    expect(task.progress, 0.4);
+  });
+
+  test(
+    'resuming during preparation restarts a task not yet enqueued',
+    () async {
+      final preparing = Completer<void>();
+      final release = Completer<void>();
+      final repository = _FakeDownloadRepository()
+        ..resumeSucceeds = false
+        ..onResolveSavePath = (call) async {
+          if (call == 2) {
+            preparing.complete();
+            await release.future;
+          }
+        };
+      final container = ProviderContainer(
+        overrides: [downloadRepositoryProvider.overrideWithValue(repository)],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(downloadControllerProvider.notifier);
+      final enqueuing = controller.enqueue(
+        taskId: 'pending',
+        title: 'Pending',
+        url: 'https://example.com/pending.mp3',
+      );
+      await preparing.future;
+      await controller.pause('pending');
+      await controller.resume('pending');
+      expect(repository.pauseTaskCalls, isEmpty);
+      expect(repository.enqueueTaskRequests, isEmpty);
+      expect(repository.resumeTaskCalls, isEmpty);
+
+      release.complete();
+      await enqueuing;
+
+      expect(repository.resumeTaskCalls, ['pending']);
+      expect(repository.enqueueTaskRequests.map((task) => task.taskId), [
+        'pending',
+      ]);
+      expect(
+        container.read(downloadControllerProvider).tasks.single.status,
+        DownloadTaskStatus.preparing,
+      );
+    },
+  );
+
+  test('resuming waits for a free download slot', () async {
+    final repository = _FakeDownloadRepository();
+    final container = ProviderContainer(
+      overrides: [downloadRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(downloadControllerProvider.notifier);
+    DownloadState readState() => container.read(downloadControllerProvider);
+
+    for (final id in ['first', 'second', 'third', 'fourth']) {
+      await controller.enqueue(
+        taskId: id,
+        title: id,
+        url: 'https://example.com/$id.mp3',
+      );
+    }
+    expect(readState().runningTasks, hasLength(3));
+    await controller.pause('first');
+    expect(repository.enqueueTaskRequests, hasLength(3));
+    repository.emit(
+      const DownloadRunnerEvent(
+        pluginTaskId: 'first',
+        status: DownloadRunnerStatus.paused,
+      ),
+    );
+    await _waitForCondition(() => repository.enqueueTaskRequests.length == 4);
+    expect(repository.enqueueTaskRequests.last.taskId, 'fourth');
+    await controller.resume('first');
+
+    expect(readState().runningTasks, hasLength(3));
+    expect(readState().waitingTasks.single.id, 'first');
+    expect(repository.resumeTaskCalls, isEmpty);
+
+    await controller.pause('second');
+    expect(repository.resumeTaskCalls, isEmpty);
+    repository.emit(
+      const DownloadRunnerEvent(
+        pluginTaskId: 'second',
+        status: DownloadRunnerStatus.paused,
+      ),
+    );
+    await _waitForCondition(() => repository.resumeTaskCalls.isNotEmpty);
+    expect(repository.resumeTaskCalls, ['first']);
+    expect(
+      readState().runningTasks.map((task) => task.id),
+      unorderedEquals(['first', 'third', 'fourth']),
+    );
+    expect(readState().waitingTasks, isEmpty);
+    expect(repository.enqueueTaskRequests, hasLength(4));
   });
 
   test('redownload resets completed task and dispatches it again', () async {
@@ -1914,6 +2058,9 @@ class _FakeDownloadRepository implements DownloadRepository {
 
   Future<void> Function()? onDeleteArtifacts;
   Future<void> Function()? onMoveToPublicDownloads;
+  Future<bool> Function()? onEnqueueTask;
+  Future<void> Function(int call)? onResolveSavePath;
+  bool resumeSucceeds = true;
   int resolveSavePathCalls = 0;
   int downloadFileCalls = 0;
   final bool isAndroid;
@@ -1944,17 +2091,20 @@ class _FakeDownloadRepository implements DownloadRepository {
   @override
   Future<bool> enqueueTask(DownloadEnqueueRequest request) async {
     enqueueTaskRequests.add(request);
+    if (onEnqueueTask case final callback?) return callback();
     return true;
   }
 
   @override
-  Future<void> pauseTask(String pluginTaskId) async {
+  Future<bool> pauseTask(String pluginTaskId) async {
     pauseTaskCalls.add(pluginTaskId);
+    return true;
   }
 
   @override
-  Future<void> resumeTask(String pluginTaskId) async {
+  Future<bool> resumeTask(String pluginTaskId) async {
     resumeTaskCalls.add(pluginTaskId);
+    return resumeSucceeds;
   }
 
   @override
@@ -2038,6 +2188,9 @@ class _FakeDownloadRepository implements DownloadRepository {
     required String fileExtension,
   }) async {
     resolveSavePathCalls += 1;
+    if (onResolveSavePath case final callback?) {
+      await callback(resolveSavePathCalls);
+    }
     final artistSuffix = (artist ?? '').trim().isEmpty ? '' : ' - ${artist!}';
     return '/tmp/$title$artistSuffix.$fileExtension';
   }
