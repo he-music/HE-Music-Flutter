@@ -482,6 +482,8 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   String? _currentLyricErrorMessage;
   bool _enableDesktopLyric = false;
   bool _enableDesktopLyricLock = false;
+  List<MediaControl> _notificationControls = const [];
+  Future<void> Function(String)? _onNotificationAction;
   AppLyricHighlightMode _lyricHighlightMode =
       AppConfigState.initial.lyricHighlightMode;
   int _lyricHighlightPresetColorValue = AppLyricHighlightColor.sky.color
@@ -911,7 +913,10 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       mediaItem.map((item) {
         final extras = item?.extras;
         if (item == null || extras?[_localDecryptionExtra] != true) return null;
-        return (id: item.id, platform: extras?['he_music.platform'] as String?);
+        return (
+          id: item.id,
+          platform: extras?[mediaItemPlatformExtra] as String?,
+        );
       }).distinct();
 
   Stream<bool> get loadingStream => playbackState
@@ -1017,8 +1022,37 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         await cancelSleepTimer();
         return currentSleepTimerState.toCustomEvent();
       default:
+        final action = _onNotificationAction;
+        if (action != null &&
+            _notificationControls.any((control) {
+              final custom = control.customAction;
+              return custom != null &&
+                  custom.name == name &&
+                  mapEquals(custom.extras, extras);
+            })) {
+          await action(name);
+          return null;
+        }
         return super.customAction(name, extras);
     }
+  }
+
+  void setNotificationControls(
+    List<MediaControl> controls, {
+    Future<void> Function(String)? onAction,
+  }) {
+    _onNotificationAction = onAction;
+    // MediaControl equality does not include custom action names or extras.
+    if (listEquals(_notificationControls, controls) &&
+        controls.indexed.every(
+          (entry) =>
+              _notificationControls[entry.$1].customAction ==
+              entry.$2.customAction,
+        )) {
+      return;
+    }
+    _notificationControls = List.unmodifiable(controls);
+    _broadcastPlaybackState();
   }
 
   @visibleForTesting
@@ -3577,6 +3611,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     developer.log(message, name: 'HeAudioHandler');
   }
 
+  static const mediaItemPlatformExtra = 'he_music.platform';
   static const _localDecryptionExtra = 'he_music.localDecryption';
 
   MediaItem _toMediaItem(AudioTrack track, {bool usesLocalDecryption = false}) {
@@ -3590,7 +3625,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       duration: _safeTrack(_committedIndex)?.id == track.id ? _duration : null,
       extras: <String, dynamic>{
         if ((track.platform ?? '').trim().isNotEmpty)
-          'he_music.platform': track.platform!.trim(),
+          mediaItemPlatformExtra: track.platform!.trim(),
         if ((track.format ?? '').trim().isNotEmpty)
           'format': track.format!.trim(),
         if ((track.bitrate ?? 0) > 0) 'bitrate': track.bitrate,
@@ -3654,6 +3689,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           MediaControl.skipToPrevious,
           _player.playing ? MediaControl.pause : MediaControl.play,
           MediaControl.skipToNext,
+          ..._notificationControls,
         ],
         systemActions: const <MediaAction>{
           MediaAction.seek,

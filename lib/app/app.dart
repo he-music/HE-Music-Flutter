@@ -15,6 +15,7 @@ import '../features/lyrics/presentation/providers/lyrics_providers.dart';
 import '../core/network/unauthorized_redirect_interceptor.dart';
 import '../features/lyrics_overlay/presentation/providers/overlay_lyrics_provider.dart';
 import '../features/online/presentation/providers/online_providers.dart';
+import '../features/player/presentation/providers/playback_notification_controls_provider.dart';
 import '../features/player/presentation/providers/playback_widget_controls_provider.dart';
 import 'i18n/app_i18n.dart';
 import 'router/app_router.dart';
@@ -41,6 +42,7 @@ class HeMusicApp extends ConsumerWidget {
     if (!isTestBinding &&
         !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android) {
+      ref.watch(playbackNotificationControlsBindingProvider);
       ref.watch(playbackWidgetControlsBindingProvider);
     }
     final appRouter = ref.watch(appRouterProvider);

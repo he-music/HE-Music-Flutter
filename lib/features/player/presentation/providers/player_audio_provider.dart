@@ -12,10 +12,14 @@ import '../../../../core/audio/he_audio_handler.dart';
 import '../../../../core/audio/cache/audio_cache_provider.dart';
 import '../../../online/presentation/providers/online_providers.dart';
 
+final heAudioHandlerProvider = Provider<HeAudioHandler>(
+  (ref) => globalHeAudioHandler,
+);
+
 final audioHandlerPlayerAdapterProvider = Provider<AudioHandlerPlayerAdapter>((
   ref,
 ) {
-  final handler = globalHeAudioHandler;
+  final handler = ref.watch(heAudioHandlerProvider);
   ref.listen(
     appConfigProvider.select((config) => config.mixWithOtherApps),
     (_, enabled) => unawaited(handler.setMixWithOtherApps(enabled)),

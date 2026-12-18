@@ -565,6 +565,8 @@ abstract final class AppI18n {
       'settings.enable_word_by_word_lyric.desc': '播放时优先显示逐字同步歌词',
       'settings.desktop_lyric': '桌面歌词',
       'settings.desktop_lyric.desc': '在其他应用上方显示歌词悬浮窗',
+      'player.notification.enable_desktop_lyric': '开启桌面歌词',
+      'player.notification.disable_desktop_lyric': '关闭桌面歌词',
       'settings.desktop_lyric_lock': '锁定歌词',
       'settings.desktop_lyric_lock.desc': '锁定后歌词不可拖动，背景完全透明',
       'settings.language': '语言',
@@ -1792,6 +1794,8 @@ abstract final class AppI18n {
       'settings.desktop_lyric': 'Desktop Lyrics',
       'settings.desktop_lyric.desc':
           'Show a floating lyrics overlay on top of other apps',
+      'player.notification.enable_desktop_lyric': 'Show Desktop Lyrics',
+      'player.notification.disable_desktop_lyric': 'Hide Desktop Lyrics',
       'settings.desktop_lyric_lock': 'Lock Lyrics',
       'settings.desktop_lyric_lock.desc':
           'Lock lyrics in place with fully transparent background',

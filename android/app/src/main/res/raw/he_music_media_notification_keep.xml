@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/playback_widget_favorite_off,@drawable/playback_widget_favorite_on,@drawable/media_lyrics_off,@drawable/media_lyrics_on" />
