@@ -725,6 +725,96 @@ void main() {
       expect(updatedSongList.hasMore, isFalse);
     },
   );
+  testWidgets('old pagination does not overwrite a refreshed first page', (
+    tester,
+  ) async {
+    final client = _RefreshingSearchPageOnlineApiClient();
+    await tester.pumpWidget(
+      _buildOnlineSearchApp(
+        initialKeyword: 'Love',
+        initialType: 'lyric',
+        client: client,
+        platformsFuture: Future.value([_lyricSearchPlatform]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    SongListComponent songs() =>
+        tester.widget<SongListComponent>(find.byType(SongListComponent));
+    expect(songs().itemCount, 10);
+
+    final oldLoad = songs().onLoadMore!.call();
+    await tester.pump();
+    expect(client.pages, [1, 2]);
+
+    final field = find.byType(TextField);
+    await tester.tap(field);
+    await tester.enterText(field, 'Love');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(client.pages, [1, 2, 1]);
+    expect(songs().itemCount, 1);
+
+    client.secondPage.complete(client.page(2, [11], false));
+    await oldLoad;
+    await tester.pumpAndSettle();
+    expect(songs().itemCount, 1);
+    expect(songs().hasMore, isFalse);
+  });
+
+  testWidgets('search keeps recent results and reloads an evicted query', (
+    tester,
+  ) async {
+    final client = _SearchPageOnlineApiClient();
+    await tester.pumpWidget(
+      _buildOnlineSearchApp(
+        initialKeyword: 'Love',
+        initialType: 'lyric',
+        client: client,
+        platformsFuture: Future.value([_lyricSearchPlatform]),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> selectType(String title) async {
+      final tab = find.descendant(
+        of: find.byType(SearchTypeBar),
+        matching: find.text(title),
+      );
+      await tester.ensureVisible(tab);
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> submit(String query) async {
+      final field = find.byType(TextField);
+      await tester.tap(field);
+      await tester.enterText(field, query);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+    }
+
+    expect(client.lyricSearchCallCount, 1);
+    await selectType('Songs');
+    await selectType('Lyrics');
+    expect(client.lyricSearchCallCount, 1);
+
+    await selectType('Songs');
+    for (var index = 0; index < 24; index++) {
+      await submit('Query $index');
+    }
+    expect(client.songSearchPlatforms, hasLength(25));
+
+    await selectType('Lyrics');
+    await selectType('Songs');
+    expect(client.songSearchPlatforms, hasLength(25));
+    expect(client.lyricSearchCallCount, 2);
+
+    await submit('Love');
+    await selectType('Lyrics');
+    expect(client.lyricSearchCallCount, 3);
+  });
+
   testWidgets('initial search failure is friendly and retry keeps the query', (
     tester,
   ) async {
@@ -1302,6 +1392,40 @@ class _PagingSearchPageOnlineApiClient extends _SearchPageOnlineApiClient {
       totalCount: 11,
       hasMore: false,
     );
+  }
+}
+
+class _RefreshingSearchPageOnlineApiClient extends _SearchPageOnlineApiClient {
+  final pages = <int>[];
+  final secondPage = Completer<OnlineSearchPageResult<SearchSongInfo>>();
+
+  OnlineSearchPageResult<SearchSongInfo> page(
+    int pageIndex,
+    List<int> songIndices,
+    bool hasMore,
+  ) => OnlineSearchPageResult<SearchSongInfo>(
+    platform: 'qq',
+    keyword: 'Love',
+    items: songIndices.map(_searchSongForPage).toList(),
+    pageIndex: pageIndex,
+    pageSize: 30,
+    totalCount: 11,
+    hasMore: hasMore,
+  );
+
+  @override
+  Future<OnlineSearchPageResult<SearchSongInfo>> searchLyricSong({
+    required String keyword,
+    required String platform,
+    int pageIndex = 1,
+    int pageSize = 30,
+  }) async {
+    pages.add(pageIndex);
+    if (pageIndex == 2) return secondPage.future;
+    if (pages.length == 1) {
+      return page(1, List.generate(10, (index) => index + 1), true);
+    }
+    return page(1, [99], false);
   }
 }
 

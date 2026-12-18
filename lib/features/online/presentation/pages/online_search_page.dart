@@ -64,6 +64,7 @@ class OnlineSearchPage extends ConsumerStatefulWidget {
 
 class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
   static const int _searchPageSize = 30;
+  static const int _searchCacheCapacity = 24;
   static const List<String> _defaultHotKeywords = <String>[
     '周杰伦',
     '林俊杰',
@@ -88,7 +89,8 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
   final Map<String, String> _loadMoreErrorCache = <String, String>{};
   bool _sourceChosen = false;
   final Set<String> _loadingCacheKeys = <String>{};
-  final Set<String> _loadingMoreCacheKeys = <String>{};
+  final Map<String, Object> _loadMoreRequests = <String, Object>{};
+  final Set<String> _recentSearchKeys = <String>{};
   final Map<String, int> _nextPageCache = <String, int>{};
   final Map<String, bool> _hasMoreCache = <String, bool>{};
 
@@ -198,8 +200,7 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
     final error = cacheKey == null ? null : _searchErrorCache[cacheKey];
     final initialLoading =
         loading && results.isEmpty && songResults.isEmpty && error == null;
-    final loadingMore =
-        cacheKey != null && _loadingMoreCacheKeys.contains(cacheKey);
+    final loadingMore = _loadMoreRequests.containsKey(cacheKey);
     final hasMore = cacheKey != null && (_hasMoreCache[cacheKey] ?? false);
     final loadingPlatforms =
         platformsAsync.isLoading && !platformsAsync.hasValue;
@@ -415,6 +416,9 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
     setState(() {
       _activeSearchKeyword = keyword;
       _loadingCacheKeys.add(cacheKey);
+      _loadMoreRequests.remove(cacheKey);
+      _touchSearchCacheKey(cacheKey);
+      _pruneSearchCache();
       _searchErrorCache.remove(cacheKey);
       _loadMoreErrorCache.remove(cacheKey);
     });
@@ -484,6 +488,7 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
       if (mounted) {
         setState(() {
           _loadingCacheKeys.remove(cacheKey);
+          _pruneSearchCache();
         });
       }
     }
@@ -519,6 +524,7 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
     );
     final hasCachedResult = _hasCachedResult(cacheKey, _selectedType);
     if (hasCachedResult || _loadingCacheKeys.contains(cacheKey)) {
+      _touchSearchCacheKey(cacheKey);
       return;
     }
     await _search();
@@ -539,13 +545,18 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
       return;
     }
     if (_loadingCacheKeys.contains(cacheKey) ||
-        _loadingMoreCacheKeys.contains(cacheKey) ||
+        _loadMoreRequests.containsKey(cacheKey) ||
         !(_hasMoreCache[cacheKey] ?? false)) {
       return;
     }
     final pageIndex = _nextPageCache[cacheKey] ?? 2;
+    final request = Object();
+    bool isCurrentRequest() =>
+        mounted && _loadMoreRequests[cacheKey] == request;
+
     setState(() {
-      _loadingMoreCacheKeys.add(cacheKey);
+      _loadMoreRequests[cacheKey] = request;
+      _touchSearchCacheKey(cacheKey);
       _loadMoreErrorCache.remove(cacheKey);
     });
     try {
@@ -560,7 +571,7 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
           platformId: platformId,
           pageIndex: pageIndex,
         );
-        if (!mounted) {
+        if (!isCurrentRequest()) {
           return;
         }
         setState(() {
@@ -586,7 +597,7 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
             pageIndex: pageIndex,
             pageSize: _searchPageSize,
           );
-      if (!mounted) {
+      if (!isCurrentRequest()) {
         return;
       }
       setState(() {
@@ -598,14 +609,17 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
         _hasMoreCache[cacheKey] = page.hasMore;
       });
     } catch (error) {
-      if (mounted) {
+      if (isCurrentRequest()) {
         setState(
           () => _loadMoreErrorCache[cacheKey] = _searchFailureMessage(error),
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _loadingMoreCacheKeys.remove(cacheKey));
+      if (isCurrentRequest()) {
+        setState(() {
+          _loadMoreRequests.remove(cacheKey);
+          _pruneSearchCache();
+        });
       }
     }
   }
@@ -1277,6 +1291,33 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
       return _searchSongResultCache.containsKey(cacheKey);
     }
     return _searchResultCache.containsKey(cacheKey);
+  }
+
+  void _touchSearchCacheKey(String key) {
+    _recentSearchKeys
+      ..remove(key)
+      ..add(key);
+  }
+
+  void _pruneSearchCache() {
+    if (_recentSearchKeys.length <= _searchCacheCapacity) return;
+    final visibleKey = _currentCacheKey();
+    for (final key in _recentSearchKeys.toList()) {
+      if (_recentSearchKeys.length <= _searchCacheCapacity) break;
+      if (key == visibleKey ||
+          _loadingCacheKeys.contains(key) ||
+          _loadMoreRequests.containsKey(key)) {
+        continue;
+      }
+      _recentSearchKeys.remove(key);
+      _searchResultCache.remove(key);
+      _searchSongResultCache.remove(key);
+      _comprehensiveResultCache.remove(key);
+      _searchErrorCache.remove(key);
+      _loadMoreErrorCache.remove(key);
+      _nextPageCache.remove(key);
+      _hasMoreCache.remove(key);
+    }
   }
 
   bool _usesSearchSongResults(SearchType type) {

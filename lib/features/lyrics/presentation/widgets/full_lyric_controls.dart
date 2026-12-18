@@ -53,6 +53,10 @@ class _CreateLyricCard extends _LyricOptionsAction {
 class FullLyricControls extends ConsumerWidget {
   const FullLyricControls({super.key, this.showPlaybackControl = true});
 
+  static const _buttonSize = 48.0;
+  static const _verticalPadding = 4.0;
+  static const barHeight = _buttonSize + 2 * _verticalPadding;
+
   final bool showPlaybackControl;
 
   @override
@@ -66,7 +70,10 @@ class FullLyricControls extends ConsumerWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: _verticalPadding,
+        ),
         child: Row(
           children: [
             _OutlinedLyricButton(
@@ -282,7 +289,7 @@ class _OutlinedLyricButton extends StatelessWidget {
         label: tooltip,
         child: SizedBox.square(
           key: ValueKey('lyric-$controlId-control'),
-          dimension: 48,
+          dimension: FullLyricControls._buttonSize,
           child: AppUiTheme.usesCupertino(context)
               ? CupertinoButton(
                   padding: EdgeInsets.zero,

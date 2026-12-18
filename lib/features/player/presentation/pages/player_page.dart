@@ -656,13 +656,13 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
             actions: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Visibility(
-                  visible: config.playerWideView != AppPlayerWideView.cover,
-                  maintainSize: true,
-                  maintainState: true,
-                  maintainAnimation: true,
-                  child: const FullLyricControls(showPlaybackControl: false),
-                ),
+                if (config.playerWideView == AppPlayerWideView.cover)
+                  const SafeArea(
+                    top: false,
+                    child: SizedBox(height: FullLyricControls.barHeight),
+                  )
+                else
+                  const FullLyricControls(showPlaybackControl: false),
                 _PlayerWideVolumeControl(controller: controller),
               ],
             ),

@@ -157,6 +157,37 @@ void main() {
     },
   );
 
+  test(
+    'photo cache evicts the least recent artist and its carousel index',
+    () async {
+      final client = _TestArtistPhotoApiClient([
+        'https://example.com/photo.png',
+      ]);
+      final container = ProviderContainer(
+        overrides: [artistPhotoApiClientProvider.overrideWithValue(client)],
+      );
+      addTearDown(container.dispose);
+      final cache = container.read(artistPhotoCacheProvider.notifier);
+      String key(int index) =>
+          cache.buildCacheKey('qq', ['artist-$index'], const [], false);
+
+      for (var index = 0; index < 64; index++) {
+        await cache.fetchPhotos(platform: 'qq', ids: ['artist-$index']);
+        cache.updateIndex(key(index), 1);
+      }
+      expect(cache.cachedPhotos(key(0)), client.urls);
+      await cache.fetchPhotos(platform: 'qq', ids: ['artist-64']);
+      cache.updateIndex(key(64), 1);
+
+      final state = container.read(artistPhotoCacheProvider);
+      expect(state.cache, hasLength(64));
+      expect(state.currentIndices, hasLength(64));
+      expect(state.cache, contains(key(0)));
+      expect(state.cache, isNot(contains(key(1))));
+      expect(state.currentIndices, isNot(contains(key(1))));
+    },
+  );
+
   test('a completed request does not update a disposed photo cache', () async {
     final client = _DeferredPhotoApiClient();
     final container = ProviderContainer(

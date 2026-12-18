@@ -2380,6 +2380,10 @@ void main() {
             label == 'Cover' ? findsNothing : findsOneWidget,
           );
           expect(
+            find.byType(FullLyricControls),
+            label == 'Cover' ? findsNothing : findsOneWidget,
+          );
+          expect(
             find.byKey(const ValueKey('lyric-play-control')),
             findsNothing,
           );

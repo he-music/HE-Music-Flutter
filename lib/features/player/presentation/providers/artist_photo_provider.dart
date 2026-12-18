@@ -37,10 +37,13 @@ class ArtistPhotoCacheEntry {
 class ArtistPhotoCache extends Notifier<ArtistPhotoCacheState> {
   /// 缓存有效期，超过此时间会重新请求。
   static const Duration _ttl = Duration(hours: 2);
+  static const int _capacity = 64;
   final _requests = InFlightRequestCache<String, List<String>>();
+  final Set<String> _recentKeys = <String>{};
 
   @override
   ArtistPhotoCacheState build() {
+    _recentKeys.clear();
     return const ArtistPhotoCacheState();
   }
 
@@ -54,10 +57,8 @@ class ArtistPhotoCache extends Notifier<ArtistPhotoCacheState> {
     bool isPortrait = false,
   }) async {
     final key = buildCacheKey(platform, ids, names, isPortrait);
-    final cached = state.cache[key];
-    if (cached != null && !_isExpired(cached)) {
-      return cached.urls;
-    }
+    final cached = cachedPhotos(key);
+    if (cached != null) return cached;
 
     return _requests.run(key, () async {
       final apiClient = ref.read(artistPhotoApiClientProvider);
@@ -68,12 +69,12 @@ class ArtistPhotoCache extends Notifier<ArtistPhotoCacheState> {
         isPortrait: isPortrait,
       );
       if (!ref.mounted) return urls;
-      state = ArtistPhotoCacheState(
+      _store(
+        key,
         cache: <String, ArtistPhotoCacheEntry>{
           ...state.cache,
           key: ArtistPhotoCacheEntry(urls: urls, cachedAt: DateTime.now()),
         },
-        currentIndices: state.currentIndices,
       );
       return urls;
     });
@@ -83,6 +84,7 @@ class ArtistPhotoCache extends Notifier<ArtistPhotoCacheState> {
   List<String>? cachedPhotos(String cacheKey) {
     final entry = state.cache[cacheKey];
     if (entry == null || _isExpired(entry)) return null;
+    _touchKey(cacheKey);
     return entry.urls;
   }
 
@@ -93,9 +95,39 @@ class ArtistPhotoCache extends Notifier<ArtistPhotoCacheState> {
 
   /// 更新指定歌手的轮播索引。
   void updateIndex(String cacheKey, int index) {
-    state = ArtistPhotoCacheState(
-      cache: state.cache,
+    _store(
+      cacheKey,
       currentIndices: <String, int>{...state.currentIndices, cacheKey: index},
+    );
+  }
+
+  void _touchKey(String key) {
+    _recentKeys
+      ..remove(key)
+      ..add(key);
+  }
+
+  void _store(
+    String key, {
+    Map<String, ArtistPhotoCacheEntry>? cache,
+    Map<String, int>? currentIndices,
+  }) {
+    _touchKey(key);
+    var nextCache = cache ?? state.cache;
+    var nextIndices = currentIndices ?? state.currentIndices;
+    if (_recentKeys.length > _capacity) {
+      final oldest = _recentKeys.first;
+      _recentKeys.remove(oldest);
+      if (nextCache.containsKey(oldest)) {
+        nextCache = {...nextCache}..remove(oldest);
+      }
+      if (nextIndices.containsKey(oldest)) {
+        nextIndices = {...nextIndices}..remove(oldest);
+      }
+    }
+    state = ArtistPhotoCacheState(
+      cache: nextCache,
+      currentIndices: nextIndices,
     );
   }
 
