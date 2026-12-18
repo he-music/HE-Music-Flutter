@@ -7,9 +7,11 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/core/audio/track_replay_gain.dart';
+import 'package:he_music_flutter/core/database/local_music_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:he_music_flutter/features/music_library/data/providers/local_library_providers.dart';
 import 'package:he_music_flutter/features/music_library/domain/repositories/local_music_repository.dart';
+import 'package:he_music_flutter/features/download/data/datasources/download_task_store_data_source.dart';
 import 'package:he_music_flutter/features/download/data/services/download_lyric_resolver.dart';
 import 'package:he_music_flutter/features/download/data/services/download_audio_decryptor.dart';
 import 'package:he_music_flutter/features/download/data/services/download_metadata_writer.dart';
@@ -1085,6 +1087,101 @@ void main() {
     },
   );
 
+  test(
+    'restart resumes preparation before a source URL was persisted',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final dir = await Directory.systemTemp.createTemp('download_prepare_');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/tasks.sqlite');
+      final originalDb = LocalMusicDatabase.forTesting(file: file);
+      final originalStore = DownloadTaskStoreDataSource(database: originalDb);
+      final reachedPreparation = Completer<void>();
+      final releasePreparation = Completer<void>();
+      final original = _FakeDownloadRepository(taskStore: originalStore)
+        ..onResolveSavePath = (call) async {
+          if (call == 2) {
+            reachedPreparation.complete();
+            await releasePreparation.future;
+          }
+        };
+      final first = ProviderContainer(
+        overrides: [
+          downloadRepositoryProvider.overrideWithValue(original),
+          onlineControllerProvider.overrideWith(() => _FakeOnlineController()),
+        ],
+      );
+      final starting = first
+          .read(downloadControllerProvider.notifier)
+          .enqueue(
+            taskId: 'interrupted',
+            title: 'Song',
+            songId: 'source',
+            platform: 'test',
+          );
+      try {
+        await reachedPreparation.future.timeout(const Duration(seconds: 5));
+        expect(original.enqueueTaskRequests, isEmpty);
+        final interrupted = (await originalStore.loadTasks()).single;
+        expect(interrupted.status, DownloadTaskStatus.preparing);
+        expect(interrupted.url, isEmpty);
+        await originalStore.saveTask(
+          DownloadTask.queued(
+            id: 'handed-off',
+            title: 'Other',
+            url: 'https://example.com/other.mp3',
+          ).copyWith(status: DownloadTaskStatus.preparing),
+        );
+        await originalStore.saveTask(
+          DownloadTask.queued(
+            id: 'paused',
+            title: 'Paused',
+            url: '',
+          ).copyWith(status: DownloadTaskStatus.paused),
+        );
+      } finally {
+        first.dispose();
+        releasePreparation.complete();
+        await starting;
+        await originalDb.close();
+      }
+
+      final reopenedDb = LocalMusicDatabase.forTesting(file: file);
+      addTearDown(reopenedDb.close);
+      final enqueued = Completer<void>();
+      final reopened =
+          _FakeDownloadRepository(
+              taskStore: DownloadTaskStoreDataSource(database: reopenedDb),
+            )
+            ..onEnqueueTask = () async {
+              if (!enqueued.isCompleted) enqueued.complete();
+              return true;
+            };
+      final second = ProviderContainer(
+        overrides: [
+          downloadRepositoryProvider.overrideWithValue(reopened),
+          onlineControllerProvider.overrideWith(() => _FakeOnlineController()),
+        ],
+      );
+      addTearDown(second.dispose);
+      second.read(downloadControllerProvider);
+      await enqueued.future.timeout(const Duration(seconds: 3));
+      expect(reopened.enqueueTaskRequests.single.taskId, 'interrupted');
+      expect(
+        reopened.enqueueTaskRequests.single.url,
+        'https://example.com/song.mp3',
+      );
+      expect(
+        second
+            .read(downloadControllerProvider)
+            .tasks
+            .firstWhere((task) => task.id == 'paused')
+            .status,
+        DownloadTaskStatus.paused,
+      );
+    },
+  );
+
   test('controller restores persisted tasks on build', () async {
     final repository = _FakeDownloadRepository(
       initialTasks: <DownloadTask>[
@@ -2049,6 +2146,7 @@ void main() {
 class _FakeDownloadRepository implements DownloadRepository {
   _FakeDownloadRepository({
     List<DownloadTask>? initialTasks,
+    this.taskStore,
     this.isAndroid = false,
     this.moveToPublicDownloadsResult,
     this.moveLyricToPublicDownloadsResult,
@@ -2075,6 +2173,7 @@ class _FakeDownloadRepository implements DownloadRepository {
   final List<String> removedPluginTaskIds = <String>[];
   final List<String> deletedTaskIds = <String>[];
   final List<DownloadTask> savedTasks;
+  final DownloadTaskStoreDataSource? taskStore;
   final List<({String filePath, String? mimeType})> moveToPublicDownloadsCalls =
       <({String filePath, String? mimeType})>[];
   final List<({String? filePath, String? lyricPath})>
@@ -2119,11 +2218,13 @@ class _FakeDownloadRepository implements DownloadRepository {
 
   @override
   Future<List<DownloadTask>> restoreTasks() async {
+    if (taskStore case final store?) return store.loadTasks();
     return List<DownloadTask>.from(savedTasks);
   }
 
   @override
   Future<void> saveTask(DownloadTask task) async {
+    if (taskStore case final store?) return store.saveTask(task);
     savedTasks
       ..removeWhere((item) => item.id == task.id)
       ..add(task);

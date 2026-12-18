@@ -276,7 +276,15 @@ class DownloadController extends Notifier<DownloadState> {
     final mergedTasks = <DownloadTask>[
       ...state.tasks,
       for (final restored in restoredTasks)
-        if (!state.tasks.any((task) => task.id == restored.id)) restored,
+        if (!state.tasks.any((task) => task.id == restored.id))
+          // The resolved URL is saved before enqueue. An unresolved transfer
+          // cannot have a native task to replay after a restart.
+          if (restored.processingStage == DownloadProcessingStage.transfer &&
+              restored.status == DownloadTaskStatus.preparing &&
+              restored.url.trim().isEmpty)
+            restored.copyWith(status: DownloadTaskStatus.queued)
+          else
+            restored,
     ];
     state = _withProcessing([
       for (final task in mergedTasks)
