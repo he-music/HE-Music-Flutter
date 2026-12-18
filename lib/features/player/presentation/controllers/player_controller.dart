@@ -1848,7 +1848,11 @@ class PlayerController extends Notifier<PlayerPlaybackState>
     _settleManualSkipTransition(state.requestedTransitionId);
     state = state.copyWith(
       currentIndex: safeIndex,
-      position: Duration.zero,
+      position: switch (_audioPlayer) {
+        AudioHandlerPlayerAdapter adapter =>
+          adapter.committedPositionForIndex(safeIndex) ?? Duration.zero,
+        _ => Duration.zero,
+      },
       bufferedPosition: Duration.zero,
       currentAvailableQualities: availableQualities,
       currentSelectedQualityName: selectedQualityName,

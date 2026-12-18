@@ -164,6 +164,9 @@ class PlayerStreamManager {
 
   /// 切歌后标记等待新的起始位置。
   void markFreshPositionPending() {
+    // Handler progress already comes from the committed source; AutoMix can
+    // legitimately start beyond the fallback position window.
+    if (_audioPlayerReader() is AudioHandlerPlayerAdapter) return;
     _awaitingFreshPosition = true;
   }
 

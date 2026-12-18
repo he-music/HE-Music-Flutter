@@ -67,6 +67,9 @@ class AudioHandlerPlayerAdapter
   @override
   Stream<Duration> get positionStream => _handler.positionStream;
 
+  Duration? committedPositionForIndex(int index) =>
+      _handler.committedPositionForIndex(index);
+
   @override
   Stream<Duration> get bufferedPositionStream =>
       _handler.bufferedPositionStream;

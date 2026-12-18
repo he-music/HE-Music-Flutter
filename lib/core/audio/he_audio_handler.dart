@@ -353,6 +353,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   AudioPlayer _player;
   final AudioPlayer Function() _createAutoMixPlayer;
   late final BehaviorSubject<AudioPlayer> _primaryPlayers;
+  final _positionCommits = BehaviorSubject<void>.seeded(null);
   final _playerSubscriptions = <StreamSubscription<Object?>>[];
   bool _enableAutoMix = false;
   double _playbackSpeed = 1;
@@ -931,12 +932,28 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Stream<Duration?> get durationStream =>
       _primaryPlayers.switchMap((player) => player.durationStream);
 
-  Stream<Duration> get positionStream => _primaryPlayers.switchMap(
-    (player) => player.createPositionStream(
-      minPeriod: _positionStreamPeriod,
-      maxPeriod: _positionStreamPeriod,
+  // Treat ticks only as notifications: a queued tick from the outgoing deck
+  // must not publish its position after the incoming deck is committed.
+  Stream<Duration> get positionStream => Rx.merge<void>([
+    _primaryPlayers.switchMap(
+      (player) => player
+          .createPositionStream(
+            minPeriod: _positionStreamPeriod,
+            maxPeriod: _positionStreamPeriod,
+          )
+          .map((_) {}),
     ),
-  );
+    _positionCommits.stream,
+  ]).mapNotNull((_) => _committedPosition).distinct();
+
+  Duration? get _committedPosition =>
+      _tracks.isNotEmpty &&
+          _committedPlaybackSource?.generation == _sourceGeneration
+      ? _player.position
+      : null;
+
+  Duration? committedPositionForIndex(int index) =>
+      index == _committedIndex ? _committedPosition : null;
 
   Stream<Duration> get bufferedPositionStream =>
       playbackState.map((state) => state.bufferedPosition).distinct();
@@ -1571,6 +1588,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       await subscription.cancel();
     }
     await _primaryPlayers.close();
+    await _positionCommits.close();
     await Future.wait(_autoMixCleanup.toList());
     _spectrumDisposed = true;
     _spectrumCaptureTarget = false;
@@ -1964,6 +1982,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _broadcastQueueState();
     _broadcastMediaItem();
     _broadcastPlaybackState();
+    _positionCommits.add(null);
   }
 
   int _beginTransition({

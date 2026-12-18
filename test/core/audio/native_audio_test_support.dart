@@ -44,6 +44,7 @@ class NativeAudioTestPlayer extends AudioPlayerPlatform {
   double volume = 1;
   double speed = 1;
   Duration duration = const Duration(minutes: 3);
+  Duration mutedStartPosition = Duration.zero;
 
   void emitError(int code) => events.add(event(errorCode: code));
 
@@ -84,7 +85,7 @@ class NativeAudioTestPlayer extends AudioPlayerPlatform {
 
   @override
   Future<PlayResponse> play(PlayRequest request) async {
-    if (volume == 0) events.add(event());
+    if (volume == 0) events.add(event(position: mutedStartPosition));
     await playGate.future;
     return PlayResponse();
   }

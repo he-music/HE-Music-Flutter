@@ -1,17 +1,25 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:he_music_flutter/app/config/app_config_controller.dart';
 import 'package:he_music_flutter/app/config/app_config_state.dart';
+import 'package:he_music_flutter/core/audio/audio_handler_player_adapter.dart';
 import 'package:he_music_flutter/core/audio/audio_track.dart';
 import 'package:he_music_flutter/core/audio/auto_mix_profile.dart';
 import 'package:he_music_flutter/core/audio/he_audio_handler.dart';
 import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_document.dart';
 import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_line.dart';
+import 'package:he_music_flutter/features/lyrics/presentation/providers/lyrics_providers.dart';
+import 'package:he_music_flutter/features/player/domain/entities/player_track.dart';
+import 'package:he_music_flutter/features/player/presentation/providers/player_audio_provider.dart';
+import 'package:he_music_flutter/features/player/presentation/providers/player_providers.dart';
 import 'package:just_audio/just_audio.dart';
 // The fake implements the same protocol as the vendored Dart player.
 // ignore: depend_on_referenced_packages
 import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'native_audio_test_support.dart';
 
@@ -35,11 +43,11 @@ void main() {
     });
   });
 
-  Future<NativeAudioTestPlayer> playQueue({
+  void createHandler({
     bool enabled = true,
     bool failIncoming = false,
     HeAudioHandlerFetchLyrics? lyrics,
-  }) async {
+  }) {
     AudioPlayer createPlayer() => AudioPlayer(
       handleAudioSessionActivation: false,
       handleInterruptions: false,
@@ -57,6 +65,14 @@ void main() {
       initialConfig: AppConfigState.initial.copyWith(enableAutoMix: enabled),
     );
     addTearDown(handler.disposeHandler);
+  }
+
+  Future<NativeAudioTestPlayer> playQueue({
+    bool enabled = true,
+    bool failIncoming = false,
+    HeAudioHandlerFetchLyrics? lyrics,
+  }) async {
+    createHandler(enabled: enabled, failIncoming: failIncoming, lyrics: lyrics);
     await handler.setQueueData(_tracks);
     await handler.play();
     return platform.current;
@@ -307,6 +323,71 @@ void main() {
     expect(handler.mediaItem.value?.id, _tracks[1].id);
   });
 
+  test('auto mix publishes the incoming playhead even past 800 ms', () async {
+    SharedPreferences.setMockInitialValues({});
+    createHandler(
+      lyrics: ({required trackId, platform, localPath}) async =>
+          const LyricDocument.empty(),
+    );
+    final adapter = AudioHandlerPlayerAdapter(handler);
+    final container = ProviderContainer(
+      overrides: [
+        appConfigProvider.overrideWith(_AutoMixTestConfig.new),
+        audioPlayerPortProvider.overrideWithValue(adapter),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container
+        .read(playerControllerProvider.notifier)
+        .replaceQueue(
+          [
+            for (final track in _tracks)
+              PlayerTrack(
+                id: track.id,
+                title: track.title,
+                path: track.path,
+                platform: 'local',
+              ),
+          ],
+          startIndex: 0,
+          autoplay: true,
+        );
+
+    const cue = Duration(milliseconds: 1200);
+    const later = Duration(seconds: 4);
+    final outgoing = platform.current;
+    outgoing.events.add(outgoing.event(position: const Duration(seconds: 155)));
+    await _until(
+      () => platform.players.length == 2 && platform.current.volume == 0,
+    );
+    final incoming = platform.current..mutedStartPosition = cue;
+    outgoing.events.add(
+      outgoing.event(position: const Duration(milliseconds: 176100)),
+    );
+    await _until(
+      () => container.read(playerControllerProvider).currentIndex == 1,
+    );
+    await _until(() => incoming.volume > 0);
+    outgoing.events.add(
+      outgoing.event(
+        position: const Duration(minutes: 3),
+        state: ProcessingStateMessage.completed,
+      ),
+    );
+    await _until(() => outgoing.disposed && incoming.volume == 1);
+    expect(container.read(playerControllerProvider).isPlaying, isTrue);
+    expect(
+      container.read(lyricPositionProvider).inMilliseconds,
+      inInclusiveRange(cue.inMilliseconds, later.inMilliseconds),
+    );
+
+    incoming.events.add(incoming.event(position: later));
+    await _until(() => container.read(lyricPositionProvider) >= later);
+    final state = container.read(playerControllerProvider);
+    expect(state.position, container.read(lyricPositionProvider));
+    expect(state.position, lessThan(const Duration(seconds: 5)));
+  });
+
   test(
     'pause releases the preloaded player and preserves the current track',
     () async {
@@ -388,6 +469,12 @@ void main() {
     await _until(() => handler.mediaItem.value?.id == _tracks[1].id);
     expect(platform.players.values.single, same(outgoing));
   });
+}
+
+class _AutoMixTestConfig extends AppConfigController {
+  @override
+  AppConfigState build() =>
+      AppConfigState.initial.copyWith(enableAutoMix: true);
 }
 
 const _tracks = [
