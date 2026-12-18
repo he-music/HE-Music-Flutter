@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audio_service/audio_service.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/config/app_lyric_font_preset.dart';
@@ -11,9 +12,234 @@ import 'package:he_music_flutter/core/audio/he_audio_handler.dart';
 import 'package:he_music_flutter/core/network/network_status_port.dart';
 import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_document.dart';
 import 'package:he_music_flutter/shared/models/he_music_models.dart';
+import 'package:just_audio/just_audio.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('续播跳过不可播歌曲并重试实际加载失败的目标', () async {
+    final loads = <String>[];
+    final handler = _handler(
+      network: _FakeNetworkStatusPort(NetworkConnectionType.wifi),
+      fetchSongUrl:
+          ({required songId, required platform, quality, format}) async =>
+              const <String, dynamic>{},
+      setAudioSource: (source, _) async {
+        final id = _sourceId(source);
+        loads.add(id);
+        if (id == 'last' && loads.where((id) => id == 'last').length == 1) {
+          throw PlayerException(0, 'Source error', null);
+        }
+        return null;
+      },
+    );
+    addTearDown(handler.disposeHandler);
+    await _syncConfig(handler);
+    await handler.setQueueData(const [
+      _currentTrack,
+      _nextRemoteTrack,
+      _lastTrack,
+    ]);
+
+    final advance = handler.handlePlaybackCompletedForTesting();
+    await Future<void>.delayed(Duration.zero);
+    expect(loads, ['current', 'last']);
+    expect(handler.mediaItem.value?.id, 'current');
+    await advance;
+    expect(loads, ['current', 'last', 'last']);
+    expect(handler.mediaItem.value?.id, 'last');
+  });
+
+  test('自动续播重试耗尽后，手动重试仍加载下一首', () async {
+    final loads = <String>[];
+    final events = <String>[];
+    final seeks = <Duration>[];
+    final network = _FakeNetworkStatusPort(NetworkConnectionType.wifi);
+    var nextLoads = 0;
+    final handler = _handler(
+      network: network,
+      fetchSongUrl: _fetchPlaybackUrl,
+      position: (_) => const Duration(minutes: 3),
+      seek: (position, _) async => seeks.add(position),
+      setAudioSource: (source, _) async {
+        final id = _sourceId(source);
+        loads.add(id);
+        if (id == 'last') {
+          nextLoads += 1;
+          if (nextLoads == 3) network.emit(NetworkConnectionType.offline);
+          if (nextLoads <= 4) throw PlayerException(0, 'Source error', null);
+        }
+        return null;
+      },
+    );
+    addTearDown(handler.disposeHandler);
+    final subscription = handler.customEvent.listen((event) {
+      if (event is Map && event['type'] == 'playbackTransitionError') {
+        events.add(event['code'] as String);
+      }
+    });
+    addTearDown(subscription.cancel);
+    await _syncConfig(handler);
+    await handler.setQueueData(const [_currentTrack, _lastTrack]);
+
+    await handler.handlePlaybackCompletedForTesting();
+    network.emit(NetworkConnectionType.wifi);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(loads, ['current', 'last', 'last', 'last']);
+    expect(handler.mediaItem.value?.id, 'current');
+    expect(events, ['networkUnavailable']);
+
+    await expectLater(
+      handler.retryCurrentPlayback(),
+      throwsA(isA<PlayerException>()),
+    );
+    final retry = handler.retryCurrentPlayback();
+    expect(identical(handler.retryCurrentPlayback(), retry), isTrue);
+    await retry;
+    expect(loads, ['current', 'last', 'last', 'last', 'last', 'last']);
+    expect(handler.mediaItem.value?.id, 'last');
+    expect(seeks, isEmpty);
+  });
+
+  test('播完时断网，联网后继续切到下一首而不是恢复旧进度', () async {
+    final loads = <String>[];
+    final seeks = <Duration>[];
+    var playCount = 0;
+    final network = _FakeNetworkStatusPort(NetworkConnectionType.wifi);
+    final handler = _handler(
+      network: network,
+      fetchSongUrl: _fetchPlaybackUrl,
+      setAudioSource: (source, _) async {
+        loads.add(_sourceId(source));
+        return null;
+      },
+      play: (_) async => playCount += 1,
+      position: (_) => const Duration(minutes: 3),
+      seek: (position, _) async => seeks.add(position),
+    );
+    addTearDown(handler.disposeHandler);
+    await _syncConfig(handler);
+    await handler.setQueueData(const [_currentTrack, _nextRemoteTrack]);
+    await handler.play();
+    network.emit(NetworkConnectionType.offline);
+
+    final advance = handler.handlePlaybackCompletedForTesting();
+    await Future<void>.delayed(Duration.zero);
+    expect(loads, ['current']);
+    network.emit(NetworkConnectionType.wifi);
+    await advance;
+
+    expect(loads, ['current', 'next']);
+    expect(handler.mediaItem.value?.id, 'next');
+    expect(playCount, 2);
+    expect(seeks, isEmpty);
+  });
+
+  test('自动续播中引擎加载失败进入 idle 时，媒体服务仍收到缓冲状态', () async {
+    final player = _ProcessingStatePlayer();
+    final network = _FakeNetworkStatusPort(NetworkConnectionType.wifi);
+    var nextLoads = 0;
+    final handler = _handler(
+      player: player,
+      network: network,
+      fetchSongUrl: _fetchPlaybackUrl,
+      setAudioSource: (source, _) async {
+        player.emit(ProcessingState.loading);
+        if (_sourceId(source) == 'last' && ++nextLoads == 1) {
+          network.emit(NetworkConnectionType.offline);
+          player.emit(ProcessingState.idle);
+          throw PlayerException(0, 'Source error', null);
+        }
+        player.emit(ProcessingState.ready);
+        return null;
+      },
+    );
+    addTearDown(player.dispose);
+    addTearDown(handler.disposeHandler);
+    await _syncConfig(handler);
+    await handler.setQueueData(const [_currentTrack, _lastTrack]);
+    await handler.play();
+
+    final states = <AudioProcessingState>[];
+    final subscription = handler.playbackState.listen(
+      (state) => states.add(state.processingState),
+    );
+    addTearDown(subscription.cancel);
+    final advance = handler.handlePlaybackCompletedForTesting();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(player.processingState, ProcessingState.idle);
+    expect(
+      handler.playbackState.value.processingState,
+      AudioProcessingState.buffering,
+    );
+    expect(states, isNot(contains(AudioProcessingState.idle)));
+
+    network.emit(NetworkConnectionType.wifi);
+    await advance;
+    expect(handler.mediaItem.value?.id, 'last');
+    expect(
+      handler.playbackState.value.processingState,
+      AudioProcessingState.ready,
+    );
+  });
+
+  for (final (action, cancel, expectedTrack) in [
+    ('暂停', (HeAudioHandler handler) => handler.pause(), 'current'),
+    ('手动切歌', (HeAudioHandler handler) => handler.playIndex(2), 'last'),
+    (
+      '开启单曲循环',
+      (HeAudioHandler handler) => handler.setSingleLoopMode(true),
+      'current',
+    ),
+    (
+      '睡眠定时到期',
+      (HeAudioHandler handler) async {
+        await handler.setSleepTimer(
+          const Duration(minutes: 1),
+          stopAfterCurrent: true,
+        );
+        await handler.expireSleepTimerForTesting();
+      },
+      'current',
+    ),
+  ]) {
+    test('$action取消等待联网的自动续播', () async {
+      final loads = <String>[];
+      var playCount = 0;
+      final network = _FakeNetworkStatusPort(NetworkConnectionType.wifi);
+      final handler = _handler(
+        network: network,
+        fetchSongUrl: _fetchPlaybackUrl,
+        setAudioSource: (source, _) async {
+          loads.add(_sourceId(source));
+          return null;
+        },
+        play: (_) async => playCount += 1,
+      );
+      addTearDown(handler.disposeHandler);
+      await _syncConfig(handler);
+      await handler.setQueueData(const [
+        _currentTrack,
+        _nextRemoteTrack,
+        _lastTrack,
+      ]);
+      await handler.play();
+      network.emit(NetworkConnectionType.offline);
+      final advance = handler.handlePlaybackCompletedForTesting();
+      await Future<void>.delayed(Duration.zero);
+
+      await cancel(handler);
+      network.emit(NetworkConnectionType.wifi);
+      await advance;
+      await Future<void>.delayed(Duration.zero);
+
+      expect(loads, ['current', if (expectedTrack == 'last') 'last']);
+      expect(handler.mediaItem.value?.id, expectedTrack);
+      expect(playCount, expectedTrack == 'last' ? 2 : 1);
+    });
+  }
 
   test('离线解析快速失败且不消耗 URL 请求', () async {
     final network = _FakeNetworkStatusPort(NetworkConnectionType.offline);
@@ -362,7 +588,35 @@ void main() {
   });
 }
 
+const _currentTrack = AudioTrack(
+  id: 'current',
+  title: '当前歌曲',
+  url: 'https://audio/current.mp3',
+);
+const _nextRemoteTrack = AudioTrack(
+  id: 'next',
+  title: '下一首',
+  url: '',
+  platform: 'qq',
+);
+const _lastTrack = AudioTrack(
+  id: 'last',
+  title: '最后一首',
+  url: 'https://audio/last.mp3',
+);
+
+String _sourceId(AudioSource source) =>
+    ((source as UriAudioSource).tag as MediaItem).id;
+
+Future<Map<String, dynamic>> _fetchPlaybackUrl({
+  required String songId,
+  required String platform,
+  int? quality,
+  String? format,
+}) async => {'url': 'https://audio/$songId.mp3'};
+
 HeAudioHandler _handler({
+  AudioPlayer? player,
   required _FakeNetworkStatusPort network,
   required HeAudioHandlerFetchSongUrl fetchSongUrl,
   HeAudioHandlerSetAudioSource? setAudioSource,
@@ -372,6 +626,7 @@ HeAudioHandler _handler({
   HeAudioHandlerSeek? seek,
 }) {
   return HeAudioHandler(
+    player: player,
     networkStatusPort: network,
     fetchSongUrlOverride: fetchSongUrl,
     fetchLyricsOverride:
@@ -408,6 +663,27 @@ Future<void> _syncConfig(
     lyricFontPresetIndex: AppLyricFontPreset.medium.index,
     enableWordByWordLyric: false,
   );
+}
+
+class _ProcessingStatePlayer extends AudioPlayer {
+  final _states = StreamController<PlayerState>.broadcast(sync: true);
+
+  @override
+  Stream<PlayerState> get playerStateStream => _states.stream;
+
+  @override
+  ProcessingState processingState = ProcessingState.idle;
+
+  void emit(ProcessingState state) {
+    processingState = state;
+    _states.add(PlayerState(playing, state));
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _states.close();
+    await super.dispose();
+  }
 }
 
 class _FakeNetworkStatusPort implements NetworkStatusPort {

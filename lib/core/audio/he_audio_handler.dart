@@ -337,6 +337,10 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   static const int _fetchSongUrlMaxAttempts = 3;
   static const int _setSourceMaxAttempts = 2;
+  static const _automaticAdvanceRetryDelays = [
+    Duration(seconds: 1),
+    Duration(seconds: 3),
+  ];
   static const int _radioQueueCap = 1000;
   static const int _radioFetchMaxAttempts = 3;
   static const Duration _radioFetchBaseDelay = Duration(seconds: 5);
@@ -528,6 +532,8 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   ({ResolvedAudioSourcePlan plan, double scale})? _installingSourceVolume;
   Future<void>? _volumeUpdate;
   bool _volumeWriteFailed = false;
+  _AutomaticAdvance? _automaticAdvance;
+  _AutomaticAdvanceTarget? _failedAutomaticAdvanceTarget;
   _PendingPlaybackRecovery? _pendingPlaybackRecovery;
   Future<void>? _playbackRecoveryFuture;
   _CommittedPlaybackSource? _committedPlaybackSource;
@@ -832,6 +838,11 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Future<void> setSingleLoopMode(bool enabled) async {
     if (enabled != _singleLoopEnabled) _cancelAutoMix();
     _singleLoopEnabled = enabled;
+    if (enabled &&
+        (_automaticAdvance != null || _failedAutomaticAdvanceTarget != null)) {
+      final transitionId = _beginTransition();
+      _committedPlaybackSource?.transitionId = transitionId;
+    }
     await _player.setLoopMode(enabled ? LoopMode.one : LoopMode.off);
     _broadcastPlaybackState();
   }
@@ -1070,7 +1081,9 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     if (_sleepTimerStopAfterCurrent) {
       final current = _safeTrack(_committedIndex);
       final generation = _armedSourceGeneration ?? _sourceGeneration;
-      if (current != null && generation > 0) {
+      if (current != null &&
+          generation > 0 &&
+          _handledCompletionGeneration != generation) {
         _sleepTimerWaitingForTrackEnd = true;
         _sleepTimerTrackKey = _trackCacheKey(current);
         _sleepTimerSourceGeneration = generation;
@@ -1289,7 +1302,9 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Future<void> play() async {
     _playIntent = true;
     _pausedDuringTransition = false;
-    if (_pendingPlaybackRecovery != null) {
+    if (_automaticAdvance != null) return;
+    if (_failedAutomaticAdvanceTarget != null ||
+        _pendingPlaybackRecovery != null) {
       await retryCurrentPlayback();
       return;
     }
@@ -1311,9 +1326,15 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   @override
   Future<void> pause() async {
+    final cancelledAdvance = _automaticAdvance != null;
+    if (cancelledAdvance) {
+      final transitionId = _beginTransition();
+      _committedPlaybackSource?.transitionId = transitionId;
+    }
     _playIntent = false;
     _pausedDuringTransition = true;
     await _pausePlayer();
+    if (cancelledAdvance) _broadcastPlaybackState();
     if (_sleepTimerWaitingForTrackEnd) {
       _clearSleepTimerState();
       _broadcastSleepTimerState();
@@ -1535,6 +1556,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Future<void> _playNextRadioTrack(
     int transitionId, {
     bool manual = false,
+    _AutomaticAdvance? automaticAdvance,
   }) async {
     try {
       final sourceIndex = _committedIndex;
@@ -1552,14 +1574,15 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           targetIndex: sourceIndex + 1,
         );
       }
-      await _loadTrackAt(
+      await _loadNextTrackAt(
         sourceIndex + 1,
-        autoplay: true,
         transitionId: transitionId,
+        automaticAdvance: automaticAdvance,
       );
     } on _StaleTransitionException {
       return;
     } catch (error) {
+      if (automaticAdvance != null) rethrow;
       if (manual) {
         _clearManualSkipTarget(transitionId);
       }
@@ -2012,6 +2035,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _manualSkipTargetActive = false;
     _armedSourceGeneration = generation;
     _handledCompletionGeneration = null;
+    _cancelAutomaticAdvance();
     queue.add(_tracks.map(_toMediaItem).toList(growable: false));
     _broadcastQueueState();
     _broadcastMediaItem();
@@ -2026,6 +2050,8 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     bool preserveAutoMix = false,
   }) {
     if (!preserveAutoMix) _cancelAutoMix();
+    _cancelAutomaticAdvance();
+    _failedAutomaticAdvanceTarget = null;
     _transitionId += 1;
     _pausedDuringTransition = false;
     _cancelPendingSourcePlans();
@@ -2125,19 +2151,23 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     if (previous != next) _cancelAutoMixCandidate();
     if (previous != next &&
         next != NetworkConnectionType.offline &&
+        _automaticAdvance == null &&
         _tracks.isNotEmpty) {
       unawaited(_preloadNextTrackUrl(_committedIndex));
     }
     if (previous == NetworkConnectionType.offline &&
-        next != NetworkConnectionType.offline &&
-        _pendingPlaybackRecovery != null) {
-      unawaited(_startPlaybackRecovery().catchError((_) {}));
+        next != NetworkConnectionType.offline) {
+      _automaticAdvance?.wake();
+      if (_pendingPlaybackRecovery != null) {
+        unawaited(_startPlaybackRecovery().catchError((_) {}));
+      }
     }
   }
 
   void _handlePlaybackStreamError(Object error, StackTrace stackTrace) {
     final committed = _committedPlaybackSource;
     if (_sourceGeneration != _armedSourceGeneration ||
+        _handledCompletionGeneration == _armedSourceGeneration ||
         _pendingIndex != null ||
         (committed != null && committed.transitionId != _transitionId)) {
       return;
@@ -2411,10 +2441,22 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     }.contains(error.osError?.errorCode);
   }
 
-  /// 强刷当前远程音源。通知栏、播放器按钮和联网恢复共享同一单飞入口。
+  /// 重试失败的续播目标；没有续播失败时，恢复当前远程音源。
   Future<void> retryCurrentPlayback() {
     _playIntent = true;
     _pausedDuringTransition = false;
+    final advance = _automaticAdvance;
+    if (advance != null) return advance.manualRetry ?? Future<void>.value();
+    final target = _failedAutomaticAdvanceTarget;
+    if (target != null) {
+      final transitionId = _beginTransition();
+      final retry = _automaticAdvance = _AutomaticAdvance()..target = target;
+      return retry.manualRetry = _retryAutomaticAdvance(
+        transitionId,
+        retry,
+        target,
+      );
+    }
     _rememberCurrentPlaybackRecovery();
     if (_pendingPlaybackRecovery == null) {
       _requestPlay(_transitionId);
@@ -3333,6 +3375,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     }
     if (_tracks.isEmpty ||
         _singleLoopEnabled ||
+        _pausedDuringTransition ||
         _pendingIndex != null ||
         _desiredIndex != null ||
         _manualSkipTargetActive ||
@@ -3347,22 +3390,85 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     }
     _handledCompletionGeneration = generation;
     final transitionId = _beginTransition();
+    final advance = _automaticAdvance = _AutomaticAdvance();
     _logTransition('completion.accepted', transitionId, generation: generation);
     try {
       if (_isRadioMode && _committedIndex >= _tracks.length - 1) {
-        await _playNextRadioTrack(transitionId);
+        await _playNextRadioTrack(transitionId, automaticAdvance: advance);
         return;
       }
       if (_songListHasMore && _atTraversalEnd) {
         await _ensureSongListNextPageAppended();
         _guardTransition(transitionId);
       }
-      await _playNextAvailableFrom(_committedIndex, transitionId);
+      await _playNextAvailableFrom(
+        _committedIndex,
+        transitionId,
+        automaticAdvance: advance,
+      );
     } on _StaleTransitionException {
       return;
     } catch (error) {
-      _broadcastTransitionError(error, transitionId);
+      _failAutomaticAdvance(advance, error, transitionId);
+    } finally {
+      _finishAutomaticAdvance(advance);
     }
+  }
+
+  Future<void> _retryAutomaticAdvance(
+    int transitionId,
+    _AutomaticAdvance advance,
+    _AutomaticAdvanceTarget target,
+  ) async {
+    try {
+      await _loadTrackAt(
+        target.index,
+        autoplay: true,
+        transitionId: transitionId,
+        shuffleOrder: target.shuffleOrder,
+        shuffleCursor: target.shuffleCursor,
+        forceUrlRefresh: true,
+      );
+    } on _StaleTransitionException {
+      return;
+    } catch (error) {
+      _failAutomaticAdvance(advance, error, transitionId);
+      rethrow;
+    } finally {
+      _finishAutomaticAdvance(advance);
+    }
+  }
+
+  void _failAutomaticAdvance(
+    _AutomaticAdvance advance,
+    Object error,
+    int transitionId,
+  ) {
+    if (!identical(_automaticAdvance, advance)) return;
+    final category = _classifyPlaybackError(error);
+    if (category == _PlaybackFailureCategory.cancelled) return;
+    final target = category == _PlaybackFailureCategory.trackUnavailable
+        ? null
+        : advance.target;
+    _failedAutomaticAdvanceTarget = target;
+    _broadcastTransitionError(
+      error,
+      transitionId,
+      recoverCurrent: false,
+      retryable: target != null,
+    );
+  }
+
+  void _finishAutomaticAdvance(_AutomaticAdvance advance) {
+    if (!identical(_automaticAdvance, advance)) return;
+    _cancelAutomaticAdvance();
+    _broadcastPlaybackState();
+  }
+
+  void _cancelAutomaticAdvance() {
+    final advance = _automaticAdvance;
+    _automaticAdvance = null;
+    advance?.wake();
   }
 
   @visibleForTesting
@@ -3404,7 +3510,11 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     return _refreshNextTrackUrlNearEnd(position);
   }
 
-  Future<void> _playNextAvailableFrom(int sourceIndex, int transitionId) async {
+  Future<void> _playNextAvailableFrom(
+    int sourceIndex,
+    int transitionId, {
+    _AutomaticAdvance? automaticAdvance,
+  }) async {
     final attemptedIndexes = <int>{};
     var cursorIndex = sourceIndex;
     var draftOrder = <int>[..._shuffleOrder];
@@ -3445,10 +3555,10 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         );
       }
       try {
-        await _loadTrackAt(
+        await _loadNextTrackAt(
           nextIndex,
-          autoplay: true,
           transitionId: transitionId,
+          automaticAdvance: automaticAdvance,
           shuffleOrder: _shuffleEnabled ? draftOrder : null,
           shuffleCursor: _shuffleEnabled ? draftCursor : null,
         );
@@ -3465,12 +3575,72 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     throw lastError ?? const _NoPlayableTrackException();
   }
 
+  Future<void> _loadNextTrackAt(
+    int index, {
+    required int transitionId,
+    required _AutomaticAdvance? automaticAdvance,
+    List<int>? shuffleOrder,
+    int? shuffleCursor,
+  }) async {
+    automaticAdvance?.target = _AutomaticAdvanceTarget(
+      index,
+      shuffleOrder,
+      shuffleCursor,
+    );
+    for (var attempt = 0; ; attempt += 1) {
+      _guardTransition(transitionId);
+      try {
+        await _loadTrackAt(
+          index,
+          autoplay: true,
+          transitionId: transitionId,
+          shuffleOrder: shuffleOrder,
+          shuffleCursor: shuffleCursor,
+          forceUrlRefresh: attempt > 0,
+        );
+        return;
+      } catch (error) {
+        _guardTransition(transitionId);
+        if (automaticAdvance == null ||
+            !identical(_automaticAdvance, automaticAdvance) ||
+            attempt >= _automaticAdvanceRetryDelays.length ||
+            !_canRetryAutomaticAdvance(error)) {
+          rethrow;
+        }
+        if (_networkConnectionType != NetworkConnectionType.offline) {
+          await automaticAdvance.wait(_automaticAdvanceRetryDelays[attempt]);
+        }
+        while (_networkConnectionType == NetworkConnectionType.offline) {
+          _guardTransition(transitionId);
+          await automaticAdvance.wait();
+        }
+      }
+    }
+  }
+
+  bool _canRetryAutomaticAdvance(Object error) {
+    return switch (_classifyPlaybackError(error)) {
+      _PlaybackFailureCategory.networkUnavailable ||
+      _PlaybackFailureCategory.globalTransient => true,
+      _PlaybackFailureCategory.unknown =>
+        error is PlayerException ||
+            error is SocketException ||
+            error is TimeoutException,
+      _ => false,
+    };
+  }
+
   _PlaybackFailureCategory _classifyPlaybackError(Object error) {
     if (error is _StaleTransitionException ||
         error is PlayerInterruptedException) {
       return _PlaybackFailureCategory.cancelled;
     }
-    if (error is _TrackUnavailableException) {
+    final statusCode = error is DioException
+        ? error.response?.statusCode
+        : null;
+    if (error is _TrackUnavailableException ||
+        statusCode == 404 ||
+        statusCode == 410) {
       return _PlaybackFailureCategory.trackUnavailable;
     }
     if (error is _NetworkUnavailableException ||
@@ -3478,10 +3648,6 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       return _PlaybackFailureCategory.networkUnavailable;
     }
     if (error is DioException) {
-      final statusCode = error.response?.statusCode;
-      if (statusCode == 404 || statusCode == 410) {
-        return _PlaybackFailureCategory.trackUnavailable;
-      }
       if (error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.sendTimeout ||
           error.type == DioExceptionType.receiveTimeout ||
@@ -3495,13 +3661,19 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     return _PlaybackFailureCategory.unknown;
   }
 
-  void _broadcastTransitionError(Object error, int transitionId) {
+  void _broadcastTransitionError(
+    Object error,
+    int transitionId, {
+    bool recoverCurrent = true,
+    bool retryable = true,
+  }) {
     if (transitionId != _transitionId ||
         _classifyPlaybackError(error) == _PlaybackFailureCategory.cancelled) {
       return;
     }
     final category = _classifyPlaybackError(error);
-    if (category == _PlaybackFailureCategory.networkUnavailable) {
+    if (recoverCurrent &&
+        category == _PlaybackFailureCategory.networkUnavailable) {
       _rememberCurrentPlaybackRecovery();
     }
     _logTransition(
@@ -3513,7 +3685,8 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       'type': 'playbackTransitionError',
       'transitionId': transitionId,
       'code': category.name,
-      'retryable': category != _PlaybackFailureCategory.trackUnavailable,
+      'retryable':
+          retryable && category != _PlaybackFailureCategory.trackUnavailable,
     });
   }
 
@@ -3716,6 +3889,13 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   void _broadcastPlaybackState() {
+    final processingState = _player.processingState;
+    // AudioService treats idle as a stop, even when a failed engine load is
+    // about to be retried as part of an ongoing automatic transition.
+    final waitingForNext =
+        processingState == ProcessingState.idle &&
+        _automaticAdvance != null &&
+        _playIntent;
     playbackState.add(
       PlaybackState(
         controls: <MediaControl>[
@@ -3730,7 +3910,9 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           MediaAction.seekBackward,
         },
         androidCompactActionIndices: const <int>[0, 1, 2],
-        processingState: _mapProcessingState(_player.processingState),
+        processingState: waitingForNext
+            ? AudioProcessingState.buffering
+            : _mapProcessingState(processingState),
         playing: _player.playing,
         updatePosition: _player.position,
         bufferedPosition: _player.bufferedPosition,
@@ -4895,6 +5077,40 @@ class _PendingPlaybackRecovery {
   final String trackKey;
   final int index;
   final Duration position;
+}
+
+class _AutomaticAdvanceTarget {
+  const _AutomaticAdvanceTarget(
+    this.index,
+    this.shuffleOrder,
+    this.shuffleCursor,
+  );
+
+  final int index;
+  final List<int>? shuffleOrder;
+  final int? shuffleCursor;
+}
+
+class _AutomaticAdvance {
+  _AutomaticAdvanceTarget? target;
+  Future<void>? manualRetry;
+  Completer<void>? _waiter;
+
+  Future<void> wait([Duration? delay]) async {
+    final waiter = _waiter = Completer<void>();
+    final timer = delay == null ? null : Timer(delay, wake);
+    try {
+      await waiter.future;
+    } finally {
+      timer?.cancel();
+    }
+  }
+
+  void wake() {
+    final waiter = _waiter;
+    _waiter = null;
+    waiter?.complete();
+  }
 }
 
 late final HeAudioHandler globalHeAudioHandler;
