@@ -1559,10 +1559,22 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _AutomaticAdvance? automaticAdvance,
   }) async {
     try {
-      final sourceIndex = _committedIndex;
-      final appended = await _ensureRadioNextPageAppended();
+      while (_committedIndex + 1 >= _tracks.length) {
+        try {
+          await _ensureRadioNextPageAppended();
+          break;
+        } on _NetworkUnavailableException {
+          if (automaticAdvance == null) rethrow;
+          while (_networkConnectionType == NetworkConnectionType.offline) {
+            _guardTransition(transitionId);
+            await automaticAdvance.wait();
+          }
+          _guardTransition(transitionId);
+        }
+      }
       _guardTransition(transitionId);
-      if (!appended || _tracks.length <= sourceIndex + 1) {
+      final targetIndex = _committedIndex + 1;
+      if (_tracks.length <= targetIndex) {
         if (manual) {
           _clearManualSkipTarget(transitionId);
         }
@@ -1571,11 +1583,11 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       if (manual) {
         _broadcastManualSkipTarget(
           transitionId: transitionId,
-          targetIndex: sourceIndex + 1,
+          targetIndex: targetIndex,
         );
       }
       await _loadNextTrackAt(
-        sourceIndex + 1,
+        targetIndex,
         transitionId: transitionId,
         automaticAdvance: automaticAdvance,
       );

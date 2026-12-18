@@ -136,6 +136,81 @@ void main() {
     expect(seeks, isEmpty);
   });
 
+  test('电台队尾播完时离线，重连后跨页续播且不恢复旧进度', () async {
+    final loads = <String>[];
+    final seeks = <Duration>[];
+    final pages = <int>[];
+    var playCount = 0;
+    final network = _FakeNetworkStatusPort(NetworkConnectionType.wifi);
+    final prefetchStarted = Completer<void>();
+    final prefetch = Completer<List<SongInfo>>();
+    final handler = _handler(
+      network: network,
+      fetchSongUrl: _fetchPlaybackUrl,
+      fetchRadioSongs:
+          ({
+            required id,
+            required platform,
+            pageIndex = 1,
+            pageSize = 50,
+          }) async {
+            pages.add(pageIndex);
+            if (pages.length == 1) {
+              prefetchStarted.complete();
+              return prefetch.future;
+            }
+            return const [
+              SongInfo(
+                name: '下一页歌曲',
+                subtitle: '',
+                id: 'next',
+                duration: 1000,
+                mvId: '',
+                album: null,
+                artists: [],
+                links: [],
+                platform: 'qq',
+                cover: '',
+              ),
+            ];
+          },
+      setAudioSource: (source, _) async {
+        loads.add(_sourceId(source));
+        return null;
+      },
+      play: (_) async => playCount += 1,
+      seek: (position, _) async => seeks.add(position),
+    );
+    addTearDown(handler.disposeHandler);
+    await _syncConfig(handler);
+    await handler.setQueueData(
+      const [_currentTrack],
+      isRadioMode: true,
+      currentRadioId: 'radio-1',
+      currentRadioPlatform: 'qq',
+      currentRadioPageIndex: 1,
+    );
+    await handler.play();
+    await prefetchStarted.future;
+    expect(playCount, 1);
+
+    network.emit(NetworkConnectionType.offline);
+    final advance = handler.handlePlaybackCompletedForTesting();
+    prefetch.completeError(StateError('connection lost'));
+    await Future<void>.delayed(Duration.zero);
+    expect(pages, [2]);
+    expect(loads, ['current']);
+
+    network.emit(NetworkConnectionType.wifi);
+    await advance;
+
+    expect(pages, [2, 2]);
+    expect(loads, ['current', 'next']);
+    expect(handler.mediaItem.value?.id, 'next');
+    expect(playCount, 2);
+    expect(seeks, isEmpty);
+  });
+
   test('自动续播中引擎加载失败进入 idle 时，媒体服务仍收到缓冲状态', () async {
     final player = _ProcessingStatePlayer();
     final network = _FakeNetworkStatusPort(NetworkConnectionType.wifi);
@@ -619,6 +694,7 @@ HeAudioHandler _handler({
   AudioPlayer? player,
   required _FakeNetworkStatusPort network,
   required HeAudioHandlerFetchSongUrl fetchSongUrl,
+  HeAudioHandlerFetchRadioSongs? fetchRadioSongs,
   HeAudioHandlerSetAudioSource? setAudioSource,
   HeAudioHandlerPlay? play,
   HeAudioHandlerPause? pause,
@@ -629,6 +705,7 @@ HeAudioHandler _handler({
     player: player,
     networkStatusPort: network,
     fetchSongUrlOverride: fetchSongUrl,
+    fetchRadioSongsOverride: fetchRadioSongs,
     fetchLyricsOverride:
         ({
           required String trackId,
