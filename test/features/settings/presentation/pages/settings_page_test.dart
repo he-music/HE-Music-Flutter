@@ -1009,6 +1009,58 @@ void main() {
     );
   });
 
+  testWidgets('iPad settings keep separate sidebar and detail back buttons', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1024, 768);
+    addTearDown(tester.view.reset);
+    final skin = AppSkinRegistry.withCustom(
+      AppThemeAccent.appleBlue,
+      null,
+    ).resolve(null);
+    final theme = AppTheme.light(
+      skin,
+      uiStyle: AppUiStyle.cupertino,
+    ).copyWith(platform: TargetPlatform.iOS);
+    await tester.pumpWidget(_buildSettingsApp(theme: theme));
+    await tester.pumpAndSettle();
+    final router = GoRouter.of(tester.element(find.byType(SettingsPage)));
+    router.go(AppRoutes.home);
+    await tester.pumpAndSettle();
+    final settingsRoute = router.push<void>(AppRoutes.settings);
+    await tester.pumpAndSettle();
+
+    final sidebarBack = find.descendant(
+      of: find.byKey(const ValueKey('settings-sidebar-surface')),
+      matching: find.byType(AppBackButton),
+    );
+    final detailBack = find.descendant(
+      of: find.byKey(const ValueKey('settings-detail-pane')),
+      matching: find.byType(AppBackButton),
+    );
+    await tester.tap(find.text('通用'));
+    await tester.pumpAndSettle();
+    final about = find.text('关于与更新');
+    await tester.tap(about);
+    await tester.pumpAndSettle();
+
+    expect(sidebarBack, findsOneWidget);
+    expect(detailBack, findsOneWidget);
+    await tester.tap(detailBack);
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutPage), findsNothing);
+    expect(about, findsOneWidget);
+
+    await tester.tap(about);
+    await tester.pumpAndSettle();
+    await tester.tap(sidebarBack);
+    await tester.pumpAndSettle();
+    expect(find.text('home-page'), findsOneWidget);
+    expect(find.byType(SettingsPage), findsNothing);
+    await settingsRoute;
+  });
+
   for (final (platform, style) in [
     (TargetPlatform.iOS, AppUiStyle.cupertino),
     (TargetPlatform.android, AppUiStyle.material),

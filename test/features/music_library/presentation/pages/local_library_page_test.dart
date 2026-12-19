@@ -119,7 +119,9 @@ void main() {
         _buildTestApp(controllerFactory: _PopulatedLocalLibraryController.new),
       );
       await tester.pumpAndSettle();
-      await tester.longPress(find.text('歌曲 A'));
+      await tester.tap(find.byTooltip('批量操作'));
+      await tester.pump();
+      await tester.tap(find.text('歌曲 A'));
       await tester.pump();
       await tester.tap(find.text('歌曲 B'));
       await tester.pump();
@@ -154,7 +156,9 @@ void main() {
         _buildTestApp(controllerFactory: _PopulatedLocalLibraryController.new),
       );
       await tester.pumpAndSettle();
-      await tester.longPress(find.text('歌曲 A'));
+      await tester.tap(find.byTooltip('批量操作'));
+      await tester.pump();
+      await tester.tap(find.text('歌曲 A'));
       await tester.pump();
       await tester.tap(find.text('歌曲 B'));
       await tester.pump();
@@ -177,6 +181,46 @@ void main() {
   );
 
   for (final style in AppUiStyle.values) {
+    testWidgets('only the batch button enters local song selection ($style)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _buildTestApp(
+          uiStyle: style,
+          controllerFactory: _PopulatedLocalLibraryController.new,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final batchButton = find.byTooltip('批量操作');
+      expect(batchButton, findsOneWidget);
+      await tester.longPress(find.text('歌曲 A'));
+      await tester.pumpAndSettle();
+      expect(_songItem(tester, '歌曲 A').selectable, isFalse);
+      expect(batchButton, findsOneWidget);
+
+      await tester.tap(batchButton);
+      await tester.pumpAndSettle();
+
+      expect(batchButton, findsNothing);
+      expect(_songItem(tester, '歌曲 A').selectable, isTrue);
+      expect(_songItem(tester, '歌曲 A').selected, isFalse);
+      await tester.tap(find.text('歌曲 A'));
+      await tester.pumpAndSettle();
+      expect(_songItem(tester, '歌曲 A').selected, isTrue);
+
+      await tester.tap(find.text('歌曲 A'));
+      await tester.pumpAndSettle();
+      expect(_songItem(tester, '歌曲 A').selected, isFalse);
+      expect(_songItem(tester, '歌曲 A').selectable, isTrue);
+
+      await tester.tap(find.byTooltip('取消'));
+      await tester.pumpAndSettle();
+      expect(_songItem(tester, '歌曲 A').selectable, isFalse);
+      expect(batchButton, findsOneWidget);
+      await _disposePage(tester);
+    });
+
     testWidgets('local sorting confirms drafts in the shared sheet ($style)', (
       tester,
     ) async {
@@ -309,9 +353,9 @@ void main() {
     expect(find.byType(AppBar), findsNothing);
     expect(tester.widget<CupertinoNavigationBar>(bar).bottom, isNull);
 
-    await tester.longPress(find.text('歌曲 A'));
+    await tester.tap(find.byTooltip('批量操作'));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: bar, matching: find.text('1')), findsOneWidget);
+    expect(find.descendant(of: bar, matching: find.text('0')), findsOneWidget);
     expect(
       find.descendant(of: bar, matching: find.byTooltip('全选')),
       findsOneWidget,
@@ -460,7 +504,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.longPress(find.text('歌曲 A'));
+    await tester.tap(find.byTooltip('批量操作'));
     await tester.pump();
 
     expect(_findSkinIcon(AppSkinIconRole.close), findsOneWidget);
@@ -489,7 +533,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.longPress(find.text('歌曲 A'));
+    await tester.tap(find.byTooltip('批量操作'));
+    await tester.pump();
+    await tester.tap(find.text('歌曲 A'));
     await tester.pump();
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));

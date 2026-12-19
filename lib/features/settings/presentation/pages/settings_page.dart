@@ -181,7 +181,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             config,
                             sectionId,
                             cupertino: cupertinoSplit,
-                            showBack: !hasLocalDestination,
                           ),
                         ),
                         if (cupertinoSplit)
@@ -302,7 +301,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     AppConfigState config,
     String? sectionId, {
     required bool cupertino,
-    required bool showBack,
   }) {
     final entries = [
       for (final section in settingsSections)
@@ -361,10 +359,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 14, 4),
               child: Row(
                 children: [
-                  if (showBack)
-                    const AppBackButton()
-                  else
-                    const SizedBox(width: 12, height: 44),
+                  const AppBackButton(),
                   Expanded(
                     child: Text(
                       AppI18n.t(config, 'settings.title'),

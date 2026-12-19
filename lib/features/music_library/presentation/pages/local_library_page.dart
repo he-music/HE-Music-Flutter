@@ -147,7 +147,11 @@ class _LocalLibraryPageState extends ConsumerState<LocalLibraryPage> {
                 loadingMore: controller.loadingMore,
                 hasMore: controller.hasMore,
                 loadMoreErrorMessage: controller.loadMoreErrorMessage,
-                onViewChanged: (view) => setState(() => _view = view),
+                onViewChanged: (view) {
+                  if (_view == view) return;
+                  if (isMultiSelectMode) selectionController.exitMultiSelect();
+                  setState(() => _view = view);
+                },
                 onPlayTap: (index) =>
                     playLocalSongs(ref, songs, startIndex: index),
                 onPlayGroupTap: (groupSongs, index) =>
@@ -167,7 +171,9 @@ class _LocalLibraryPageState extends ConsumerState<LocalLibraryPage> {
                   }
                 },
                 onLoadMore: controller.loadMore,
-                onLongPress: selectionController.enterMultiSelect,
+                onEnterMultiSelect: isMultiSelectMode
+                    ? null
+                    : selectionController.enterMultiSelect,
                 onSelectionToggle: selectionController.toggleSelection,
               ),
               loading: () => const Center(child: AppActivityIndicator()),
@@ -504,7 +510,7 @@ class _SongList extends StatelessWidget {
     required this.onMoreTap,
     required this.onSortChanged,
     required this.onLoadMore,
-    required this.onLongPress,
+    required this.onEnterMultiSelect,
     required this.onSelectionToggle,
   });
 
@@ -528,7 +534,7 @@ class _SongList extends StatelessWidget {
   final void Function(LocalSong song) onMoreTap;
   final Future<void> Function(SongSortPreference) onSortChanged;
   final Future<void> Function() onLoadMore;
-  final void Function(String songId) onLongPress;
+  final VoidCallback? onEnterMultiSelect;
   final void Function(String songId) onSelectionToggle;
 
   @override
@@ -598,6 +604,17 @@ class _SongList extends StatelessWidget {
                   ),
                 ),
               ),
+              if (view == _LocalLibraryView.songs &&
+                  songs.isNotEmpty &&
+                  onEnterMultiSelect != null)
+                AppIconButton(
+                  onPressed: onEnterMultiSelect,
+                  tooltip: AppI18n.tByLocaleCode(
+                    localeCode,
+                    'detail.batch.action',
+                  ),
+                  icon: const AppSkinIcon(role: AppSkinIconRole.batchSelectAll),
+                ),
               Visibility(
                 visible: view == _LocalLibraryView.songs,
                 maintainSize: true,
@@ -658,7 +675,6 @@ class _SongList extends StatelessWidget {
           return _LocalSongRow(
             song: song,
             localeCode: localeCode,
-            onLongPress: () => onLongPress(song.id),
             onPlayTap: () => onPlayTap(index),
             onMoreTap: () => onMoreTap(song),
             onSelectionToggle: () => onSelectionToggle(song.id),
@@ -786,7 +802,6 @@ class _LocalSongRow extends ConsumerWidget {
   const _LocalSongRow({
     required this.song,
     required this.localeCode,
-    required this.onLongPress,
     required this.onPlayTap,
     required this.onMoreTap,
     required this.onSelectionToggle,
@@ -794,7 +809,6 @@ class _LocalSongRow extends ConsumerWidget {
 
   final LocalSong song;
   final String localeCode;
-  final VoidCallback onLongPress;
   final VoidCallback onPlayTap;
   final VoidCallback onMoreTap;
   final VoidCallback onSelectionToggle;
@@ -809,26 +823,23 @@ class _LocalSongRow extends ConsumerWidget {
         ),
       ),
     );
-    return GestureDetector(
-      onLongPress: onLongPress,
-      child: LocalSongListItem(
-        song: song,
-        data: SongListItemData(
-          title: song.title,
-          artistAlbumText: '${song.artist} - ${song.album}',
-          subtitleText: song.filePath,
-          coverBytes: song.artworkBytes,
-          tags: <String>[
-            AppI18n.tByLocaleCode(localeCode, 'local.tag.local'),
-            if (song.formatLabel.isNotEmpty) song.formatLabel,
-          ],
-        ),
-        selectable: selection.isMultiSelectMode,
-        selected: selection.isSelected,
-        onTap: selection.isMultiSelectMode ? onSelectionToggle : onPlayTap,
-        onSelectTap: onSelectionToggle,
-        onMoreTap: selection.isMultiSelectMode ? null : onMoreTap,
+    return LocalSongListItem(
+      song: song,
+      data: SongListItemData(
+        title: song.title,
+        artistAlbumText: '${song.artist} - ${song.album}',
+        subtitleText: song.filePath,
+        coverBytes: song.artworkBytes,
+        tags: <String>[
+          AppI18n.tByLocaleCode(localeCode, 'local.tag.local'),
+          if (song.formatLabel.isNotEmpty) song.formatLabel,
+        ],
       ),
+      selectable: selection.isMultiSelectMode,
+      selected: selection.isSelected,
+      onTap: selection.isMultiSelectMode ? onSelectionToggle : onPlayTap,
+      onSelectTap: onSelectionToggle,
+      onMoreTap: selection.isMultiSelectMode ? null : onMoreTap,
     );
   }
 }

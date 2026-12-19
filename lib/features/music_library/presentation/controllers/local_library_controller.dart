@@ -43,11 +43,8 @@ class LocalLibrarySelectionController
   @override
   LocalLibrarySelectionState build() => const LocalLibrarySelectionState();
 
-  void enterMultiSelect(String songId) {
-    state = LocalLibrarySelectionState(
-      isMultiSelectMode: true,
-      selectedSongIds: Set<String>.unmodifiable(<String>{songId}),
-    );
+  void enterMultiSelect() {
+    state = const LocalLibrarySelectionState(isMultiSelectMode: true);
   }
 
   void exitMultiSelect() {
@@ -60,7 +57,7 @@ class LocalLibrarySelectionController
       selected.add(songId);
     }
     state = LocalLibrarySelectionState(
-      isMultiSelectMode: selected.isNotEmpty,
+      isMultiSelectMode: true,
       selectedSongIds: Set<String>.unmodifiable(selected),
     );
   }
