@@ -2300,88 +2300,108 @@ void main() {
     expect(radioRequestPages, <int>[2]);
   });
 
-  test('playHistoryItem should restore radio queue and radio mode', () async {
-    final apiClient = _FakeOnlineApiClient(
-      handlers: <String, Future<Map<String, dynamic>> Function()>{
-        'song-10': () async => const <String, dynamic>{
-          'url': 'https://example.com/song-10.mp3',
-        },
-        'song-11': () async => const <String, dynamic>{
-          'url': 'https://example.com/song-11.mp3',
-        },
-      },
-    );
-    final radioApiClient = _FakeRadioApiClient(
-      pages: <int, List<SongInfo>>{
-        3: const <SongInfo>[
-          SongInfo(
-            name: '历史歌一',
-            subtitle: '',
-            id: 'song-10',
-            duration: 1000,
-            mvId: '',
-            album: null,
-            artists: <SongInfoArtistInfo>[
-              SongInfoArtistInfo(id: 'a-1', name: '歌手'),
-            ],
-            links: <LinkInfo>[],
-            platform: 'qq',
-            cover: '',
-          ),
-          SongInfo(
-            name: '历史歌二',
-            subtitle: '',
-            id: 'song-11',
-            duration: 1000,
-            mvId: '',
-            album: null,
-            artists: <SongInfoArtistInfo>[
-              SongInfoArtistInfo(id: 'a-1', name: '歌手'),
-            ],
-            links: <LinkInfo>[],
-            platform: 'qq',
-            cover: '',
-          ),
-        ],
-      },
-    );
-    final audioPlayer = _FakeAudioPlayerPort();
-    final container = ProviderContainer(
-      overrides: [
-        appConfigProvider.overrideWith(_TestAppConfigController.new),
-        audioPlayerPortProvider.overrideWithValue(audioPlayer),
-        playerPlaybackApiClientProvider.overrideWithValue(apiClient),
-        radioApiClientProvider.overrideWithValue(radioApiClient),
-      ],
-    );
-    addTearDown(container.dispose);
-
-    final controller = container.read(playerControllerProvider.notifier);
-    await controller.setPlayMode(PlayerPlayMode.shuffle);
-    await controller.playHistoryItem(
-      const PlayerHistoryItem(
-        id: 'song-11',
-        title: '历史歌二',
-        artist: '歌手',
-        album: '',
-        artworkUrl: '',
-        url: '',
-        playedAt: 1,
-        platform: 'qq',
-        isRadioMode: true,
-        currentRadioId: 'radio-2',
-        currentRadioPlatform: 'qq',
-        currentRadioPageIndex: 3,
-      ),
+  group('playHistoryItem treats radio history as ordinary playback', () {
+    const item = PlayerHistoryItem(
+      id: 'song-12',
+      title: '选中的历史歌曲',
+      artist: '歌手',
+      album: '专辑',
+      albumId: 'album-1',
+      artworkUrl: '',
+      url: '',
+      playedAt: 1,
+      platform: 'qq',
+      isRadioMode: true,
+      currentRadioId: 'radio-2',
+      currentRadioPlatform: 'qq',
+      currentRadioPageIndex: 3,
     );
 
-    final state = container.read(playerControllerProvider);
-    expect(state.isRadioMode, isTrue);
-    expect(state.currentRadioId, 'radio-2');
-    expect(state.currentRadioPageIndex, 3);
-    expect(state.currentIndex, 1);
-    expect(state.playMode, PlayerPlayMode.sequence);
-    expect(state.previousPlayModeBeforeRadio, PlayerPlayMode.shuffle);
+    for (final hasActiveRadio in [false, true]) {
+      test(
+        hasActiveRadio
+            ? 'exits active radio and inserts the selected song into the queue'
+            : 'starts only the selected song when the queue is empty',
+        () async {
+          final apiClient = _FakeOnlineApiClient(
+            handlers: <String, Future<Map<String, dynamic>> Function()>{
+              'song-1': () async => const <String, dynamic>{
+                'url': 'https://example.com/song-1.mp3',
+              },
+              'song-10': () async => const <String, dynamic>{
+                'url': 'https://example.com/song-10.mp3',
+              },
+              'song-12': () async => const <String, dynamic>{
+                'url': 'https://example.com/song-12.mp3',
+              },
+            },
+          );
+          final radioApiClient = _FakeRadioApiClient(
+            pages: <int, List<SongInfo>>{
+              3: const <SongInfo>[
+                SongInfo(
+                  name: '历史歌一',
+                  subtitle: '',
+                  id: 'song-10',
+                  duration: 1000,
+                  mvId: '',
+                  album: null,
+                  artists: <SongInfoArtistInfo>[
+                    SongInfoArtistInfo(id: 'a-1', name: '歌手'),
+                  ],
+                  links: <LinkInfo>[],
+                  platform: 'qq',
+                  cover: '',
+                ),
+              ],
+            },
+          );
+          final audioPlayer = _FakeAudioPlayerPort();
+          final container = ProviderContainer(
+            overrides: [
+              appConfigProvider.overrideWith(_TestAppConfigController.new),
+              audioPlayerPortProvider.overrideWithValue(audioPlayer),
+              playerPlaybackApiClientProvider.overrideWithValue(apiClient),
+              radioApiClientProvider.overrideWithValue(radioApiClient),
+            ],
+          );
+          addTearDown(container.dispose);
+
+          final controller = container.read(playerControllerProvider.notifier);
+          await controller.setPlayMode(PlayerPlayMode.shuffle);
+          if (hasActiveRadio) {
+            await controller.replaceQueue(
+              _buildQueue(),
+              autoplay: false,
+              isRadioMode: true,
+              currentRadioId: 'radio-1',
+              currentRadioPlatform: 'qq',
+              currentRadioPageIndex: 1,
+            );
+          }
+          await controller.playHistoryItem(item);
+
+          final state = container.read(playerControllerProvider);
+          expect(state.currentTrack?.id, item.id);
+          expect(state.currentTrack?.albumId, item.albumId);
+          expect(
+            state.queue.map((track) => track.id),
+            hasActiveRadio ? ['song-1', item.id, 'song-2'] : [item.id],
+          );
+          expect(state.currentIndex, hasActiveRadio ? 1 : 0);
+          expect(state.isRadioMode, isFalse);
+          expect(state.currentRadioId, isNull);
+          expect(state.currentRadioPlatform, isNull);
+          expect(state.currentRadioPageIndex, isNull);
+          expect(state.playMode, PlayerPlayMode.shuffle);
+          expect(state.previousPlayModeBeforeRadio, isNull);
+          expect(audioPlayer.lastQueueInitialIndex, state.currentIndex);
+          expect(audioPlayer.lastQueueTracks[state.currentIndex].id, item.id);
+          expect(audioPlayer.lastSetQueueIsRadioMode, isFalse);
+          expect(radioApiClient.requestedPages, isEmpty);
+        },
+      );
+    }
   });
 }
 

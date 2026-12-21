@@ -12,7 +12,6 @@ import 'package:he_music_flutter/features/player/domain/entities/player_play_mod
 import 'package:he_music_flutter/features/player/domain/entities/player_track.dart';
 import 'package:he_music_flutter/features/player/presentation/controllers/player_history_manager.dart';
 import 'package:he_music_flutter/features/player/presentation/controllers/player_quality_manager.dart';
-import 'package:he_music_flutter/features/player/presentation/controllers/player_queue_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -22,7 +21,6 @@ void main() {
   late PlayerHistoryDataSource history;
   late PlayerHistoryManager manager;
   late PlayerQualityManager quality;
-  late PlayerQueueManager queueManager;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -37,11 +35,6 @@ void main() {
     quality = PlayerQualityManager(
       platformsReader: () => [],
       configReader: () => throw StateError('No quality preference needed'),
-    );
-    queueManager = PlayerQueueManager(
-      dataSource: const PlayerQueueDataSource(),
-      qualityManager: quality,
-      fetchRadioSongs: (_, _, _) => throw StateError('Not a radio track'),
     );
   });
 
@@ -95,7 +88,6 @@ void main() {
       expect((await history.watchHistory().first).single.path, file.path);
       final track = manager.historyItemToTrack(item);
       await expectLocalSource(track, file.path);
-      await expectLocalSource(queueManager.historyItemToTrack(item), file.path);
 
       const queue = PlayerQueueDataSource();
       await queue.saveQueue(
@@ -132,7 +124,6 @@ void main() {
         expect(item.path, isNull);
         expect(item.playedAt, 123);
         await expectLocalSource(manager.historyItemToTrack(item), source);
-        await expectLocalSource(queueManager.historyItemToTrack(item), source);
       },
     );
   }
@@ -170,27 +161,23 @@ void main() {
         ]),
       });
       final item = (await history.listHistory()).single;
-      for (final track in [
-        manager.historyItemToTrack(item),
-        queueManager.historyItemToTrack(item),
-      ]) {
-        expect(track.path, isNull);
-        expect(track.url, isEmpty);
-        final resolved = await quality.resolveTrackForPlayback([track], 0);
-        expect(resolved.track.platform, 'netease');
-        expect(resolved.track.url, isEmpty);
-        expect(
-          shouldRefreshRemotePlaybackUrl(
-            AudioTrack(
-              id: track.id,
-              title: track.title,
-              url: '',
-              platform: track.platform,
-            ),
+      final track = manager.historyItemToTrack(item);
+      expect(track.path, isNull);
+      expect(track.url, isEmpty);
+      final resolved = await quality.resolveTrackForPlayback([track], 0);
+      expect(resolved.track.platform, 'netease');
+      expect(resolved.track.url, isEmpty);
+      expect(
+        shouldRefreshRemotePlaybackUrl(
+          AudioTrack(
+            id: track.id,
+            title: track.title,
+            url: '',
+            platform: track.platform,
           ),
-          isTrue,
-        );
-      }
+        ),
+        isTrue,
+      );
     },
   );
 
@@ -208,7 +195,6 @@ void main() {
       );
       final item = (await history.listHistory()).single;
       await expectLocalSource(manager.historyItemToTrack(item), file.path);
-      await expectLocalSource(queueManager.historyItemToTrack(item), file.path);
     },
   );
 
