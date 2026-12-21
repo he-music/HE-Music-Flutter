@@ -80,7 +80,7 @@ class _DownloadPageState extends ConsumerState<DownloadPage> {
           title: Text(AppI18n.tByLocaleCode(locale, 'download.title')),
           actions: [
             if (_selectedTab == DownloadPageTab.downloaded)
-              IconButton(
+              AppIconButton(
                 tooltip: AppI18n.tByLocaleCode(
                   locale,
                   'download.library.refresh',

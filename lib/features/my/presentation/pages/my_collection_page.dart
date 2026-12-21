@@ -57,7 +57,7 @@ class _MyCollectionPageState extends ConsumerState<MyCollectionPage> {
           leading: const AppBackButton(),
           title: Text(AppI18n.t(config, 'my.collection')),
           actions: <Widget>[
-            IconButton(
+            AppIconButton(
               onPressed: ref
                   .read(myCollectionControllerProvider.notifier)
                   .refreshAll,

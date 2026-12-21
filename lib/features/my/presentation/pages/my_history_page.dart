@@ -52,7 +52,7 @@ class MyHistoryPage extends ConsumerWidget {
           leading: const AppBackButton(),
           title: Text(AppI18n.t(config, 'my.history')),
           actions: <Widget>[
-            IconButton(
+            AppIconButton(
               onPressed: state.value?.isNotEmpty == true
                   ? () => _clearHistory(context, ref)
                   : null,

@@ -991,7 +991,7 @@ class _EmptyLibrary extends StatelessWidget {
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 16),
-            FilledButton.icon(
+            AppButton.filledIcon(
               onPressed: onScan,
               icon: const Icon(Icons.folder_open_rounded),
               label: Text(AppI18n.tByLocaleCode(localeCode, 'local.scan')),
@@ -1123,7 +1123,7 @@ class _FolderManagerViewState extends ConsumerState<_FolderManagerView> {
           ),
           child: SizedBox(
             width: double.infinity,
-            child: OutlinedButton.icon(
+            child: AppButton.outlinedIcon(
               onPressed: _addFolder,
               icon: const Icon(Icons.create_new_folder_rounded),
               label: Text(
@@ -1278,7 +1278,7 @@ class _FolderListItem extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Switch(value: isEnabled, onChanged: onToggle),
-          IconButton(
+          AppIconButton(
             onPressed: onDelete,
             icon: const Icon(Icons.delete_outline_rounded),
             color: theme.colorScheme.error,
