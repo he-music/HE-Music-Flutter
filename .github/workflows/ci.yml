@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  FLUTTER_VERSION: "3.50.0"
+  FLUTTER_VERSION: "3.50.3"
 
 jobs:
   lint:
