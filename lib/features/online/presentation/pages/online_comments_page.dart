@@ -12,6 +12,7 @@ import '../../../../shared/constants/layout_tokens.dart';
 import '../../../../shared/helpers/detail_cover_preview_helper.dart';
 import '../../../../shared/utils/compact_number_formatter.dart';
 import '../../../../shared/widgets/animated_skeleton.dart';
+import '../../../../shared/widgets/app_adaptive_controls.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_refreshable_scroll_view.dart';
 import '../../../../shared/widgets/app_button.dart';
@@ -138,7 +139,7 @@ class _OnlineCommentsPageState extends ConsumerState<OnlineCommentsPage>
                     ),
                   ),
                 ),
-                IconButton(
+                AppIconButton(
                   onPressed: widget.onToggleFullscreen,
                   icon: Icon(
                     widget.commentsFullscreen
@@ -814,7 +815,7 @@ class _CommentCard extends StatelessWidget {
                   if (hasMoreReplies)
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: TextButton(
+                      child: AppButton.text(
                         onPressed: onViewAllReplies,
                         style: TextButton.styleFrom(
                           visualDensity: VisualDensity.compact,
@@ -923,7 +924,7 @@ class _CommentFooter extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            TextButton(
+            AppButton.text(
               onPressed: onRetry,
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,

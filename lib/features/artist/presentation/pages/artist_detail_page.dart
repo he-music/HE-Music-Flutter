@@ -23,6 +23,7 @@ import '../../../../shared/models/song_list_pagination.dart';
 import '../../../../shared/utils/compact_number_formatter.dart';
 import '../../../../shared/utils/publish_date_formatter.dart';
 import '../../../../shared/utils/cover_resolver.dart';
+import '../../../../shared/widgets/app_adaptive_controls.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_network_image.dart';
 import '../../../../shared/widgets/detail_description_sheet.dart';
@@ -280,7 +281,7 @@ class _ArtistDetailPageState extends ConsumerState<ArtistDetailPage>
                   id: widget.id,
                   platform: widget.platform,
                 ),
-                IconButton(
+                AppIconButton(
                   onPressed: () => unawaited(
                     _toggleArtistFavorite(isFavorited, content: content),
                   ),

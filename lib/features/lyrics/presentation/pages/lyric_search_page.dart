@@ -255,7 +255,7 @@ class _LyricSearchPageState extends ConsumerState<LyricSearchPage> {
                     color: theme.colorScheme.outlineVariant,
                   ),
                 ),
-                suffixIcon: IconButton(
+                suffixIcon: AppIconButton(
                   tooltip: '清空$label',
                   onPressed: _selecting != null || controller.text.isEmpty
                       ? null

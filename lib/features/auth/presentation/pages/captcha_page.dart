@@ -47,7 +47,7 @@ class _CaptchaPageState extends ConsumerState<CaptchaPage> {
       appBar: AppNavigationBar(
         title: Text(AppI18n.t(config, 'captcha.title')),
         actions: <Widget>[
-          IconButton(
+          AppIconButton(
             onPressed: _loading || _verifying ? null : _resetCaptcha,
             icon: const Icon(Icons.refresh_rounded),
             tooltip: AppI18n.t(config, 'captcha.refresh'),

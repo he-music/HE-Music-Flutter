@@ -29,6 +29,7 @@ import '../../../../shared/utils/favorite_song_key.dart';
 import '../../../../shared/widgets/song_actions_sheet.dart';
 import '../../../../shared/widgets/app_refreshable_scroll_view.dart';
 import '../../../../shared/widgets/app_adaptive_controls.dart';
+import '../../../../shared/widgets/app_button.dart';
 import '../../../../shared/widgets/app_search_field.dart';
 import '../../../../shared/widgets/scroll_to_top_overlay.dart';
 import '../../../../shared/utils/cover_resolver.dart';
@@ -607,7 +608,7 @@ class _DiscoverHomeTabState extends ConsumerState<DiscoverHomeTab> {
                       content.loadMoreErrorMessage != null)
                     SliverToBoxAdapter(
                       child: Center(
-                        child: TextButton(
+                        child: AppButton.text(
                           onPressed: homeController.loadMore,
                           child: Text(
                             AppI18n.t(config, 'common.load_more_failed_retry'),
@@ -1708,7 +1709,7 @@ class _HomePlatformError extends StatelessWidget {
           children: <Widget>[
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            OutlinedButton(onPressed: onRetry, child: Text(retryText)),
+            AppButton.outlined(onPressed: onRetry, child: Text(retryText)),
           ],
         ),
       ),

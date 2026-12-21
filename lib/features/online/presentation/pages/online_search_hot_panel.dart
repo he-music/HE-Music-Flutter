@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/i18n/app_i18n.dart';
 import '../../../../app/theme/skin/app_skin_icon.dart';
 import '../../../../app/theme/skin/app_skin_models.dart';
-import '../../../../shared/widgets/plaza_loading_skeleton.dart';
 import '../../../../shared/constants/layout_tokens.dart';
+import '../../../../shared/widgets/app_adaptive_controls.dart';
+import '../../../../shared/widgets/plaza_loading_skeleton.dart';
 
 class OnlineSearchHotPanel extends StatelessWidget {
   const OnlineSearchHotPanel({
@@ -41,10 +42,10 @@ class OnlineSearchHotPanel extends StatelessWidget {
         if (leading != null) ...<Widget>[leading!, const SizedBox(height: 14)],
         ...<Widget>[
           // 没有搜索历史且不在加载中时，隐藏整个历史栏目
-          if (loadingHistory) ...<Widget>[
+          if (loadingHistory || historyKeywords.isNotEmpty) ...<Widget>[
             _SectionHeader(
               title: AppI18n.tByLocaleCode(localeCode, 'search.history.title'),
-              trailing: IconButton(
+              trailing: AppIconButton(
                 onPressed: onClearHistory,
                 tooltip: AppI18n.tByLocaleCode(localeCode, 'common.clear'),
                 icon: const AppSkinIcon(
@@ -52,21 +53,12 @@ class OnlineSearchHotPanel extends StatelessWidget {
                 ),
               ),
             ),
-            const KeywordWrapSkeleton(
-              itemWidths: <double>[86, 72, 94, 68, 88, 76],
-            ),
-          ] else if (historyKeywords.isNotEmpty) ...<Widget>[
-            _SectionHeader(
-              title: AppI18n.tByLocaleCode(localeCode, 'search.history.title'),
-              trailing: IconButton(
-                onPressed: onClearHistory,
-                tooltip: AppI18n.tByLocaleCode(localeCode, 'common.clear'),
-                icon: const AppSkinIcon(
-                  role: AppSkinIconRole.searchHistoryClear,
-                ),
-              ),
-            ),
-            _KeywordWrap(items: historyKeywords, onTap: onTapKeyword),
+            if (loadingHistory)
+              const KeywordWrapSkeleton(
+                itemWidths: <double>[86, 72, 94, 68, 88, 76],
+              )
+            else
+              _KeywordWrap(items: historyKeywords, onTap: onTapKeyword),
           ],
           const SizedBox(height: 14),
           _SectionHeader(

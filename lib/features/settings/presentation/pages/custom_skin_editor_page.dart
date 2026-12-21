@@ -82,7 +82,7 @@ class _CustomSkinEditorPageState extends ConsumerState<CustomSkinEditorPage> {
         ),
         actions: <Widget>[
           if (editor.draft != null)
-            IconButton(
+            AppIconButton(
               key: const ValueKey<String>('replace-custom-skin-image'),
               tooltip: AppI18n.tByLocaleCode(
                 config.localeCode,
@@ -92,7 +92,7 @@ class _CustomSkinEditorPageState extends ConsumerState<CustomSkinEditorPage> {
               icon: const Icon(Icons.add_photo_alternate_outlined),
             ),
           if (editor.canDelete)
-            IconButton(
+            AppIconButton(
               key: const ValueKey<String>('delete-custom-skin'),
               tooltip: AppI18n.tByLocaleCode(
                 config.localeCode,
@@ -378,7 +378,7 @@ class _EditorWorkbenchState extends State<_EditorWorkbench> {
                     ),
                   ),
                 const SizedBox(height: 10),
-                IconButton(
+                AppIconButton(
                   key: const ValueKey<String>('swap-custom-skin-brightness'),
                   tooltip: AppI18n.tByLocaleCode(
                     widget.localeCode,

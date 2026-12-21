@@ -189,7 +189,7 @@ class _AccountPasswordPageState extends ConsumerState<AccountPasswordPage> {
       decoration: InputDecoration(
         labelText: AppI18n.t(config, labelKey),
         border: const OutlineInputBorder(),
-        suffixIcon: IconButton(
+        suffixIcon: AppIconButton(
           tooltip: AppI18n.t(
             config,
             visible ? 'settings.password.hide' : 'settings.password.show',
