@@ -292,7 +292,6 @@ class AppSkinColors {
     required this.scaffoldBackground,
     required this.canvasBackground,
     required this.wallpaperFallback,
-    required this.backgroundOverlay,
     required this.cardBackground,
     required this.inputBackground,
     required this.navigationBackground,
@@ -304,14 +303,12 @@ class AppSkinColors {
     required this.fixedControlSurface,
     required this.scrollingContentSurface,
     required this.border,
-    required this.selectionIndicator,
     required this.shadow,
   });
 
   final Color scaffoldBackground;
   final Color canvasBackground;
   final Color wallpaperFallback;
-  final Color backgroundOverlay;
   final Color cardBackground;
   final Color inputBackground;
   final Color navigationBackground;
@@ -323,14 +320,12 @@ class AppSkinColors {
   final Color fixedControlSurface;
   final Color scrollingContentSurface;
   final Color border;
-  final Color selectionIndicator;
   final Color shadow;
 
   AppSkinColors copyWith({
     Color? scaffoldBackground,
     Color? canvasBackground,
     Color? wallpaperFallback,
-    Color? backgroundOverlay,
     Color? cardBackground,
     Color? inputBackground,
     Color? navigationBackground,
@@ -342,14 +337,12 @@ class AppSkinColors {
     Color? fixedControlSurface,
     Color? scrollingContentSurface,
     Color? border,
-    Color? selectionIndicator,
     Color? shadow,
   }) {
     return AppSkinColors(
       scaffoldBackground: scaffoldBackground ?? this.scaffoldBackground,
       canvasBackground: canvasBackground ?? this.canvasBackground,
       wallpaperFallback: wallpaperFallback ?? this.wallpaperFallback,
-      backgroundOverlay: backgroundOverlay ?? this.backgroundOverlay,
       cardBackground: cardBackground ?? this.cardBackground,
       inputBackground: inputBackground ?? this.inputBackground,
       navigationBackground: navigationBackground ?? this.navigationBackground,
@@ -363,7 +356,6 @@ class AppSkinColors {
       scrollingContentSurface:
           scrollingContentSurface ?? this.scrollingContentSurface,
       border: border ?? this.border,
-      selectionIndicator: selectionIndicator ?? this.selectionIndicator,
       shadow: shadow ?? this.shadow,
     );
   }
@@ -379,11 +371,6 @@ class AppSkinColors {
       wallpaperFallback: Color.lerp(
         a.wallpaperFallback,
         b.wallpaperFallback,
-        t,
-      )!,
-      backgroundOverlay: Color.lerp(
-        a.backgroundOverlay,
-        b.backgroundOverlay,
         t,
       )!,
       cardBackground: Color.lerp(a.cardBackground, b.cardBackground, t)!,
@@ -421,11 +408,6 @@ class AppSkinColors {
         t,
       )!,
       border: Color.lerp(a.border, b.border, t)!,
-      selectionIndicator: Color.lerp(
-        a.selectionIndicator,
-        b.selectionIndicator,
-        t,
-      )!,
       shadow: Color.lerp(a.shadow, b.shadow, t)!,
     );
   }
@@ -436,7 +418,6 @@ class AppSkinColors {
         other.scaffoldBackground == scaffoldBackground &&
         other.canvasBackground == canvasBackground &&
         other.wallpaperFallback == wallpaperFallback &&
-        other.backgroundOverlay == backgroundOverlay &&
         other.cardBackground == cardBackground &&
         other.inputBackground == inputBackground &&
         other.navigationBackground == navigationBackground &&
@@ -448,7 +429,6 @@ class AppSkinColors {
         other.fixedControlSurface == fixedControlSurface &&
         other.scrollingContentSurface == scrollingContentSurface &&
         other.border == border &&
-        other.selectionIndicator == selectionIndicator &&
         other.shadow == shadow;
   }
 
@@ -457,7 +437,6 @@ class AppSkinColors {
     scaffoldBackground,
     canvasBackground,
     wallpaperFallback,
-    backgroundOverlay,
     cardBackground,
     inputBackground,
     navigationBackground,
@@ -469,7 +448,6 @@ class AppSkinColors {
     fixedControlSurface,
     scrollingContentSurface,
     border,
-    selectionIndicator,
     shadow,
   ]);
 }
@@ -481,28 +459,24 @@ class AppSkinSurfaces {
     required this.miniPlayerOpacity,
     required this.navigationOpacity,
     required this.scrollingContentOpacity,
-    required this.bottomSheetOpacity,
   });
 
   final double searchOpacity;
   final double miniPlayerOpacity;
   final double navigationOpacity;
   final double scrollingContentOpacity;
-  final double bottomSheetOpacity;
 
   bool get isValid =>
       _isOpacity(searchOpacity) &&
       _isOpacity(miniPlayerOpacity) &&
       _isOpacity(navigationOpacity) &&
-      _isOpacity(scrollingContentOpacity) &&
-      _isOpacity(bottomSheetOpacity);
+      _isOpacity(scrollingContentOpacity);
 
   AppSkinSurfaces copyWith({
     double? searchOpacity,
     double? miniPlayerOpacity,
     double? navigationOpacity,
     double? scrollingContentOpacity,
-    double? bottomSheetOpacity,
   }) {
     return AppSkinSurfaces(
       searchOpacity: searchOpacity ?? this.searchOpacity,
@@ -510,7 +484,6 @@ class AppSkinSurfaces {
       navigationOpacity: navigationOpacity ?? this.navigationOpacity,
       scrollingContentOpacity:
           scrollingContentOpacity ?? this.scrollingContentOpacity,
-      bottomSheetOpacity: bottomSheetOpacity ?? this.bottomSheetOpacity,
     );
   }
 
@@ -532,11 +505,6 @@ class AppSkinSurfaces {
         b.scrollingContentOpacity,
         t,
       ),
-      bottomSheetOpacity: _lerpDouble(
-        a.bottomSheetOpacity,
-        b.bottomSheetOpacity,
-        t,
-      ),
     );
   }
 
@@ -546,8 +514,7 @@ class AppSkinSurfaces {
         other.searchOpacity == searchOpacity &&
         other.miniPlayerOpacity == miniPlayerOpacity &&
         other.navigationOpacity == navigationOpacity &&
-        other.scrollingContentOpacity == scrollingContentOpacity &&
-        other.bottomSheetOpacity == bottomSheetOpacity;
+        other.scrollingContentOpacity == scrollingContentOpacity;
   }
 
   @override
@@ -556,7 +523,6 @@ class AppSkinSurfaces {
     miniPlayerOpacity,
     navigationOpacity,
     scrollingContentOpacity,
-    bottomSheetOpacity,
   );
 }
 
@@ -571,7 +537,6 @@ class AppSkinGeometry {
     required this.shadowOpacity,
     required this.shadowBlurRadius,
     required this.shadowOffset,
-    required this.showNavigationIndicatorPill,
   });
 
   final double controlRadius;
@@ -582,7 +547,6 @@ class AppSkinGeometry {
   final double shadowOpacity;
   final double shadowBlurRadius;
   final Offset shadowOffset;
-  final bool showNavigationIndicatorPill;
 
   bool get isValid =>
       _isNonNegativeFinite(controlRadius) &&
@@ -604,7 +568,6 @@ class AppSkinGeometry {
     double? shadowOpacity,
     double? shadowBlurRadius,
     Offset? shadowOffset,
-    bool? showNavigationIndicatorPill,
   }) {
     return AppSkinGeometry(
       controlRadius: controlRadius ?? this.controlRadius,
@@ -615,8 +578,6 @@ class AppSkinGeometry {
       shadowOpacity: shadowOpacity ?? this.shadowOpacity,
       shadowBlurRadius: shadowBlurRadius ?? this.shadowBlurRadius,
       shadowOffset: shadowOffset ?? this.shadowOffset,
-      showNavigationIndicatorPill:
-          showNavigationIndicatorPill ?? this.showNavigationIndicatorPill,
     );
   }
 
@@ -634,9 +595,6 @@ class AppSkinGeometry {
       shadowOpacity: _lerpDouble(a.shadowOpacity, b.shadowOpacity, t),
       shadowBlurRadius: _lerpDouble(a.shadowBlurRadius, b.shadowBlurRadius, t),
       shadowOffset: Offset.lerp(a.shadowOffset, b.shadowOffset, t)!,
-      showNavigationIndicatorPill: t < 0.5
-          ? a.showNavigationIndicatorPill
-          : b.showNavigationIndicatorPill,
     );
   }
 
@@ -650,8 +608,7 @@ class AppSkinGeometry {
         other.borderWidth == borderWidth &&
         other.shadowOpacity == shadowOpacity &&
         other.shadowBlurRadius == shadowBlurRadius &&
-        other.shadowOffset == shadowOffset &&
-        other.showNavigationIndicatorPill == showNavigationIndicatorPill;
+        other.shadowOffset == shadowOffset;
   }
 
   @override
@@ -664,7 +621,6 @@ class AppSkinGeometry {
     shadowOpacity,
     shadowBlurRadius,
     shadowOffset,
-    showNavigationIndicatorPill,
   );
 }
 

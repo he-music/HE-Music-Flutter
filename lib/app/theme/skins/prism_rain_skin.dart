@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../config/app_theme_accent.dart';
 import '../skin/app_skin_input.dart';
 import '../skin/app_skin_models.dart';
 import '../skin/prism_rain_touch_effect.dart';
@@ -9,8 +8,7 @@ import 'classic_skin.dart';
 const _directory = 'assets/skins/prism_rain';
 
 AppSkinPackage prismRainSkin() {
-  final base = classicSkinForAccent(AppThemeAccent.graphite);
-  return base.copyWith(
+  return AppSkinPackage(
     metadata: AppSkinMetadata(
       id: 'prism_rain',
       nameKey: 'settings.skin.prism_rain.name',
@@ -25,10 +23,10 @@ AppSkinPackage prismRainSkin() {
       samplesWallpaper: true,
       build: _buildRainInteraction,
     ),
-    icons: base.icons.copyWith(
+    icons: classicSkinIconCatalog.copyWith(
       overrides: {
         for (final entry in _icons.entries)
-          entry.key: base.icons[entry.key]!.copyWith(
+          entry.key: classicSkinIconCatalog[entry.key]!.copyWith(
             asset: AppSkinAssetSlot.asset(
               AppSkinAssetDescriptor(
                 path: '$_directory/icons/${entry.value}.svg',
@@ -126,7 +124,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       scaffoldBackground: Colors.transparent,
       canvasBackground: Colors.transparent,
       wallpaperFallback: glass,
-      backgroundOverlay: Colors.transparent,
       cardBackground: content.withValues(alpha: dark ? 0.68 : 0.74),
       inputBackground: glass.withValues(alpha: 0.88),
       navigationBackground: glass.withValues(alpha: 0.65),
@@ -138,7 +135,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       fixedControlSurface: glass,
       scrollingContentSurface: content,
       border: scheme.outlineVariant.withValues(alpha: 0.65),
-      selectionIndicator: primary,
       shadow: const Color(0xFF190F2C),
     ),
     surfaces: AppSkinSurfaces(
@@ -146,7 +142,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       miniPlayerOpacity: dark ? 0.76 : 0.84,
       navigationOpacity: dark ? 0.69 : 0.74,
       scrollingContentOpacity: dark ? 0.68 : 0.74,
-      bottomSheetOpacity: 1,
     ),
     geometry: const AppSkinGeometry(
       controlRadius: 18,
@@ -157,7 +152,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       shadowOpacity: 0.14,
       shadowBlurRadius: 14,
       shadowOffset: Offset(0, 4),
-      showNavigationIndicatorPill: true,
     ),
     background: AppSkinBackgroundConfig(
       wallpaper: _image(dark ? 'wallpaper_dark.webp' : 'wallpaper_light.webp'),

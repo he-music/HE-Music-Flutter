@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -62,6 +64,37 @@ void main() {
       Colors.yellow,
     );
   });
+
+  testWidgets(
+    'switching svg skins shows the fallback until the new svg loads',
+    (tester) async {
+      final resolver = _SwitchingSvgResolver();
+      final icon = AppSkinIcon(
+        role: AppSkinIconRole.search,
+        assetResolver: resolver,
+      );
+      Widget host(AppSkinPackage skin) => MaterialApp(
+        theme: AppTheme.light(skin),
+        themeAnimationDuration: Duration.zero,
+        home: icon,
+      );
+
+      await tester.pumpWidget(host(_skinWithSearchAsset()));
+      await tester.pumpAndSettle();
+      expect(find.byType(SvgPicture), findsOneWidget);
+
+      await tester.pumpWidget(
+        host(_skinWithSearchAsset(path: _alternateSearchAsset)),
+      );
+      expect(find.byType(SvgPicture), findsNothing);
+      expect(find.byIcon(Icons.search_rounded), findsOneWidget);
+
+      resolver.secondAssetReady.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(SvgPicture), findsOneWidget);
+      expect(find.byIcon(Icons.search_rounded), findsNothing);
+    },
+  );
 
   testWidgets('svg load failure falls back to the classic role', (
     tester,
@@ -195,18 +228,22 @@ void main() {
   });
 }
 
-AppSkinPackage _skinWithSearchAsset() {
+const _alternateSearchAsset = 'assets/skins/test/alternate_search.svg';
+
+AppSkinPackage _skinWithSearchAsset({
+  String path = 'assets/skins/test/search.svg',
+}) {
   final classic = classicSkinForAccent(AppThemeAccent.forest);
   final fallback = classic.icons[AppSkinIconRole.search]!;
   return classic.copyWith(
     icons: classic.icons.copyWith(
       overrides: <AppSkinIconRole, AppSkinIconSpec>{
         AppSkinIconRole.search: AppSkinIconSpec(
-          asset: const AppSkinAssetSlot.asset(
+          asset: AppSkinAssetSlot.asset(
             AppSkinAssetDescriptor(
-              path: 'assets/skins/test/search.svg',
+              path: path,
               type: AppSkinAssetType.svg,
-              themeColorSource: Color(0xFF000000),
+              themeColorSource: Colors.black,
             ),
           ),
           fallbackIcon: fallback.fallbackIcon,
@@ -225,6 +262,18 @@ class _SvgResolver implements AppSkinAssetResolver {
         '<svg viewBox="0 0 24 24"><path fill="#000000" d="M0 0h24v24H0z"/></svg>';
     final bytes = Uint8List.fromList(svg.codeUnits);
     return AppSkinAssetLoadSuccess(bytes.buffer.asByteData());
+  }
+}
+
+class _SwitchingSvgResolver extends _SvgResolver {
+  final secondAssetReady = Completer<void>();
+
+  @override
+  Future<AppSkinAssetLoadResult> load(AppSkinAssetDescriptor descriptor) async {
+    if (descriptor.path == _alternateSearchAsset) {
+      await secondAssetReady.future;
+    }
+    return super.load(descriptor);
   }
 }
 

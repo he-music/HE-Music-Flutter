@@ -23,33 +23,32 @@ class AppSkinBottomSheetSurface extends StatelessWidget {
       color: background,
       child: Stack(
         children: [
-          Positioned.fill(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: SizedBox(
-                width: double.infinity,
-                height: 168,
-                child: IgnorePointer(
-                  child: ExcludeSemantics(
-                    child: RepaintBoundary(
-                      child: CustomPaint(
-                        key: const ValueKey('app-skin-sheet-decoration'),
-                        painter: config?.background.wallpaper.descriptor == null
-                            ? null
-                            : _SkinSheetDecorationPainter(
-                                background: background,
-                                primary: colors.primary,
-                                secondary: colors.secondary,
-                                motif: config!.sheetMotif,
-                                dark: colors.brightness == Brightness.dark,
-                              ),
+          if (config != null && config.background.wallpaper.descriptor != null)
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 168,
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          key: const ValueKey('app-skin-sheet-decoration'),
+                          painter: _SkinSheetDecorationPainter(
+                            background: background,
+                            primary: colors.primary,
+                            secondary: colors.secondary,
+                            motif: config.sheetMotif,
+                            dark: colors.brightness == Brightness.dark,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
           Material(type: MaterialType.transparency, child: child),
         ],
       ),

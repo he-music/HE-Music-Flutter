@@ -23,7 +23,7 @@ class PrismRainScrollScene extends StatefulWidget {
 
 class _PrismRainScrollSceneState extends State<PrismRainScrollScene>
     with SingleTickerProviderStateMixin {
-  late final _shift = AnimationController.unbounded(vsync: this);
+  AnimationController? _shift;
   bool _animationsAllowed = false;
 
   bool get _active => widget.enabled && _animationsAllowed;
@@ -34,38 +34,46 @@ class _PrismRainScrollSceneState extends State<PrismRainScrollScene>
     _animationsAllowed =
         !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.valuesOf(context).enabled;
-    if (!_active) _shift.value = 0;
+    _updateShift();
   }
 
   @override
   void didUpdateWidget(covariant PrismRainScrollScene oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_active) _shift.value = 0;
+    _updateShift();
+  }
+
+  void _updateShift() {
+    if (_active) {
+      _shift ??= AnimationController.unbounded(vsync: this);
+    } else {
+      _shift?.value = 0;
+    }
   }
 
   @override
   void dispose() {
-    _shift.dispose();
+    _shift?.dispose();
     super.dispose();
   }
 
-  bool _onScroll(ScrollNotification event) {
+  bool _onScroll(ScrollNotification event, AnimationController shift) {
     // Home's vertical list lives inside a horizontal PageView (depth 1).
     if (event.depth > 1 || event.metrics.axis != Axis.vertical) return false;
     switch (event) {
       case ScrollStartNotification():
-        _shift.stop();
+        shift.stop();
       case ScrollUpdateNotification(scrollDelta: final delta?) when delta != 0:
         final direction = event.metrics.axisDirection == AxisDirection.up
             ? -1
             : 1;
         // Amount of travel is expressed in logical pixels, not a percentage
         // of a screen or of the list's content height.
-        _shift.value = (_shift.value - delta * direction * 0.062)
+        shift.value = (shift.value - delta * direction * 0.062)
             .clamp(-7, 7)
             .toDouble();
-      case ScrollEndNotification() when _shift.value != 0:
-        _shift.animateTo(
+      case ScrollEndNotification() when shift.value != 0:
+        shift.animateTo(
           0,
           duration: const Duration(milliseconds: 380),
           curve: Curves.easeOutCubic,
@@ -77,32 +85,35 @@ class _PrismRainScrollSceneState extends State<PrismRainScrollScene>
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      widget.background,
-      if (_active)
-        Positioned.fill(
-          child: IgnorePointer(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                key: const ValueKey('prism-rain-scroll-depth'),
-                painter: _WindowDepthPainter(
-                  _shift,
-                  alignment: widget.alignment,
-                  dark: Theme.of(context).brightness == Brightness.dark,
+  Widget build(BuildContext context) {
+    final shift = _active ? _shift : null;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.background,
+        if (shift != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  key: const ValueKey('prism-rain-scroll-depth'),
+                  painter: _WindowDepthPainter(
+                    shift,
+                    alignment: widget.alignment,
+                    dark: Theme.of(context).brightness == Brightness.dark,
+                  ),
                 ),
               ),
             ),
           ),
+        _ScrollDepthScope(
+          key: const ValueKey('skin-scene-content'),
+          onScroll: shift == null ? null : (event) => _onScroll(event, shift),
+          child: widget.child,
         ),
-      _ScrollDepthScope(
-        key: const ValueKey('skin-scene-content'),
-        onScroll: _active ? _onScroll : null,
-        child: widget.child,
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 /// Use at the shell's scroll viewport so scroll input never becomes app state.

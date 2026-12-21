@@ -75,6 +75,10 @@ class _AppSkinIconState extends State<AppSkinIcon> {
     return FutureBuilder<AppSkinAssetLoadResult>(
       future: _assetLoad,
       builder: (context, snapshot) {
+        // While a replacement asset loads, the snapshot can hold the old SVG.
+        if (snapshot.connectionState != ConnectionState.done) {
+          return fallback;
+        }
         final result = snapshot.data;
         if (result is! AppSkinAssetLoadSuccess) {
           return fallback;

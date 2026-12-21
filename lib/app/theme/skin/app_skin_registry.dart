@@ -16,17 +16,8 @@ class AppSkinRegistry {
   AppSkinRegistry(Iterable<AppSkinPackage> packages)
     : _skins = _buildRegistry(packages);
 
-  factory AppSkinRegistry.builtIn(AppThemeAccent accent) {
-    return AppSkinRegistry(<AppSkinPackage>[
-      classicSkinForAccent(accent),
-      citySoundCreatorSkin(),
-      starlitMelodySkin(),
-      forestSanctuarySkin(),
-      tidalSanctuarySkin(),
-      orbitalObservatorySkin(),
-      prismRainSkin(),
-    ]);
-  }
+  factory AppSkinRegistry.builtIn(AppThemeAccent accent) =>
+      AppSkinRegistry.withCustom(accent, null);
 
   factory AppSkinRegistry.withCustom(
     AppThemeAccent accent,
@@ -95,9 +86,11 @@ class AppSkinRegistry {
 
     final resolved = <String, AppSkinPackage>{};
     for (final package in source) {
-      final value = package.metadata.id == classicId
-          ? package
-          : _resolveAgainstClassic(package, classic);
+      if (identical(package, classic)) {
+        resolved[classicId] = classic;
+        continue;
+      }
+      final value = _resolveAgainstClassic(package, classic);
       _validatePackage(value, requireResolvedSlots: true);
       resolved[value.metadata.id] = value;
     }

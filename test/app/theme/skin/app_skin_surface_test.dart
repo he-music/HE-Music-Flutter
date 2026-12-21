@@ -111,7 +111,6 @@ void main() {
               AppSkinSurfaceRole.miniPlayer,
               AppSkinSurfaceRole.navigation,
               AppSkinSurfaceRole.search,
-              AppSkinSurfaceRole.bottomSheet,
             ]) {
               for (final showContentBackground in [false, true]) {
                 final config = brightness == Brightness.light
@@ -256,39 +255,32 @@ void main() {
     expect(find.byType(BackdropFilter), findsNothing);
   });
 
-  testWidgets('surface roles use their configured skin radius', (tester) async {
+  testWidgets('scrolling surfaces use the configured card radius', (
+    tester,
+  ) async {
     final skin = AppSkinRegistry.builtIn(
       AppThemeAccent.forest,
     ).resolve(AppSkinRegistry.citySoundCreatorId);
-
-    Future<BorderRadiusGeometry?> renderRadius(AppSkinSurfaceRole role) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(skin),
-          home: AppSkinSurface(
-            role: role,
-            child: const SizedBox(width: 100, height: 40),
-          ),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(skin),
+        home: const AppSkinSurface(
+          role: AppSkinSurfaceRole.scrollingContent,
+          child: SizedBox(width: 100, height: 40),
         ),
-      );
-      final decoratedBox = tester.widget<DecoratedBox>(
-        find
-            .descendant(
-              of: find.byType(AppSkinSurface),
-              matching: find.byType(DecoratedBox),
-            )
-            .first,
-      );
-      return (decoratedBox.decoration as BoxDecoration).borderRadius;
-    }
-
-    expect(
-      await renderRadius(AppSkinSurfaceRole.scrollingContent),
-      BorderRadius.circular(skin.light.geometry.cardRadius),
+      ),
+    );
+    final decoratedBox = tester.widget<DecoratedBox>(
+      find
+          .descendant(
+            of: find.byType(AppSkinSurface),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
     );
     expect(
-      await renderRadius(AppSkinSurfaceRole.bottomSheet),
-      BorderRadius.circular(skin.light.geometry.bottomSheetRadius),
+      (decoratedBox.decoration as BoxDecoration).borderRadius,
+      BorderRadius.circular(skin.light.geometry.cardRadius),
     );
   });
 
@@ -440,7 +432,6 @@ void main() {
           : 0.62;
       expect(config.surfaces.scrollingContentOpacity, expectedOpacity);
       expect(config.colors.cardBackground.a, expectedOpacity);
-      expect(config.colors.backgroundOverlay, config.background.overlayColor);
     }
 
     expect(skin.light.background.overlayColor, const Color(0x7AFFFFFF));

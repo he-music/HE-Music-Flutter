@@ -159,10 +159,7 @@ void main() {
     expect(skin.dark.surfaces.navigationOpacity, 0.48);
     expect(skin.dark.surfaces.scrollingContentOpacity, 0.62);
     expect(skin.dark.colors.cardBackground.a, 0.62);
-    expect(
-      skin.dark.colors.backgroundOverlay,
-      skin.dark.background.overlayColor,
-    );
+    expect(skin.dark.background.overlayColor, const Color(0x24111521));
     expect(skin.dark.background.fit, skin.light.background.fit);
     expect(skin.dark.background.alignment, skin.light.background.alignment);
     expect(skin.dark, isNot(graphite.dark));

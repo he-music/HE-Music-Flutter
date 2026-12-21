@@ -1,13 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../config/app_theme_accent.dart';
 import '../skin/app_skin_models.dart';
 import 'classic_skin.dart';
 
 AppSkinPackage citySoundCreatorSkin() {
   // 固定模板只提供完整的经典图标回退，不读取用户当前主题色。
-  final base = classicSkinForAccent(AppThemeAccent.graphite);
-  return base.copyWith(
+  return AppSkinPackage(
     metadata: const AppSkinMetadata(
       id: 'city_sound_creator',
       nameKey: 'settings.skin.city_sound_creator.name',
@@ -28,7 +26,7 @@ AppSkinPackage citySoundCreatorSkin() {
     ),
     light: _brightnessConfig(brightness: Brightness.light),
     dark: _brightnessConfig(brightness: Brightness.dark),
-    icons: _iconCatalog(base.icons),
+    icons: _iconCatalog(classicSkinIconCatalog),
   );
 }
 
@@ -172,7 +170,6 @@ AppSkinBrightnessConfig _brightnessConfig({required Brightness brightness}) {
       scaffoldBackground: Colors.transparent,
       canvasBackground: Colors.transparent,
       wallpaperFallback: wallpaperFallback,
-      backgroundOverlay: overlay,
       cardBackground: scrollingSurface.withValues(alpha: isDark ? 0.62 : 0.6),
       inputBackground: fixedSurface.withValues(alpha: isDark ? 0.82 : 0.84),
       navigationBackground: fixedSurface.withValues(alpha: isDark ? 0.88 : 0.9),
@@ -190,7 +187,6 @@ AppSkinBrightnessConfig _brightnessConfig({required Brightness brightness}) {
       fixedControlSurface: fixedSurface,
       scrollingContentSurface: scrollingSurface,
       border: isDark ? const Color(0xFF53605C) : const Color(0xFFB9C2BE),
-      selectionIndicator: const Color(0xFFE85D52),
       shadow: Colors.black,
     ),
     surfaces: AppSkinSurfaces(
@@ -198,7 +194,6 @@ AppSkinBrightnessConfig _brightnessConfig({required Brightness brightness}) {
       miniPlayerOpacity: isDark ? 0.68 : 0.72,
       navigationOpacity: isDark ? 0.48 : 0.52,
       scrollingContentOpacity: isDark ? 0.62 : 0.6,
-      bottomSheetOpacity: isDark ? 0.96 : 0.97,
     ),
     geometry: const AppSkinGeometry(
       controlRadius: 20,
@@ -209,7 +204,6 @@ AppSkinBrightnessConfig _brightnessConfig({required Brightness brightness}) {
       shadowOpacity: 0.12,
       shadowBlurRadius: 12,
       shadowOffset: Offset(0, 4),
-      showNavigationIndicatorPill: false,
     ),
     background: AppSkinBackgroundConfig(
       wallpaper: AppSkinAssetSlot.asset(

@@ -1,12 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../config/app_theme_accent.dart';
 import '../skin/app_skin_models.dart';
 import 'classic_skin.dart';
 
 AppSkinPackage forestSanctuarySkin() {
-  final base = classicSkinForAccent(AppThemeAccent.graphite);
-  return base.copyWith(
+  return AppSkinPackage(
     metadata: const AppSkinMetadata(
       id: 'forest_sanctuary',
       nameKey: 'settings.skin.forest_sanctuary.name',
@@ -27,10 +25,10 @@ AppSkinPackage forestSanctuarySkin() {
     ),
     light: _config(Brightness.light),
     dark: _config(Brightness.dark),
-    icons: base.icons.copyWith(
+    icons: classicSkinIconCatalog.copyWith(
       overrides: {
         for (final entry in _icons.entries)
-          entry.key: base.icons[entry.key]!.copyWith(
+          entry.key: classicSkinIconCatalog[entry.key]!.copyWith(
             asset: AppSkinAssetSlot.asset(
               AppSkinAssetDescriptor(
                 path: 'assets/skins/forest_sanctuary/icons/${entry.value}.svg',
@@ -132,7 +130,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       wallpaperFallback: dark
           ? const Color(0xFF102F30)
           : const Color(0xFFDAE2C0),
-      backgroundOverlay: overlay,
       cardBackground: content.withValues(alpha: dark ? 0.68 : 0.76),
       inputBackground: surface.withValues(alpha: 0.92),
       navigationBackground: surface.withValues(alpha: dark ? 0.54 : 0.58),
@@ -144,7 +141,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       fixedControlSurface: surface,
       scrollingContentSurface: content,
       border: scheme.outlineVariant.withValues(alpha: 0.5),
-      selectionIndicator: scheme.secondary,
       shadow: const Color(0xFF08291F),
     ),
     surfaces: AppSkinSurfaces(
@@ -152,7 +148,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       miniPlayerOpacity: dark ? 0.76 : 0.80,
       navigationOpacity: dark ? 0.54 : 0.58,
       scrollingContentOpacity: dark ? 0.68 : 0.76,
-      bottomSheetOpacity: 1,
     ),
     geometry: const AppSkinGeometry(
       controlRadius: 24,
@@ -163,7 +158,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       shadowOpacity: 0.10,
       shadowBlurRadius: 12,
       shadowOffset: Offset(0, 4),
-      showNavigationIndicatorPill: true,
     ),
     background: AppSkinBackgroundConfig(
       wallpaper: AppSkinAssetSlot.asset(
