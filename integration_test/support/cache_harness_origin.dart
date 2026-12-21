@@ -5,10 +5,12 @@ import 'dart:math';
 import 'dart:typed_data';
 
 /// Deterministic, audible PCM fixture. No assets, catalog, or credentials.
-Uint8List cacheHarnessWave({int seconds = 30}) {
+Uint8List cacheHarnessWave({int seconds = 30, bool rightOnly = false}) {
   const rate = 44100;
+  final channels = rightOnly ? 2 : 1;
+  final stride = channels * 2;
   final samples = rate * seconds;
-  final bytes = Uint8List(44 + samples * 2);
+  final bytes = Uint8List(44 + samples * stride);
   final data = ByteData.sublistView(bytes);
   void text(int offset, String value) =>
       bytes.setRange(offset, offset + value.length, ascii.encode(value));
@@ -18,16 +20,16 @@ Uint8List cacheHarnessWave({int seconds = 30}) {
   text(12, 'fmt ');
   data.setUint32(16, 16, Endian.little);
   data.setUint16(20, 1, Endian.little);
-  data.setUint16(22, 1, Endian.little);
+  data.setUint16(22, channels, Endian.little);
   data.setUint32(24, rate, Endian.little);
-  data.setUint32(28, rate * 2, Endian.little);
-  data.setUint16(32, 2, Endian.little);
+  data.setUint32(28, rate * stride, Endian.little);
+  data.setUint16(32, stride, Endian.little);
   data.setUint16(34, 16, Endian.little);
   text(36, 'data');
-  data.setUint32(40, samples * 2, Endian.little);
+  data.setUint32(40, samples * stride, Endian.little);
   for (var i = 0; i < samples; i++) {
     data.setInt16(
-      44 + i * 2,
+      44 + i * stride + (rightOnly ? 2 : 0),
       (sin(i * 2 * pi * 440 / rate) * 3000).round(),
       Endian.little,
     );
@@ -59,11 +61,12 @@ class CacheHarnessOrigin {
   CacheHarnessOrigin({
     required this.evidence,
     this.chunkDelay = const Duration(milliseconds: 120),
-  });
+    Uint8List? bytes,
+  }) : bytes = bytes ?? cacheHarnessWave();
 
   final File evidence;
   final Duration chunkDelay;
-  final bytes = cacheHarnessWave();
+  final Uint8List bytes;
   final counts = <String, int>{
     'resolver': 0,
     'origin': 0,

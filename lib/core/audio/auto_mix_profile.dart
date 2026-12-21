@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'auto_mix_analysis.dart';
+import 'auto_mix_track.dart';
 
 typedef MixKey = ({int tonic, bool minor});
 typedef MixSamples = ({
@@ -27,9 +28,43 @@ typedef MixProfile = ({
 
 typedef _EdgeKey = (Uri, Duration, bool, int, int);
 
+class MixPcmRead {
+  static int _next = 0;
+  final _id = ++_next;
+
+  Future<(int, Float32List)?> read(
+    Uri uri,
+    Duration start,
+    Duration end, {
+    Map<String, String>? headers,
+  }) async {
+    final response = await MixProfileCache.channel
+        .invokeListMethod<Object?>('readMixEdge', {
+          'id': _id,
+          'uri': uri.toString(),
+          'headers': headers ?? const <String, String>{},
+          'startUs': start.inMicroseconds,
+          'endUs': end.inMicroseconds,
+        });
+    if (response case [int rate, Float32List samples]) return (rate, samples);
+    return null;
+  }
+
+  Future<void> cancel() async {
+    try {
+      await MixProfileCache.channel.invokeMethod<void>('cancelMixEdge', {
+        'id': _id,
+      });
+    } on MissingPluginException {
+      return;
+    } on PlatformException {
+      return;
+    }
+  }
+}
+
 class _EdgeRead {
-  static int next = 0;
-  final id = ++next;
+  final pcm = MixPcmRead();
   int readers = 0;
   late final Future<MixProfile?> result;
 }
@@ -66,7 +101,7 @@ class MixProfileCache {
       detached.complete(null);
       if (--job.readers == 0 && identical(_pending[key], job)) {
         _pending.remove(key);
-        unawaited(_cancel(job.id));
+        unawaited(job.pcm.cancel());
       }
     }
 
@@ -85,16 +120,6 @@ class MixProfileCache {
     }
   }
 
-  Future<void> _cancel(int id) async {
-    try {
-      await channel.invokeMethod<void>('cancelMixEdge', {'id': id});
-    } on MissingPluginException {
-      return;
-    } on PlatformException {
-      return;
-    }
-  }
-
   Future<MixProfile?> _analyze(
     _EdgeKey key,
     _EdgeRead job,
@@ -110,14 +135,13 @@ class MixProfileCache {
       final origin = tail && duration > window
           ? duration - window
           : Duration.zero;
-      final response = await channel.invokeListMethod<Object?>('readMixEdge', {
-        'id': job.id,
-        'uri': uri.toString(),
-        'headers': source.headers ?? <String, String>{},
-        'startUs': origin.inMicroseconds,
-        'endUs': (tail || duration < window ? duration : window).inMicroseconds,
-      });
-      if (response case [int rate, Float32List samples]) {
+      final response = await job.pcm.read(
+        uri,
+        origin,
+        tail || duration < window ? duration : window,
+        headers: source.headers,
+      );
+      if (response case (final rate, final samples)) {
         if (job.readers == 0) return null;
         final edge = await compute(measureMixSamples, (
           rate: rate,
@@ -288,39 +312,8 @@ BeatGrid? _grid(List<double> flux, double hop, double origin) {
 BeatGrid? _correlatedBeat(List<double> flux, double hop, double origin) {
   final mean = flux.reduce((a, b) => a + b) / flux.length;
   final pulse = flux.map((v) => max(0.0, v - mean)).toList();
-  final energy = pulse.fold(0.0, (sum, v) => sum + v * v);
-  final first = (60 / (175 * hop)).round();
-  final last = (60 / (75 * hop)).round();
-  double? peakLag(int low, int high) {
-    final scores = Float64List(high - low + 3);
-    for (var lag = low - 1; lag <= high + 1; lag++) {
-      double score = 0;
-      for (var i = lag; i < pulse.length; i++) {
-        score += pulse[i] * pulse[i - lag];
-      }
-      scores[lag - low + 1] = score;
-    }
-    var peak = 1;
-    for (var i = 2; i < scores.length - 1; i++) {
-      if (scores[i] > scores[peak]) peak = i;
-    }
-    final left = scores[peak - 1],
-        center = scores[peak],
-        right = scores[peak + 1];
-    if (center < .35 * energy || center <= left || center <= right) return null;
-    return low + peak - 1 + (right - left) / (2 * (2 * center - left - right));
-  }
-
-  final beat = peakLag(first, last);
-  if (beat == null) return null;
-  // A four-beat baseline reduces cumulative drift from the 20 ms frame step.
-  final bar = (beat * 4).round();
-  final period = (peakLag(bar - 2, bar + 2) ?? beat * 4) * hop / 4;
-  if (period < 60 / 175 ||
-      period > 60 / 75 ||
-      pulse.length * hop < 8 * period) {
-    return null;
-  }
+  final period = pulsePeriod(pulse, hop);
+  if (period == null) return null;
 
   double? phase(int from, int to) {
     double x = 0, y = 0, weight = 0;

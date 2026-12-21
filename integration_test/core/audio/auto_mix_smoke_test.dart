@@ -22,6 +22,44 @@ import '../../support/cache_harness_origin.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
+  testWidgets('mix reads average both channels after seeking', (_) async {
+    final dir = await Directory.systemTemp.createTemp('mix-stereo');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = await File(
+      '${dir.path}/right.wav',
+    ).writeAsBytes(cacheHarnessWave(seconds: 2, rightOnly: true));
+    final pcm = await MixPcmRead().read(
+      file.uri,
+      const Duration(seconds: 1),
+      const Duration(seconds: 2),
+    );
+    final (rate, samples) = pcm!;
+    expect(rate, 12000);
+    expect(samples, hasLength(rate));
+    final peak = samples.reduce((a, b) => a > b ? a : b);
+    expect(peak, closeTo(3000 / 32768 / 2, 0.003));
+  });
+
+  testWidgets('native HTTP scans stop at the per-edge byte budget', (_) async {
+    final dir = await Directory.systemTemp.createTemp('mix-budget');
+    addTearDown(() => dir.delete(recursive: true));
+    final server = CacheHarnessOrigin(
+      evidence: File('${dir.path}/stats'),
+      chunkDelay: Duration.zero,
+      bytes: cacheHarnessWave(seconds: 200),
+    );
+    await server.start();
+    addTearDown(server.close);
+    // Deliberately request more PCM than a normal edge to exercise the
+    // native limit independently of the planner's 21-second window.
+    await MixPcmRead().read(
+      server.base.resolve('/audio/demo'),
+      Duration.zero,
+      const Duration(seconds: 200),
+    );
+    expect(server.counts['range'], 64);
+  });
+
   testWidgets('disposing the last deck cancels a shared range read', (_) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() async {

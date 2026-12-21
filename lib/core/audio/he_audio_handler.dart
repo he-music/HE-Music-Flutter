@@ -51,6 +51,7 @@ import 'audio_track.dart';
 import 'auto_mix_analysis.dart';
 import 'auto_mix_plan.dart';
 import 'auto_mix_profile.dart';
+import 'auto_mix_track_reader.dart';
 import 'mpv_audio_platform.dart';
 import 'decrypting_audio_source.dart';
 import 'flac_replay_gain.dart';
@@ -363,6 +364,8 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   double _playbackSpeed = 1;
   final _autoMixVocals = <(LyricRequest, Duration, int, int), VocalMargins>{};
   final _mixProfiles = MixProfileCache();
+  final _trackReader = MixTrackReader();
+  MixTrackRead? _currentTrackRead;
   bool _mixSpectrumTarget = false;
   _AutoMixCandidate? _autoMixCandidate;
   _AutoMixFade? _autoMixFade;
@@ -505,6 +508,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   int _apiPermissionRevision = 0;
 
   void _invalidateApiSession() {
+    _cancelCurrentTrackRead();
     _cancelAutoMixCandidate();
     _apiPermissionRevision++;
     for (final key in {
@@ -848,7 +852,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<void> setShuffleModeEnabled(bool enabled) async {
-    if (enabled != _shuffleEnabled) _cancelAutoMix();
+    if (enabled != _shuffleEnabled) _cancelAutoMix(keepCurrentProfile: true);
     _shuffleEnabled = enabled;
     _syncShuffleCursor(_committedIndex, forceRebuild: true);
     _broadcastQueueState();
@@ -911,7 +915,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<void> setSpeedValue(double speed) async {
-    if (speed != _playbackSpeed) _cancelAutoMix();
+    if (speed != _playbackSpeed) _cancelAutoMix(keepCurrentProfile: true);
     _playbackSpeed = speed;
     await _player.setSpeed(speed);
     _broadcastPlaybackState();
@@ -3366,7 +3370,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<void> _seek(Duration position) {
-    _cancelAutoMix();
+    _cancelAutoMix(keepCurrentProfile: true);
     final override = _seekOverride;
     return override == null
         ? _player.seek(position)

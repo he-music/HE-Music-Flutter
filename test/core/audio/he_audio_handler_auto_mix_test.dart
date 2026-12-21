@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -412,6 +413,88 @@ void main() {
     await _until(() => handler.mediaItem.value?.id == _tracks[1].id);
     expect(platform.current.speed, 2);
   });
+
+  for (final action in ['pause', 'skip', 'disable', 'handoff']) {
+    test('a pending local profile never blocks playback or $action', () async {
+      SharedPreferences.setMockInitialValues({});
+      final directory = await Directory.systemTemp.createTemp('mix-playback');
+      addTearDown(() => directory.delete(recursive: true));
+      final file = await File('${directory.path}/local.mp3').writeAsBytes([1]);
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final pending = Completer<void>();
+      int? profileId;
+      final cancelled = <int>[];
+      var edgeReads = 0;
+      messenger.setMockMethodCallHandler(MixProfileCache.channel, (call) async {
+        final args = call.arguments;
+        if (call.method == 'cancelMixEdge') {
+          cancelled.add(args['id']);
+          pending.complete();
+        } else if (args['endUs'] == 24000000) {
+          profileId = args['id'];
+          await pending.future;
+        } else {
+          edgeReads++;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(MixProfileCache.channel, null),
+      );
+      createHandler();
+      await handler.setQueueData([
+        AudioTrack(id: 'first', title: 'Local', url: '', path: file.path),
+        _tracks.last,
+      ]);
+      await handler.play();
+      await _until(() => profileId != null);
+      expect(platform.players, hasLength(1));
+      expect(edgeReads, 0);
+      switch (action) {
+        case 'pause':
+          await handler.seek(const Duration(seconds: 15));
+          await handler.setSpeedValue(1.2);
+          expect(cancelled, isEmpty);
+          await handler.pause();
+        case 'skip':
+          await handler.skipToNext();
+        case 'disable':
+          final config = await loadHeAudioHandlerRuntimeConfig(
+            initialConfig: AppConfigState.initial,
+          );
+          await handler.syncConfig(
+            apiBaseUrl: config.apiBaseUrl,
+            authToken: config.authToken,
+            wifiQualityPreference: config.wifiQualityPreference,
+            cellularQualityPreference: config.cellularQualityPreference,
+            lastSelectedQualityName: config.lastSelectedQualityName,
+            enableDesktopLyric: config.enableDesktopLyric,
+            enableDesktopLyricLock: config.enableDesktopLyricLock,
+            lyricHighlightMode: config.lyricHighlightMode,
+            lyricHighlightPresetColorValue:
+                config.lyricHighlightPresetColorValue,
+            lyricHighlightCustomColorValue:
+                config.lyricHighlightCustomColorValue,
+            lyricFontPresetIndex: config.lyricFontPresetIndex,
+            enableWordByWordLyric: config.enableWordByWordLyric,
+            enableAutoMix: false,
+          );
+        case 'handoff':
+          final outgoing = platform.current;
+          outgoing.events.add(
+            outgoing.event(position: const Duration(seconds: 155)),
+          );
+          await _until(() => edgeReads == 2);
+          outgoing.events.add(
+            outgoing.event(position: const Duration(seconds: 178)),
+          );
+          await _until(() => handler.mediaItem.value?.id == 'second');
+      }
+      await _until(() => cancelled.isNotEmpty);
+      expect(cancelled, [profileId]);
+    });
+  }
 
   test('late entry with failed analysis still overlaps', () async {
     final outgoing = await playQueue(

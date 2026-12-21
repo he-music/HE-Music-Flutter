@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'auto_mix_analysis.dart';
 import 'auto_mix_profile.dart';
+import 'auto_mix_track.dart';
 
 enum MixCurve {
   blend,
@@ -73,6 +74,8 @@ AutoMixPlan planAutoMix({
   BeatGrid? beats,
   MixProfile? tail,
   MixProfile? head,
+  MixTrackProfile? outgoingProfile,
+  MixTrackProfile? incomingProfile,
 }) {
   final trim = tail?.trim ?? Duration.zero;
   final silence = head?.trim ?? Duration.zero;
@@ -116,7 +119,7 @@ AutoMixPlan planAutoMix({
   // A missed lock restores normal speed. Reserve enough incoming media
   // for either outcome before choosing the overlap or moving the cue.
   final budgetRate = max(1.0, rate);
-  final room = max(
+  var room = max(
     (((intro ?? Duration.zero) - silence).inMicroseconds / budgetRate).floor(),
     ((outro ?? Duration.zero) - trim).inMicroseconds,
   );
@@ -127,6 +130,18 @@ AutoMixPlan planAutoMix({
       ((incomingDuration - silence).inMicroseconds / budgetRate).floor(),
     ),
   );
+  // Structure is not a vocal timestamp. Only shorten a lyric-free plan with
+  // the nearer of the two structural boundaries.
+  if (intro == null && outro == null) {
+    final start = incomingProfile?.intro;
+    final endRoom = outgoingProfile?.outro;
+    room = min(
+      start == null
+          ? ceiling
+          : ((start * 1e6 - silence.inMicroseconds) / budgetRate).floor(),
+      endRoom == null ? ceiling : (endRoom * 1e6).floor() - trim.inMicroseconds,
+    );
+  }
   if (room >= minimum.inMicroseconds) ceiling = min(ceiling, room);
   if (intro != null &&
       outro != null &&
@@ -144,9 +159,14 @@ AutoMixPlan planAutoMix({
 
   scale = max(.25, scale);
   var overlap = min(ceiling, (5000000 * speed * scale).round());
-  if (grid != null) {
-    final period = grid.period.inMicroseconds;
-    final wanted = min((32 * period * scale).round(), ceiling);
+  final wholePeriod = outgoingProfile?.period;
+  final period =
+      grid?.period.inMicroseconds ??
+      (wholePeriod == null ? null : (wholePeriod * 1e6).round());
+  if (period != null) {
+    // Whole-track tempo can size a phrase, but cannot establish a beat phase.
+    final beatsWanted = grid == null ? 16 * min(scale, 1.0) : 32 * scale;
+    final wanted = min((beatsWanted * period).round(), ceiling);
     int unitFor(num count) => count >= 16
         ? 16
         : count >= 4
@@ -158,6 +178,7 @@ AutoMixPlan planAutoMix({
       count -= unitFor(count - unitFor(count));
     }
     int alignedOverlap(Duration cue) {
+      if (grid == null) return min(count * period, ceiling);
       final entry = syncPeriod == null
           ? 0
           : (incoming!.anchor - cue).inMicroseconds / rate;

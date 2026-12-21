@@ -27,6 +27,7 @@ class _AutoMixCandidate {
   Duration cue = Duration.zero;
   bool seeking = false;
   final beats = AutoMixBeatTracker();
+  MixTrackRead? trackRead;
   MixProfile? head;
   MixProfile? tail;
   Duration? intro;
@@ -71,7 +72,7 @@ class _AutoMixFade {
 }
 
 extension _HeAudioHandlerAutoMix on HeAudioHandler {
-  int? _autoMixNextIndex(Duration position) {
+  int? _autoMixNextIndex(Duration position, {bool includeEarly = false}) {
     if (!_enableAutoMix || _autoMixFade != null) return null;
     final duration = _duration;
     final remaining = duration == null ? null : duration - position;
@@ -95,7 +96,7 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
         remaining <= Duration.zero ||
         (_autoMixCandidate == null &&
             remaining < minimumMixOverlap * _playbackSpeed) ||
-        remaining > _autoMixLookahead * _playbackSpeed ||
+        (!includeEarly && remaining > _autoMixLookahead * _playbackSpeed) ||
         _sleepTimerWaitingForTrackEnd ||
         (deadline != null &&
             deadline.difference(_now()) <=
@@ -128,7 +129,16 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
       identical(_tracks[candidate.index], candidate.track);
 
   void _updateAutoMix(Duration position) {
-    final index = _autoMixNextIndex(position);
+    final needsProfile = _currentTrackRead?.duration != _duration;
+    var index = _autoMixNextIndex(position, includeEarly: needsProfile);
+    if (needsProfile && index != null) {
+      final duration = _duration!;
+      _currentTrackRead?.cancel();
+      _currentTrackRead = _trackReader.schedule(_player.audioSource, duration);
+      if (duration - position > _autoMixLookahead * _playbackSpeed) {
+        index = null;
+      }
+    }
     var candidate = _autoMixCandidate;
     if (candidate != null && !_ownsAutoMixCandidate(candidate, index)) {
       _cancelAutoMixCandidate();
@@ -177,6 +187,8 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
       beats: candidate.beats.gridAt(position),
       tail: candidate.tail,
       head: candidate.head,
+      outgoingProfile: _currentTrackRead?.profile,
+      incomingProfile: candidate.trackRead?.profile,
     );
     if (plan.overlap == Duration.zero) return;
     // Pre-cue the muted deck using the actual plan. If later analysis changes
@@ -337,6 +349,10 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
       }
       candidate.duration = duration;
       unawaited(_readMixEdge(candidate, false));
+      candidate.trackRead = _trackReader.schedule(
+        candidate.player.audioSource,
+        duration,
+      );
       unawaited(_analyzeIncoming(candidate));
     } catch (error) {
       _rejectAutoMix(candidate, error);
@@ -427,6 +443,8 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
       );
       final transitionId = _beginTransition(preserveAutoMix: true);
       candidate.cancelAnalysis.complete();
+      _currentTrackRead?.cancel();
+      _currentTrackRead = candidate.trackRead;
       _autoMixCandidate = null;
       _mixSpectrumTarget = false;
       _autoMixFade = fade;
@@ -551,7 +569,13 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
     }
   }
 
-  void _cancelAutoMix() {
+  void _cancelCurrentTrackRead() {
+    _currentTrackRead?.cancel();
+    _currentTrackRead = null;
+  }
+
+  void _cancelAutoMix({bool keepCurrentProfile = false}) {
+    if (!keepCurrentProfile) _cancelCurrentTrackRead();
     _cancelAutoMixCandidate();
     _finishAutoMixFade();
   }
@@ -561,6 +585,7 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
     if (candidate == null) return;
     _autoMixCandidate = null;
     candidate.cancelAnalysis.complete();
+    candidate.trackRead?.cancel();
     _setMixSpectrum(false);
     _trackAutoMixCleanup(() async {
       try {

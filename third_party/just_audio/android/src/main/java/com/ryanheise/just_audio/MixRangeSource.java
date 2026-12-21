@@ -12,6 +12,8 @@ final class MixRangeSource extends MediaDataSource {
     private final URL url;
     private final Map<String, String> headers;
     private final byte[] page = new byte[256 * 1024];
+    // Cap extractor scans on unindexed streams at 16 MiB per edge.
+    private int pagesLeft = 64;
     private volatile HttpURLConnection active;
     private volatile boolean closed;
     private long size = -1;
@@ -40,6 +42,8 @@ final class MixRangeSource extends MediaDataSource {
     }
 
     private void load(long position) throws IOException {
+        if (pagesLeft == 0) throw new IOException("Mix range budget exhausted");
+        pagesLeft--;
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(10000);
