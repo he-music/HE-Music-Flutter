@@ -4,7 +4,6 @@ import '../../../../core/error/app_exception.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../shared/models/he_music_models.dart';
 import '../../data/providers/player_queue_providers.dart';
-import '../../domain/entities/player_history_item.dart';
 import '../../domain/entities/player_play_mode.dart';
 import '../../domain/entities/player_playback_state.dart';
 import '../../domain/entities/player_queue_snapshot.dart';
@@ -272,26 +271,6 @@ class PlayerQueueManager {
       return null;
     }
     return pageIndex;
-  }
-
-  /// 将历史条目转换为 PlayerTrack。
-  PlayerTrack historyItemToTrack(PlayerHistoryItem item) {
-    final platform = item.platform?.trim() ?? '';
-    return PlayerTrack(
-      id: item.id,
-      title: item.title.isEmpty ? item.id : item.title,
-      artist: item.artist,
-      album: item.album.isEmpty ? null : item.album,
-      albumId: (item.albumId?.trim().isEmpty ?? true) ? null : item.albumId,
-      artists: item.artists,
-      url: platform == 'local' ? item.url : '',
-      path: item.playbackPath,
-      artworkUrl: item.artworkUrl.isEmpty ? null : item.artworkUrl,
-      platform: platform.isEmpty ? null : platform,
-      duration: (item.duration ?? 0) > 0
-          ? Duration(seconds: item.duration!)
-          : null,
-    );
   }
 
   /// 持久化当前队列快照。

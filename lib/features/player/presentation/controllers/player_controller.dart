@@ -2024,70 +2024,9 @@ class PlayerController extends Notifier<PlayerPlaybackState>
     }
   }
 
-  Future<void> playHistoryItem(PlayerHistoryItem item) async {
-    await _ensureInitialized();
-    final track = _historyManager.historyItemToTrack(item);
-    if (!item.isRadioMode) {
-      await insertNextAndPlay(track);
-      return;
-    }
-    final radioId = _queueManager.normalizeRadioValue(item.currentRadioId);
-    final radioPlatform = _queueManager.normalizeRadioValue(
-      item.currentRadioPlatform,
-    );
-    final radioPageIndex = _queueManager.normalizeRadioPageIndex(
-      item.currentRadioPageIndex,
-    );
-    if (radioId == null || radioPlatform == null || radioPageIndex == null) {
-      await insertNextAndPlay(track);
-      return;
-    }
-    final songs = await ref
-        .read(radioApiClientProvider)
-        .fetchSongs(
-          id: radioId,
-          platform: radioPlatform,
-          pageIndex: radioPageIndex,
-        );
-    if (songs.isEmpty) {
-      await insertNextAndPlay(track);
-      return;
-    }
-    final tracks = songs
-        .map(
-          (song) => _queueManager.historyItemToTrack(
-            PlayerHistoryItem(
-              id: song.id,
-              title: song.title,
-              artist: song.artist,
-              album: song.album?.name ?? '',
-              albumId: song.album?.id,
-              artists: song.artists,
-              duration: song.duration > 0 ? song.duration : null,
-              url: '',
-              artworkUrl: '',
-              platform: song.platform,
-              isRadioMode: false,
-              playedAt: DateTime.now().millisecondsSinceEpoch,
-            ),
-          ),
-        )
-        .toList(growable: false);
-    var startIndex = tracks.indexWhere(
-      (t) => _queueManager.trackKey(t) == _queueManager.trackKey(track),
-    );
-    if (startIndex < 0) {
-      startIndex = 0;
-    }
-    await replaceQueue(
-      tracks,
-      startIndex: startIndex,
-      isRadioMode: true,
-      currentRadioId: radioId,
-      currentRadioPlatform: radioPlatform,
-      currentRadioPageIndex: radioPageIndex,
-    );
-  }
+  /// 历史点歌只播放选中的歌曲，不恢复当时的电台队列。
+  Future<void> playHistoryItem(PlayerHistoryItem item) =>
+      insertNextAndPlay(_historyManager.historyItemToTrack(item));
 
   Future<void> _handlePlaybackCompleted() async {
     if (!state.isRadioMode) {
