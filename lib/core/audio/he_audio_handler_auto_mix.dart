@@ -24,7 +24,8 @@ class _AutoMixCandidate {
   _PreparedPlaybackSource? prepared;
   Duration? duration;
   Future<void>? starting;
-  Future<void>? cue;
+  Duration cue = Duration.zero;
+  bool seeking = false;
   final beats = AutoMixBeatTracker();
   MixProfile? head;
   MixProfile? tail;
@@ -46,7 +47,7 @@ class _AutoMixFade {
     required this.start,
     required this.end,
     required this.speed,
-    required this.cutBass,
+    required this.curve,
     required this.rate,
   });
 
@@ -55,17 +56,18 @@ class _AutoMixFade {
   final Duration start;
   final Duration end;
   final double speed;
-  bool cutBass;
+  final MixCurve curve;
   final double rate;
   int bassStep = 0;
+  bool bassRestored = false;
   final elapsed = Stopwatch()..start();
   Timer? timer;
   Future<void>? spectrumTransfer;
   double progress = 0;
   bool updating = false;
 
-  double get incomingGain => sin(progress * pi / 2);
-  double get outgoingGain => cos(progress * pi / 2);
+  double get incomingGain => sin(curve.position(progress) * pi / 2);
+  double get outgoingGain => cos(curve.position(progress) * pi / 2);
 }
 
 extension _HeAudioHandlerAutoMix on HeAudioHandler {
@@ -153,7 +155,11 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
       return;
     }
     final incomingDuration = candidate.duration;
-    if (incomingDuration == null || candidate.starting != null) return;
+    if (incomingDuration == null ||
+        candidate.starting != null ||
+        candidate.seeking) {
+      return;
+    }
     final lyrics = (_currentLyricDocument, _currentLyricOffset, _duration!);
     if (candidate.analyzedLyrics != lyrics) {
       candidate.analyzedLyrics = lyrics;
@@ -172,8 +178,26 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
       tail: candidate.tail,
       head: candidate.head,
     );
-    if (remaining <= plan.overlap + plan.trim && plan.overlap > Duration.zero) {
+    if (plan.overlap == Duration.zero) return;
+    // Pre-cue the muted deck using the actual plan. If later analysis changes
+    // the cue, serialize the seeks before allowing playback to start.
+    if (candidate.cue != plan.seek) {
+      unawaited(_cueAutoMix(candidate, plan.seek));
+      return;
+    }
+    if (remaining <= plan.overlap + plan.trim) {
       candidate.starting = _startAutoMix(candidate, plan);
+    }
+  }
+
+  Future<void> _cueAutoMix(_AutoMixCandidate candidate, Duration cue) async {
+    candidate.seeking = true;
+    try {
+      await candidate.player.seek(cue);
+      candidate.cue = cue;
+      candidate.seeking = false;
+    } catch (error) {
+      _rejectAutoMix(candidate, error);
     }
   }
 
@@ -198,11 +222,6 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
         candidate.tail = edge;
       } else {
         candidate.head = edge;
-        // Seek the muted deck while the outgoing track is still playing.
-        if (edge != null && edge.trim > Duration.zero) {
-          candidate.cue = candidate.player.seek(edge.trim);
-          await candidate.cue;
-        }
       }
     } catch (error) {
       _logSourceFailure('auto_mix.analysis.failed', error);
@@ -339,17 +358,23 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
     final generation = _sourceGeneration + 1;
     PlaybackSourceLease? lease;
     try {
-      if (plan.seek > Duration.zero) {
-        await (candidate.cue ?? candidate.player.seek(plan.seek));
-        if (!identical(_autoMixCandidate, candidate)) return;
-      }
-      if (plan.rate != 1) {
-        await candidate.player.setSpeed(_playbackSpeed * plan.rate);
-        if (!identical(_autoMixCandidate, candidate)) return;
-      }
-      if (plan.cutBass) await _applyDeckBass(candidate.player, 24);
-      if (!identical(_autoMixCandidate, candidate)) return;
       final player = candidate.player;
+      final period = plan.syncPeriod;
+      bool aligned(Duration incoming) =>
+          period == null ||
+          mixPhaseAligned(
+            plan,
+            period,
+            _duration! - _currentPosition,
+            incoming,
+          );
+      final onTime = aligned(plan.seek);
+      var rate = onTime ? plan.rate : 1.0;
+      var curve = onTime ? plan.curve : MixCurve.blend;
+      if (rate != 1) {
+        await player.setSpeed(_playbackSpeed * rate);
+        if (!identical(_autoMixCandidate, candidate)) return;
+      }
       final started = await player.confirmPlaybackStart(
         () => _playOverride?.call(player) ?? player.play(),
       );
@@ -361,19 +386,17 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
         _rejectAutoMix(candidate);
         return;
       }
-      var rate = plan.rate;
-      final beat =
-          candidate.tail?.beat ?? candidate.beats.gridAt(_currentPosition);
-      if (rate != 1 &&
-          (beat == null ||
-              !mixPhaseAligned(
-                plan,
-                beat.period,
-                _duration! - _currentPosition,
-                player.position,
-              ))) {
-        rate = 1;
-        await player.setSpeed(_playbackSpeed);
+      // Starting a native deck can itself introduce an offset, even at 1x.
+      if (onTime && !aligned(player.position)) {
+        curve = MixCurve.blend;
+        if (rate != 1) {
+          rate = 1;
+          await player.setSpeed(_playbackSpeed);
+          if (!identical(_autoMixCandidate, candidate)) return;
+        }
+      }
+      if (curve == MixCurve.bassSwap) {
+        if (!await _applyDeckBass(player, 24)) curve = MixCurve.blend;
         if (!identical(_autoMixCandidate, candidate)) return;
       }
       lease = await prepared.plan.commit(generation);
@@ -400,7 +423,7 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
             : _duration!,
         speed: _playbackSpeed,
         rate: rate,
-        cutBass: plan.cutBass,
+        curve: curve,
       );
       final transitionId = _beginTransition(preserveAutoMix: true);
       candidate.cancelAnalysis.complete();
@@ -455,9 +478,9 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
     }
   }
 
-  Future<void> _applyDeckBass(AudioPlayer player, double db) async {
+  Future<bool> _applyDeckBass(AudioPlayer player, double db) async {
     final id = player.platformPlayerId;
-    if (id == null) return;
+    if (id == null) return false;
     try {
       final mpv = MpvAudioPlatform.active;
       if (mpv != null) {
@@ -467,10 +490,12 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
           'com.ryanheise.just_audio.methods.$id',
         ).invokeMethod<void>('setMixBass', {'db': db});
       }
+      return true;
     } on MissingPluginException {
-      return;
+      return false;
     } catch (error) {
       _logSourceFailure('auto_mix.bass.failed', error);
+      return false;
     }
   }
 
@@ -487,11 +512,24 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
         ((fade.player.position - fade.start).inMicroseconds /
                 (fade.end - fade.start).inMicroseconds)
             .clamp(fade.progress, 1.0);
-    final step = ((fade.progress - .375) * 64).round().clamp(0, 16);
-    if (fade.cutBass && step > fade.bassStep) {
-      fade.bassStep = step;
-      unawaited(_applyDeckBass(fade.player, min(8, step) * 3.0));
-      if (step > 8) unawaited(_applyDeckBass(_player, (16 - step) * 3.0));
+    if (fade.curve == MixCurve.bassSwap) {
+      final step = ((fade.progress - .375) * 64).round().clamp(0, 16);
+      if (step > fade.bassStep) {
+        if (fade.bassStep < 8) {
+          unawaited(_applyDeckBass(fade.player, min(8, step) * 3.0));
+        }
+        if (step == 16) {
+          // A rejected final EQ write must still be retried at cleanup.
+          unawaited(
+            _applyDeckBass(_player, 0).then((ok) {
+              fade.bassRestored = ok;
+            }),
+          );
+        } else if (step > 8) {
+          unawaited(_applyDeckBass(_player, (16 - step) * 3.0));
+        }
+        fade.bassStep = step;
+      }
     }
     final scale = _enableReplayGain
         ? fade.source.replayGain?.scale ?? 1.0
@@ -499,7 +537,10 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
     final volume = (_userVolume! * scale).clamp(0.0, 1.0) * fade.outgoingGain;
     fade.updating = true;
     try {
-      await Future.wait([fade.player.setVolume(volume), _syncSourceVolume()]);
+      await Future.wait([
+        if (fade.player.volume != volume) fade.player.setVolume(volume),
+        _syncSourceVolume(),
+      ]);
     } catch (error) {
       if (identical(_autoMixFade, fade)) {
         _logSourceFailure('auto_mix.volume.failed', error);
@@ -542,7 +583,9 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
     if (fade == null) return;
     _autoMixFade = null;
     fade.timer?.cancel();
-    if (fade.cutBass) unawaited(_applyDeckBass(_player, 0));
+    if (fade.curve == MixCurve.bassSwap && !fade.bassRestored) {
+      unawaited(_applyDeckBass(_player, 0));
+    }
     if (fade.rate != 1) {
       unawaited(
         _player.setSpeed(_playbackSpeed).catchError((Object error) {

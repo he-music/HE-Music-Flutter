@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/core/audio/auto_mix_analysis.dart';
 import 'package:he_music_flutter/core/audio/auto_mix_plan.dart';
+import 'package:he_music_flutter/core/audio/auto_mix_profile.dart';
 import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_document.dart';
 import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_line.dart';
 import 'package:just_audio/just_audio.dart';
@@ -21,6 +22,181 @@ void main() {
     intro: intro,
     outro: outro,
     beats: beats,
+  );
+
+  const pulse = (period: Duration(milliseconds: 500), anchor: Duration.zero);
+  const silence = Duration(milliseconds: 300);
+  MixProfile edge({
+    BeatGrid? grid = pulse,
+    bool hot = false,
+    bool fading = false,
+    Duration trim = Duration.zero,
+  }) =>
+      (trim: trim, power: .1, hot: hot, fading: fading, beat: grid, key: null);
+
+  AutoMixPlan pickup({
+    BeatGrid? outgoing = pulse,
+    int period = 500,
+    int anchor = 2500,
+    bool hot = false,
+    bool fading = true,
+    Duration? intro,
+    Duration? outro,
+  }) => planAutoMix(
+    outgoingDuration: duration,
+    incomingDuration: duration,
+    speed: 1,
+    intro: intro,
+    outro: outro,
+    beats: outgoing,
+    head: edge(
+      trim: silence,
+      hot: hot,
+      fading: fading,
+      grid: (
+        period: Duration(milliseconds: period),
+        anchor: Duration(milliseconds: anchor),
+      ),
+    ),
+  );
+
+  test('only a weak, off-beat pickup can advance less than one beat', () {
+    final transition = pickup();
+    expect(transition.seek, const Duration(milliseconds: 500));
+    expect(transition.syncPeriod, pulse.period);
+    expect(transition.rate, 1);
+    expect(transition.overlap.inMilliseconds % 500, 0);
+    expect(pickup(hot: true).seek, silence);
+    expect(pickup(fading: false).seek, silence);
+    expect(pickup(outgoing: null).seek, silence);
+    expect(pickup(period: 640).syncPeriod, isNull);
+    expect(pickup(period: 640).seek, silence);
+    expect(pickup(anchor: 2340).seek, silence);
+    expect(pickup(anchor: 2280).seek, silence);
+    expect(pickup(anchor: 2300).seek, silence);
+  });
+
+  test(
+    'pickup cannot consume the vocal boundary or enable a short beat cut',
+    () {
+      const intro = Duration(milliseconds: 2350);
+      final bounded = pickup(intro: intro);
+      expect(bounded.seek, silence);
+      expect(bounded.seek + bounded.overlap, lessThanOrEqualTo(intro));
+      final short = pickup(intro: Duration.zero, outro: Duration.zero);
+      expect(short.seek, silence);
+      expect(short.overlap, minimumMixOverlap);
+      expect(short.syncPeriod, isNull);
+      expect(short.curve, MixCurve.blend);
+    },
+  );
+
+  test(
+    'a slower incoming deck can lose lock without exceeding available media',
+    () {
+      const limit = Duration(milliseconds: 2450);
+      for (final lyrics in [false, true]) {
+        final transition = planAutoMix(
+          outgoingDuration: duration,
+          incomingDuration: lyrics ? duration : limit,
+          speed: 1,
+          intro: lyrics ? limit : null,
+          beats: pulse,
+          head: edge(
+            trim: silence,
+            fading: true,
+            grid: (
+              period: const Duration(milliseconds: 480),
+              anchor: const Duration(milliseconds: 2420),
+            ),
+          ),
+        );
+        expect(transition.rate, closeTo(.96, 1e-9));
+        expect(transition.seek, silence);
+        expect(transition.seek + transition.overlap, lessThanOrEqualTo(limit));
+      }
+    },
+  );
+
+  test('a fading tail alone cannot suppress a strong incoming attack', () {
+    for (final head in [null, edge(), edge(fading: true, hot: true)]) {
+      final transition = planAutoMix(
+        outgoingDuration: duration,
+        incomingDuration: duration,
+        speed: 1,
+        tail: edge(fading: true),
+        head: head,
+      );
+      expect(transition.curve, MixCurve.bassSwap);
+    }
+    final withoutGrid = planAutoMix(
+      outgoingDuration: duration,
+      incomingDuration: duration,
+      speed: 1,
+      tail: edge(grid: null, fading: true),
+      head: edge(grid: null, fading: true, hot: true),
+    );
+    expect(withoutGrid.curve, MixCurve.bassSwap);
+    expect(withoutGrid.overlap, const Duration(seconds: 5));
+  });
+
+  test('equal tempo still needs phase validation at the actual cue', () {
+    final transition = pickup();
+    final period = transition.syncPeriod!;
+    final remaining = transition.overlap - const Duration(milliseconds: 200);
+    expect(
+      mixPhaseAligned(transition, period, remaining, transition.seek),
+      isFalse,
+    );
+    expect(
+      mixPhaseAligned(
+        transition,
+        period,
+        remaining,
+        transition.seek + const Duration(milliseconds: 200),
+      ),
+      isTrue,
+    );
+    expect(
+      mixPhaseAligned(transition, period, remaining - period, transition.seek),
+      isFalse,
+    );
+  });
+
+  test('rate follows incoming media time in both directions', () {
+    for (final ms in [480, 520]) {
+      final transition = pickup(period: ms, anchor: 300 + ms * 4 + 200);
+      expect(transition.rate, closeTo(ms / 500, 1e-9));
+      expect(transition.seek, const Duration(milliseconds: 500));
+      expect(transition.overlap.inMilliseconds % 500, 0);
+    }
+  });
+
+  test(
+    'bass handoff holds equal gains; a fading tail rides a quadratic curve',
+    () {
+      final swap = pickup().curve;
+      expect(swap, MixCurve.bassSwap);
+      expect(swap.position(.1875), .25);
+      for (final t in [.375, .45, .5, .55, .625]) {
+        expect(swap.position(t), .5);
+      }
+      expect(swap.position(.8125), .75);
+      final tail = planAutoMix(
+        outgoingDuration: duration,
+        incomingDuration: duration,
+        speed: 1,
+        tail: edge(fading: true),
+        head: edge(fading: true),
+      );
+      expect(tail.curve, MixCurve.naturalTail);
+      expect(tail.curve.position(.5), .25);
+      expect(plan().curve.position(.4), .4);
+      for (final curve in MixCurve.values) {
+        expect(curve.position(0), 0);
+        expect(curve.position(1), 1);
+      }
+    },
   );
 
   test('one instrumental window can cover the entire transition', () {
@@ -164,7 +340,7 @@ void main() {
       final beats = tracker.gridAt(const Duration(milliseconds: 3200));
       expect(beats?.period, const Duration(milliseconds: 500));
       final transition = plan(beats: beats);
-      expect(transition.cutBass, isTrue);
+      expect(transition.curve, MixCurve.bassSwap);
       expect(
         (duration - transition.overlap - beats!.anchor).inMilliseconds % 500,
         0,

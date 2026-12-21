@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +9,7 @@ import 'package:he_music_flutter/app/config/app_config_controller.dart';
 import 'package:he_music_flutter/app/config/app_config_state.dart';
 import 'package:he_music_flutter/core/audio/audio_handler_player_adapter.dart';
 import 'package:he_music_flutter/core/audio/audio_track.dart';
+import 'package:he_music_flutter/core/audio/auto_mix_plan.dart';
 import 'package:he_music_flutter/core/audio/auto_mix_profile.dart';
 import 'package:he_music_flutter/core/audio/he_audio_handler.dart';
 import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_document.dart';
@@ -78,6 +81,185 @@ void main() {
     return platform.current;
   }
 
+  for (final failSeek in [false, true]) {
+    test(
+      failSeek
+          ? 'failed cue keeps the outgoing deck audible'
+          : 'analyzed silence is sought once during preload, not at handoff',
+      () async {
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(MixProfileCache.channel, (
+          call,
+        ) async {
+          if (call.method != 'readMixEdge' || call.arguments['startUs'] != 0) {
+            return null;
+          }
+          const rate = 12000;
+          final samples = Float32List(5 * rate)..fillRange(rate, 5 * rate, .1);
+          return [rate, samples];
+        });
+        addTearDown(
+          () =>
+              messenger.setMockMethodCallHandler(MixProfileCache.channel, null),
+        );
+        final incoming = _CuePlayer(failSeek);
+        handler = HeAudioHandler(
+          player: AudioPlayer(
+            handleAudioSessionActivation: false,
+            handleInterruptions: false,
+          ),
+          createAutoMixPlayer: () => incoming,
+          initialConfig: AppConfigState.initial.copyWith(enableAutoMix: true),
+        );
+        addTearDown(handler.disposeHandler);
+        await handler.setQueueData(_tracks);
+        await handler.play();
+        final outgoing = platform.current;
+        outgoing.events.add(
+          outgoing.event(position: const Duration(seconds: 155)),
+        );
+        await _until(() => incoming.seeks.isNotEmpty);
+        expect(incoming.seeks.single, const Duration(milliseconds: 950));
+        expect(handler.mediaItem.value?.id, 'first');
+        outgoing.events.add(
+          outgoing.event(position: const Duration(seconds: 176)),
+        );
+        if (failSeek) {
+          await _until(() => platform.players.length == 1);
+          expect(platform.players.values.single, same(outgoing));
+          expect(handler.mediaItem.value?.id, 'first');
+          expect(outgoing.volume, 1);
+        } else {
+          await _until(() => handler.mediaItem.value?.id == 'second');
+        }
+        expect(incoming.seeks, hasLength(1));
+      },
+    );
+  }
+
+  for (final (interval, missed, rejectReset, description) in [
+    (
+      .5,
+      false,
+      false,
+      'aligned native decks hold equal gains throughout the bass swap',
+    ),
+    (.5, true, false, 'equal BPM but late native start drops the bass swap'),
+    (
+      .48,
+      false,
+      true,
+      'handoff restores speed and retries a rejected bass reset',
+    ),
+    (.48, true, false, 'a late native start drops the slower rate immediately'),
+  ]) {
+    test(description, () async {
+      const rate = 12000;
+      const duration = Duration(minutes: 3);
+      Float32List pulses(double period) {
+        final samples = Float32List(35 * rate);
+        for (var i = rate; i < samples.length - rate; i++) {
+          final hit = (i / rate - 1) % period;
+          if (hit < .09) samples[i] = (.09 - hit) * sin(2 * pi * 220 * hit);
+        }
+        return samples;
+      }
+
+      final head = pulses(interval);
+      final tailSamples = pulses(.5);
+      MixProfile? profile(bool tail) => measureMixSamples((
+        rate: rate,
+        samples: tail ? tailSamples : head,
+        tail: tail,
+        origin: tail ? const Duration(seconds: 145) : Duration.zero,
+      ));
+      final plan = planAutoMix(
+        outgoingDuration: duration,
+        incomingDuration: duration,
+        speed: 1,
+        tail: profile(true),
+        head: profile(false),
+      );
+      expect(plan.syncPeriod, isNotNull);
+      expect(plan.rate, closeTo(interval / .5, .01));
+      final start = duration - plan.trim - plan.overlap;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        MixProfileCache.channel,
+        (call) async => call.method == 'readMixEdge'
+            ? [rate, call.arguments['startUs'] == 0 ? head : tailSamples]
+            : null,
+      );
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(MixProfileCache.channel, null),
+      );
+      final incoming = _CuePlayer(false);
+      final first = AudioPlayer(
+        handleAudioSessionActivation: false,
+        handleInterruptions: false,
+      );
+      handler = HeAudioHandler(
+        player: first,
+        createAutoMixPlayer: () => incoming,
+        positionOverride: (player) =>
+            identical(player, first) ? start : player.position,
+        initialConfig: AppConfigState.initial.copyWith(enableAutoMix: true),
+      );
+      addTearDown(handler.disposeHandler);
+      await handler.setQueueData(_tracks);
+      await handler.play();
+      final outgoing = platform.current;
+      outgoing.events.add(
+        outgoing.event(position: const Duration(seconds: 151)),
+      );
+      await _until(() => incoming.seeks.isNotEmpty);
+      final next = platform.current;
+      next.mutedStartPosition =
+          plan.seek +
+          (missed ? const Duration(milliseconds: 250) : Duration.zero);
+      final bass = MethodChannel('com.ryanheise.just_audio.methods.${next.id}');
+      final cuts = <double>[];
+      messenger.setMockMethodCallHandler(bass, (call) async {
+        if (call.method == 'setMixBass') {
+          final double db = call.arguments['db'];
+          final failReset = rejectReset && db == 0 && !cuts.contains(0);
+          cuts.add(db);
+          if (failReset) throw MissingPluginException();
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(bass, null));
+      outgoing.events.add(outgoing.event(position: start));
+      await _until(() => handler.mediaItem.value?.id == 'second');
+      expect(cuts, missed ? isEmpty : [24.0]);
+      expect(next.speed, missed ? 1 : plan.rate);
+      outgoing.events.add(outgoing.event(position: start + plan.overlap * .4));
+      await _until(() => next.volume > 0);
+      if (missed) {
+        expect(next.volume, lessThan(.65));
+      } else {
+        expect(next.volume, closeTo(sqrt1_2, .001));
+        outgoing.events.add(
+          outgoing.event(position: start + plan.overlap * .6),
+        );
+        await _until(() => cuts.length > 1);
+        expect(next.volume, closeTo(sqrt1_2, .001));
+        expect(outgoing.volume, closeTo(sqrt1_2, .001));
+        outgoing.events.add(
+          outgoing.event(position: start + plan.overlap * .7),
+        );
+        await _until(() => cuts.last == 0);
+      }
+      outgoing.events.add(outgoing.event(position: duration));
+      await _until(() => outgoing.disposed && next.speed == 1);
+      if (!missed) {
+        expect(cuts.where((db) => db == 0), hasLength(rejectReset ? 2 : 1));
+      }
+    });
+  }
+
   test('the preloaded auto mix deck inherits audio session policy', () async {
     final first = AudioPlayer(
       handleAudioSessionActivation: false,
@@ -118,6 +300,39 @@ void main() {
     expect(outgoing.volume, 1);
     expect(handler.playbackState.value.playing, isTrue);
   });
+
+  for (final (url, seconds) in [
+    ('file:///tmp/edge.mp3', 35),
+    ('https://example.org/edge.mp3', 21),
+  ]) {
+    test('reads $seconds seconds at each edge of $url', () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final windows = <(String, int, int)>[];
+      messenger.setMockMethodCallHandler(MixProfileCache.channel, (call) async {
+        if (call.method == 'readMixEdge') {
+          final args = call.arguments;
+          windows.add((args['uri'], args['startUs'], args['endUs']));
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(MixProfileCache.channel, null),
+      );
+      final player = AudioPlayer();
+      addTearDown(player.dispose);
+      await player.setUrl(url, preload: false);
+      final cache = MixProfileCache();
+      const duration = Duration(minutes: 2);
+      final window = Duration(seconds: seconds);
+      await cache.read(player, duration, false, 1, 0);
+      await cache.read(player, duration, true, 1, 0);
+      expect(windows, [
+        (url, 0, window.inMicroseconds),
+        (url, (duration - window).inMicroseconds, duration.inMicroseconds),
+      ]);
+    });
+  }
 
   test('shared edge is cancelled only after the last deck leaves', () async {
     final cache = MixProfileCache();
@@ -469,6 +684,20 @@ void main() {
     await _until(() => handler.mediaItem.value?.id == _tracks[1].id);
     expect(platform.players.values.single, same(outgoing));
   });
+}
+
+class _CuePlayer extends AudioPlayer {
+  _CuePlayer(this.failSeek)
+    : super(handleAudioSessionActivation: false, handleInterruptions: false);
+  final bool failSeek;
+  final seeks = <Duration?>[];
+
+  @override
+  Future<void> seek(Duration? position, {int? index}) async {
+    seeks.add(position);
+    if (failSeek) throw StateError('seek failed');
+    await super.seek(position, index: index);
+  }
 }
 
 class _AutoMixTestConfig extends AppConfigController {
