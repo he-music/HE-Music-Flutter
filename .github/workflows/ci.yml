@@ -6,16 +6,48 @@ on:
     branches:
       - main
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   FLUTTER_VERSION: "3.50.0"
-  JAVA_VERSION: "17"
 
 jobs:
-  check:
-    name: Analyze and Test
+  lint:
+    name: Lint
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v7
+
+      - name: 设置 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: 安装依赖
+        run: make get
+
+      - name: 检查格式
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: 静态分析
+        run: flutter analyze --no-pub --no-fatal-infos
+
+  test:
+    name: Test (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     steps:
       - name: 检出仓库
@@ -25,7 +57,7 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
+          java-version: "17"
 
       - name: 设置 Flutter
         uses: subosito/flutter-action@v2
@@ -39,11 +71,25 @@ jobs:
       - name: 设置 Rive Linux 运行库
         run: dart run rive_native:setup --verbose --clean --platform linux
 
-      - name: 检查格式
-        run: dart format --output=none --set-exit-if-changed lib test
-
-      - name: 静态分析
-        run: make analyze
-
       - name: 运行测试
-        run: make test
+        shell: bash
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: |
+          # 按完整文件分片，避免每个 runner 重复加载同一套测试文件。
+          test_files=()
+          index=0
+          while IFS= read -r -d '' file; do
+            if (( index % SHARD_TOTAL + 1 == SHARD_INDEX )); then
+              test_files+=("$file")
+            fi
+            index=$((index + 1))
+          done < <(git ls-files -z -- 'test/*_test.dart')
+
+          if (( ${#test_files[@]} == 0 )); then
+            echo "No test files found for shard $SHARD_INDEX/$SHARD_TOTAL" >&2
+            exit 1
+          fi
+          echo "Running ${#test_files[@]} test files (shard $SHARD_INDEX/$SHARD_TOTAL)"
+          flutter test --no-pub "${test_files[@]}"
