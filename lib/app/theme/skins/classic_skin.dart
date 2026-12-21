@@ -41,7 +41,7 @@ AppSkinPackage classicSkinForAccent(AppThemeAccent accent) {
       colorScheme: darkScheme,
       seedColor: accent.darkSeed,
     ),
-    icons: _classicIconCatalog,
+    icons: classicSkinIconCatalog,
   );
 }
 
@@ -103,7 +103,6 @@ AppSkinBrightnessConfig _classicBrightnessConfig({
       scaffoldBackground: scaffoldBackground,
       canvasBackground: Colors.transparent,
       wallpaperFallback: scaffoldBackground,
-      backgroundOverlay: Colors.transparent,
       cardBackground: colorScheme.surfaceContainerHigh.withValues(
         alpha: isDark ? 0.82 : 0.9,
       ),
@@ -127,7 +126,6 @@ AppSkinBrightnessConfig _classicBrightnessConfig({
       fixedControlSurface: colorScheme.surface,
       scrollingContentSurface: colorScheme.surfaceContainerHigh,
       border: colorScheme.outlineVariant,
-      selectionIndicator: colorScheme.primary,
       shadow: Colors.black,
     ),
     surfaces: const AppSkinSurfaces(
@@ -135,7 +133,6 @@ AppSkinBrightnessConfig _classicBrightnessConfig({
       miniPlayerOpacity: 1,
       navigationOpacity: 1,
       scrollingContentOpacity: 1,
-      bottomSheetOpacity: 1,
     ),
     geometry: const AppSkinGeometry(
       controlRadius: 20,
@@ -146,7 +143,6 @@ AppSkinBrightnessConfig _classicBrightnessConfig({
       shadowOpacity: 0.06,
       shadowBlurRadius: 12,
       shadowOffset: Offset(0, 4),
-      showNavigationIndicatorPill: true,
     ),
     background: const AppSkinBackgroundConfig(
       wallpaper: AppSkinAssetSlot.none(),
@@ -158,7 +154,7 @@ AppSkinBrightnessConfig _classicBrightnessConfig({
   );
 }
 
-final AppSkinIconCatalog _classicIconCatalog =
+final AppSkinIconCatalog classicSkinIconCatalog =
     AppSkinIconCatalog(<AppSkinIconRole, AppSkinIconSpec>{
       for (final role in AppSkinIconRole.values)
         role: AppSkinIconSpec(

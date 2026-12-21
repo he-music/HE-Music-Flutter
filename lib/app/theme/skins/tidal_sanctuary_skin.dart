@@ -1,13 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../config/app_theme_accent.dart';
 import '../skin/app_skin_models.dart';
 import 'classic_skin.dart';
 
 /// Sunlit shallows and a bioluminescent reef share the same quiet sand channel.
 AppSkinPackage tidalSanctuarySkin() {
-  final base = classicSkinForAccent(AppThemeAccent.graphite);
-  return base.copyWith(
+  return AppSkinPackage(
     metadata: AppSkinMetadata(
       id: 'tidal_sanctuary',
       nameKey: 'settings.skin.tidal_sanctuary.name',
@@ -18,10 +16,10 @@ AppSkinPackage tidalSanctuarySkin() {
     ),
     light: _config(Brightness.light),
     dark: _config(Brightness.dark),
-    icons: base.icons.copyWith(
+    icons: classicSkinIconCatalog.copyWith(
       overrides: {
         for (final entry in _icons.entries)
-          entry.key: base.icons[entry.key]!.copyWith(
+          entry.key: classicSkinIconCatalog[entry.key]!.copyWith(
             asset: AppSkinAssetSlot.asset(
               AppSkinAssetDescriptor(
                 path: 'assets/skins/tidal_sanctuary/icons/${entry.value}.svg',
@@ -131,7 +129,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       wallpaperFallback: dark
           ? const Color(0xFF0B3047)
           : const Color(0xFFB8DCD5),
-      backgroundOverlay: overlay,
       cardBackground: content.withValues(alpha: dark ? 0.68 : 0.74),
       inputBackground: surface.withValues(alpha: 0.90),
       navigationBackground: surface.withValues(alpha: dark ? 0.62 : 0.64),
@@ -143,7 +140,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       fixedControlSurface: surface,
       scrollingContentSurface: content,
       border: scheme.outlineVariant.withValues(alpha: 0.50),
-      selectionIndicator: scheme.primary,
       shadow: const Color(0xFF08303F),
     ),
     surfaces: AppSkinSurfaces(
@@ -151,7 +147,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       miniPlayerOpacity: dark ? 0.80 : 0.84,
       navigationOpacity: dark ? 0.62 : 0.64,
       scrollingContentOpacity: dark ? 0.68 : 0.74,
-      bottomSheetOpacity: 1,
     ),
     geometry: const AppSkinGeometry(
       controlRadius: 22,
@@ -162,7 +157,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       shadowOpacity: 0.08,
       shadowBlurRadius: 10,
       shadowOffset: Offset(0, 3),
-      showNavigationIndicatorPill: true,
     ),
     background: AppSkinBackgroundConfig(
       wallpaper: _image('wallpaper_${dark ? 'dark' : 'light'}.jpg'),

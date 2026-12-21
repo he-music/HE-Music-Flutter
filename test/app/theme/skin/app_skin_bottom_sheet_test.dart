@@ -46,10 +46,45 @@ void main() {
       bottomSheet.backgroundColor,
       skin.light.colors.bottomSheetBackground.withValues(alpha: 1),
     );
+    expect(
+      bottomSheet.shape,
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(skin.light.geometry.bottomSheetRadius),
+        ),
+      ),
+    );
 
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(result, 7);
+  });
+
+  testWidgets('only wallpaper skins mount the sheet decoration', (
+    tester,
+  ) async {
+    final registry = AppSkinRegistry.builtIn(AppThemeAccent.forest);
+    Widget host(String skinId) => MaterialApp(
+      theme: AppTheme.light(registry.resolve(skinId)),
+      themeAnimationDuration: Duration.zero,
+      home: const AppSkinBottomSheetSurface(child: TextField()),
+    );
+    final decoration = find.byKey(const ValueKey('app-skin-sheet-decoration'));
+    final field = find.byType(TextField);
+
+    await tester.pumpWidget(host(AppSkinRegistry.classicId));
+    expect(decoration, findsNothing);
+    await tester.enterText(field, 'Keep my draft');
+    final fieldState = tester.state(field);
+
+    await tester.pumpWidget(host(AppSkinRegistry.citySoundCreatorId));
+    expect(decoration, findsOneWidget);
+    expect(tester.state(field), same(fieldState));
+
+    await tester.pumpWidget(host(AppSkinRegistry.classicId));
+    expect(decoration, findsNothing);
+    expect(tester.state(field), same(fieldState));
+    expect(find.text('Keep my draft'), findsOneWidget);
   });
   testWidgets(
     'changing only the sheet motif repaints artwork and preserves input',

@@ -86,7 +86,6 @@ void main() {
           lessThan(surface.miniPlayerBackgroundColor.a),
         );
         expect(config.colors.bottomSheetBackground.a, 1);
-        expect(config.surfaces.bottomSheetOpacity, 1);
         final hidden = surface.copyWith(showContentBackground: false);
         final shown = surface.copyWith(showContentBackground: true);
         expect(hidden.contentBackgroundColor.a, 0);

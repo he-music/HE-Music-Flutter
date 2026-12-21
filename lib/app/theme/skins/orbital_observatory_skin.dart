@@ -1,13 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../config/app_theme_accent.dart';
 import '../skin/app_skin_models.dart';
 import 'classic_skin.dart';
 
 /// An unobstructed orbital scene with steady stars and localized atmosphere.
 AppSkinPackage orbitalObservatorySkin() {
-  final base = classicSkinForAccent(AppThemeAccent.graphite);
-  return base.copyWith(
+  return AppSkinPackage(
     metadata: AppSkinMetadata(
       id: 'orbital_observatory',
       nameKey: 'settings.skin.orbital_observatory.name',
@@ -18,10 +16,10 @@ AppSkinPackage orbitalObservatorySkin() {
     ),
     light: _config(Brightness.light),
     dark: _config(Brightness.dark),
-    icons: base.icons.copyWith(
+    icons: classicSkinIconCatalog.copyWith(
       overrides: {
         for (final entry in _icons.entries)
-          entry.key: base.icons[entry.key]!.copyWith(
+          entry.key: classicSkinIconCatalog[entry.key]!.copyWith(
             asset: AppSkinAssetSlot.asset(
               AppSkinAssetDescriptor(
                 path:
@@ -142,7 +140,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       wallpaperFallback: dark
           ? const Color(0xFF071A2B)
           : const Color(0xFFB6CFDF),
-      backgroundOverlay: overlay,
       cardBackground: content.withValues(alpha: dark ? 0.68 : 0.76),
       inputBackground: surface.withValues(alpha: 0.88),
       navigationBackground: surface.withValues(alpha: 0.66),
@@ -154,7 +151,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       fixedControlSurface: surface,
       scrollingContentSurface: content,
       border: scheme.outlineVariant.withValues(alpha: 0.55),
-      selectionIndicator: primary,
       shadow: const Color(0xFF03111E),
     ),
     surfaces: AppSkinSurfaces(
@@ -162,7 +158,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       miniPlayerOpacity: dark ? 0.74 : 0.82,
       navigationOpacity: dark ? 0.58 : 0.64,
       scrollingContentOpacity: dark ? 0.68 : 0.76,
-      bottomSheetOpacity: 1,
     ),
     geometry: const AppSkinGeometry(
       controlRadius: 16,
@@ -173,7 +168,6 @@ AppSkinBrightnessConfig _config(Brightness brightness) {
       shadowOpacity: 0.10,
       shadowBlurRadius: 12,
       shadowOffset: Offset(0, 3),
-      showNavigationIndicatorPill: true,
     ),
     background: AppSkinBackgroundConfig(
       wallpaper: _image('wallpaper_${dark ? 'dark' : 'light'}.jpg'),

@@ -1,13 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../config/app_theme_accent.dart';
 import '../skin/app_skin_models.dart';
 import 'classic_skin.dart';
 
 AppSkinPackage starlitMelodySkin() {
-  // 评估版先验证明暗壁纸与色板，专属图标继续继承固定石墨经典回退。
-  final base = classicSkinForAccent(AppThemeAccent.graphite);
-  return base.copyWith(
+  return AppSkinPackage(
     metadata: const AppSkinMetadata(
       id: 'starlit_melody',
       nameKey: 'settings.skin.starlit_melody.name',
@@ -28,6 +25,7 @@ AppSkinPackage starlitMelodySkin() {
     ),
     light: _lightBrightnessConfig(),
     dark: _darkBrightnessConfig(),
+    icons: classicSkinIconCatalog,
   );
 }
 
@@ -42,7 +40,6 @@ const _geometry = AppSkinGeometry(
   shadowOpacity: 0.08,
   shadowBlurRadius: 10,
   shadowOffset: Offset(0, 3),
-  showNavigationIndicatorPill: true,
 );
 
 AppSkinBrightnessConfig _lightBrightnessConfig() {
@@ -56,7 +53,6 @@ AppSkinBrightnessConfig _lightBrightnessConfig() {
       scaffoldBackground: Colors.transparent,
       canvasBackground: Colors.transparent,
       wallpaperFallback: const Color(0xFFEAF6FB),
-      backgroundOverlay: overlay,
       cardBackground: pearl.withValues(alpha: 0.6),
       inputBackground: const Color(0xE8F8F7FC),
       navigationBackground: const Color(0xF2F8F7FC),
@@ -68,7 +64,6 @@ AppSkinBrightnessConfig _lightBrightnessConfig() {
       fixedControlSurface: pearl,
       scrollingContentSurface: pearl,
       border: const Color(0xFFB3C2CC),
-      selectionIndicator: const Color(0xFF00677A),
       shadow: const Color(0xFF111521),
     ),
     surfaces: const AppSkinSurfaces(
@@ -76,7 +71,6 @@ AppSkinBrightnessConfig _lightBrightnessConfig() {
       miniPlayerOpacity: 0.72,
       navigationOpacity: 0.52,
       scrollingContentOpacity: 0.6,
-      bottomSheetOpacity: 0.98,
     ),
     geometry: _geometry,
     background: const AppSkinBackgroundConfig(
@@ -107,7 +101,6 @@ AppSkinBrightnessConfig _darkBrightnessConfig() {
       scaffoldBackground: Colors.transparent,
       canvasBackground: Colors.transparent,
       wallpaperFallback: night,
-      backgroundOverlay: overlay,
       cardBackground: scrollingSurface.withValues(alpha: 0.62),
       inputBackground: const Color(0xC2294A61),
       navigationBackground: const Color(0xD1294A61),
@@ -119,7 +112,6 @@ AppSkinBrightnessConfig _darkBrightnessConfig() {
       fixedControlSurface: fixedSurface,
       scrollingContentSurface: scrollingSurface,
       border: const Color(0xFF607B8D),
-      selectionIndicator: const Color(0xFF78D5E7),
       shadow: const Color(0xFF07111B),
     ),
     surfaces: const AppSkinSurfaces(
@@ -127,7 +119,6 @@ AppSkinBrightnessConfig _darkBrightnessConfig() {
       miniPlayerOpacity: 0.68,
       navigationOpacity: 0.48,
       scrollingContentOpacity: 0.62,
-      bottomSheetOpacity: 0.94,
     ),
     geometry: _geometry,
     background: const AppSkinBackgroundConfig(

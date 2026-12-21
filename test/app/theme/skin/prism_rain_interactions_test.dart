@@ -208,7 +208,13 @@ void main() {
           ),
         ),
       );
+      await tester.pumpWidget(host(enabled: false));
+      expect(find.byKey(_depthEffect), findsNothing);
+      final scrollable = tester.state(find.byType(Scrollable));
+
       await tester.pumpWidget(host());
+      expect(find.byKey(_depthEffect), findsOneWidget);
+      expect(tester.state(find.byType(Scrollable)), same(scrollable));
       final originalBuilds = builds;
       final idle = await _pixels(tester);
       final gesture = await tester.startGesture(const Offset(160, 440));
@@ -229,6 +235,11 @@ void main() {
       expect(listEquals(await _pixels(tester), idle), isTrue);
       await tester.pumpWidget(host(enabled: false));
       expect(find.byKey(_depthEffect), findsNothing);
+
+      await tester.pumpWidget(host());
+      expect(find.byKey(_depthEffect), findsOneWidget);
+      expect(listEquals(await _pixels(tester), idle), isTrue);
+      expect(tester.state(find.byType(Scrollable)), same(scrollable));
     },
   );
 }

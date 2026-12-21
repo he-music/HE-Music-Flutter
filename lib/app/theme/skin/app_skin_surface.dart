@@ -8,13 +8,7 @@ import 'app_skin_theme.dart';
 
 import '../app_ui_theme.dart';
 
-enum AppSkinSurfaceRole {
-  search,
-  miniPlayer,
-  navigation,
-  scrollingContent,
-  bottomSheet,
-}
+enum AppSkinSurfaceRole { search, miniPlayer, navigation, scrollingContent }
 
 class AppSkinSurface extends StatelessWidget {
   const AppSkinSurface({
@@ -45,12 +39,11 @@ class AppSkinSurface extends StatelessWidget {
       AppSkinSurfaceRole.miniPlayer ||
       AppSkinSurfaceRole.navigation => geometry.controlRadius,
       AppSkinSurfaceRole.scrollingContent => geometry.cardRadius,
-      AppSkinSurfaceRole.bottomSheet => geometry.bottomSheetRadius,
     };
     final usesCupertino = AppUiTheme.usesCupertino(context);
     final cupertinoRadius = switch (role) {
       AppSkinSurfaceRole.search || AppSkinSurfaceRole.scrollingContent => 10.0,
-      AppSkinSurfaceRole.miniPlayer || AppSkinSurfaceRole.bottomSheet => 16.0,
+      AppSkinSurfaceRole.miniPlayer => 16.0,
       AppSkinSurfaceRole.navigation => 0.0,
     };
     final radius =
@@ -64,7 +57,6 @@ class AppSkinSurface extends StatelessWidget {
       AppSkinSurfaceRole.navigation => config.colors.fixedControlSurface,
       AppSkinSurfaceRole.scrollingContent =>
         config.colors.scrollingContentSurface,
-      AppSkinSurfaceRole.bottomSheet => config.colors.bottomSheetBackground,
     };
     final opacity = switch (role) {
       AppSkinSurfaceRole.search => config.surfaces.searchOpacity,
@@ -74,7 +66,6 @@ class AppSkinSurface extends StatelessWidget {
         skinTheme.showContentBackground
             ? config.surfaces.scrollingContentOpacity
             : 0,
-      AppSkinSurfaceRole.bottomSheet => config.surfaces.bottomSheetOpacity,
     };
     final isPlaybackSurface =
         role == AppSkinSurfaceRole.miniPlayer ||
@@ -160,9 +151,7 @@ class AppSkinSurface extends StatelessWidget {
             config.visualStyle == AppSkinVisualStyle.woodland && opacity > 0
             ? WoodlandSurfacePainter(
                 color: config.colorScheme.secondary,
-                compact:
-                    role != AppSkinSurfaceRole.scrollingContent &&
-                    role != AppSkinSurfaceRole.bottomSheet,
+                compact: role != AppSkinSurfaceRole.scrollingContent,
               )
             : null,
         child: child,
