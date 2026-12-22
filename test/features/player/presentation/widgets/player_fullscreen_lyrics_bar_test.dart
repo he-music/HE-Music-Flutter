@@ -3,14 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/app/config/app_config_controller.dart';
 import 'package:he_music_flutter/app/config/app_config_state.dart';
+import 'package:he_music_flutter/features/player/domain/song_map.dart';
 import 'package:he_music_flutter/features/player/domain/entities/player_play_mode.dart';
 import 'package:he_music_flutter/features/player/domain/entities/player_playback_state.dart';
 import 'package:he_music_flutter/features/player/domain/entities/player_track.dart';
 import 'package:he_music_flutter/features/player/presentation/controllers/player_controller.dart';
 import 'package:he_music_flutter/features/player/presentation/providers/player_providers.dart';
+import 'package:he_music_flutter/features/player/presentation/providers/song_map_provider.dart';
 import 'package:he_music_flutter/features/player/presentation/widgets/player_control_bar.dart';
 import 'package:he_music_flutter/features/player/presentation/widgets/player_fullscreen_lyrics_bar.dart';
 import 'package:he_music_flutter/features/player/presentation/widgets/player_progress_bar.dart';
+import 'package:he_music_flutter/features/player/presentation/widgets/player_song_map.dart';
 
 class _FakePlayerController extends PlayerController {
   _FakePlayerController({PlayerPlaybackState? initialState})
@@ -91,14 +94,23 @@ class _FakePlayerController extends PlayerController {
 }
 
 class _TestAppConfigController extends AppConfigController {
+  _TestAppConfigController(this.enableSongMap);
+
+  final bool enableSongMap;
+
   @override
   AppConfigState build() {
-    return AppConfigState.initial.copyWith(localeCode: 'zh-CN');
+    return AppConfigState.initial.copyWith(
+      localeCode: 'zh-CN',
+      enableSongMap: enableSongMap,
+    );
   }
 }
 
 Widget _buildTestApp({
   required _FakePlayerController controller,
+  bool enableSongMap = false,
+  SongMapTerrain Function(SongMapInput)? buildTerrain,
   VoidCallback? onOpenMore,
   VoidCallback? onOpenQueue,
   VoidCallback? debugOnBuild,
@@ -106,7 +118,13 @@ Widget _buildTestApp({
   return ProviderScope(
     overrides: [
       playerControllerProvider.overrideWith(() => controller),
-      appConfigProvider.overrideWith(_TestAppConfigController.new),
+      appConfigProvider.overrideWith(
+        () => _TestAppConfigController(enableSongMap),
+      ),
+      if (buildTerrain != null)
+        songMapTerrainProvider.overrideWith(
+          (ref, input) => buildTerrain(input),
+        ),
     ],
     child: MaterialApp(
       home: Scaffold(
@@ -123,6 +141,43 @@ Widget _buildTestApp({
 }
 
 void main() {
+  testWidgets('歌曲地图开启后替换进度条，进度更新不重新计算地形', (tester) async {
+    final controller = _FakePlayerController();
+    var terrainBuilds = 0;
+    var lyricsBarBuilds = 0;
+    await tester.pumpWidget(
+      _buildTestApp(
+        controller: controller,
+        enableSongMap: true,
+        debugOnBuild: () => lyricsBarBuilds++,
+        buildTerrain: (input) {
+          terrainBuilds++;
+          expect(input.track.trackId, 'song-1');
+          return buildSongMapTerrain(input.duration, energy: [0.1, 0.5, 1]);
+        },
+      ),
+    );
+    final map = find.byType(PlayerSongMap);
+    expect(map, findsOneWidget);
+    expect(find.byType(PlayerProgressBar), findsNothing);
+    final songMap = tester.widget<PlayerSongMap>(map);
+    final terrain = songMap.terrain;
+    controller.updateProgress(position: const Duration(seconds: 27));
+    await tester.pump();
+    expect(
+      tester.widget<PlayerSongMap>(map).position.value,
+      const Duration(seconds: 27),
+    );
+    expect(tester.widget<PlayerSongMap>(map), same(songMap));
+    expect(tester.widget<PlayerSongMap>(map).terrain, same(terrain));
+    expect(terrainBuilds, 1);
+    expect(lyricsBarBuilds, 1);
+    controller.updateRadioMode(true);
+    await tester.pump();
+    expect(tester.widget<PlayerSongMap>(map).terrain, isNot(same(terrain)));
+    expect(terrainBuilds, 1);
+  });
+
   group('PlayerFullscreenLyricsBar 无效重建防护验证', () {
     testWidgets('高频播放进度更新时只重建进度条，不触发控制栏及曲目信息重建', (tester) async {
       final controller = _FakePlayerController();

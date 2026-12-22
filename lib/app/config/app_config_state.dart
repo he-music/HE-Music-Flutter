@@ -57,6 +57,7 @@ class AppConfigState {
     this.lyricAuxiliaryMode = AppLyricAuxiliaryMode.translation,
     this.enableReplayGain = false,
     this.enableAutoMix = false,
+    this.enableSongMap = false,
     this.mixWithOtherApps = false,
     this.writeDownloadReplayGainTags = false,
     this.enablePlaybackAudioCache = true,
@@ -112,6 +113,7 @@ class AppConfigState {
   final AppLyricAuxiliaryMode lyricAuxiliaryMode;
   final bool enableReplayGain;
   final bool enableAutoMix;
+  final bool enableSongMap;
   final bool mixWithOtherApps;
   final bool writeDownloadReplayGainTags;
   final bool enablePlaybackAudioCache;
@@ -173,6 +175,7 @@ class AppConfigState {
     AppLyricAuxiliaryMode? lyricAuxiliaryMode,
     bool? enableReplayGain,
     bool? enableAutoMix,
+    bool? enableSongMap,
     bool? mixWithOtherApps,
     bool? writeDownloadReplayGainTags,
     bool? enablePlaybackAudioCache,
@@ -184,6 +187,7 @@ class AppConfigState {
       lyricAuxiliaryMode: lyricAuxiliaryMode ?? this.lyricAuxiliaryMode,
       enableReplayGain: enableReplayGain ?? this.enableReplayGain,
       enableAutoMix: enableAutoMix ?? this.enableAutoMix,
+      enableSongMap: enableSongMap ?? this.enableSongMap,
       mixWithOtherApps: mixWithOtherApps ?? this.mixWithOtherApps,
       writeDownloadReplayGainTags:
           writeDownloadReplayGainTags ?? this.writeDownloadReplayGainTags,

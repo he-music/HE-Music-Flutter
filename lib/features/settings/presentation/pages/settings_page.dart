@@ -657,6 +657,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         onChanged: ref.read(appConfigProvider.notifier).setEnableAutoMix,
         highlighted: _highlightedItemId == item.id,
       ),
+      SettingsItemIds.songMap => SettingsSwitchTile(
+        icon: item.icon,
+        iconRole: settingsItemIconRole(item.id),
+        title: AppI18n.t(config, item.titleKey),
+        subtitle: settingsItemSubtitle(item.id, config),
+        value: config.enableSongMap,
+        onChanged: ref.read(appConfigProvider.notifier).setEnableSongMap,
+        highlighted: _highlightedItemId == item.id,
+      ),
       SettingsItemIds.mixWithOtherApps => SettingsSwitchTile(
         icon: item.icon,
         iconRole: settingsItemIconRole(item.id),

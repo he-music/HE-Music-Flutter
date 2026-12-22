@@ -154,6 +154,17 @@ void main() {
     expect((await source.load()).enableAutoMix, isFalse);
   });
 
+  test('Song Map defaults off and persists changes', () async {
+    const source = AppConfigDataSource();
+    final initial = await source.load();
+    expect(initial.enableSongMap, isFalse);
+    await source.save(initial.copyWith(enableSongMap: true));
+    final enabled = await source.load();
+    expect(enabled.enableSongMap, isTrue);
+    await source.save(enabled.copyWith(enableSongMap: false));
+    expect((await source.load()).enableSongMap, isFalse);
+  });
+
   test(
     'player colors persist independently and restore one automatic channel',
     () async {

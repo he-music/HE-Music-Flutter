@@ -1,5 +1,6 @@
 import '../../shared/models/song_list_pagination.dart';
 import '../../app/config/app_config_state.dart';
+import '../../features/lyrics/domain/entities/lyric_request.dart';
 import '../../features/online/domain/entities/online_platform.dart';
 import 'audio_player_port.dart';
 import 'audio_sleep_timer.dart';
@@ -135,6 +136,8 @@ class AudioHandlerPlayerAdapter
   );
 
   Future<void> retryCurrentPlayback() => _handler.retryCurrentPlayback();
+
+  Future<Uri?> songMapFile(LyricRequest track) => _handler.songMapFile(track);
 
   @override
   Future<CurrentLyricStateSnapshot> getCurrentLyricState() {

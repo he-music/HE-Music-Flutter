@@ -93,6 +93,10 @@ final Map<String, SettingsItemPresentation> settingsItemPresentations =
         subtitleBuilder: (config) =>
             AppI18n.t(config, 'settings.auto_mix.desc'),
       ),
+      SettingsItemIds.songMap: SettingsItemPresentation(
+        subtitleBuilder: (config) =>
+            AppI18n.t(config, 'settings.song_map.desc'),
+      ),
       SettingsItemIds.mixWithOtherApps: SettingsItemPresentation(
         subtitleBuilder: (config) =>
             AppI18n.t(config, 'settings.mix_with_other_apps.desc'),

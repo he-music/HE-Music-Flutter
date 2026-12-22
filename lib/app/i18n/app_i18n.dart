@@ -431,6 +431,13 @@ abstract final class AppI18n {
       'settings.download.replay_gain_tags.desc':
           '为 FLAC 下载写入 ReplayGain 标签，并保留已有的有效标签。',
       'settings.replay_gain': '响度均衡',
+      'settings.song_map': '歌曲地图',
+      'settings.song_map.desc': '在全屏播放器以歌曲地形替换普通进度条，可查看段落并跳转。',
+      'song_map.intro': '前奏',
+      'song_map.verse': '主歌',
+      'song_map.chorus': '副歌',
+      'song_map.interlude': '间奏',
+      'song_map.outro': '尾声',
       'settings.auto_mix': '自动混音（AutoMix）',
       'settings.auto_mix.desc': '连续播放时提前加载下一首，在曲尾交叉淡化。',
       'settings.replay_gain.desc': '缩小歌曲间的响度差异。仅对含响度数据的音源生效。',
@@ -1623,6 +1630,14 @@ abstract final class AppI18n {
       'settings.download.replay_gain_tags.desc':
           'Write ReplayGain tags to FLAC downloads and keep existing valid tags.',
       'settings.replay_gain': 'Loudness Normalization',
+      'settings.song_map': 'Song Map',
+      'settings.song_map.desc':
+          'Replace the fullscreen progress bar with a seekable map of the song.',
+      'song_map.intro': 'Intro',
+      'song_map.verse': 'Verse',
+      'song_map.chorus': 'Chorus',
+      'song_map.interlude': 'Interlude',
+      'song_map.outro': 'Outro',
       'settings.auto_mix': 'AutoMix',
       'settings.auto_mix.desc':
           'Preload the next track and crossfade at the end of the current track.',

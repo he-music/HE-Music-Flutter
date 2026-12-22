@@ -6,7 +6,7 @@ import '../controllers/player_controller.dart';
 import '../helpers/player_artwork_helper.dart';
 import '../providers/player_providers.dart';
 import 'player_control_bar.dart';
-import 'player_progress_bar.dart';
+import 'player_fullscreen_progress.dart';
 
 /// 全屏歌词模式下的底部控制栏
 class PlayerFullscreenLyricsBar extends ConsumerWidget {
@@ -54,7 +54,7 @@ class PlayerFullscreenLyricsBar extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          _FullscreenProgressBarSection(onSeek: controller.seek),
+          PlayerFullscreenProgress(onSeek: controller.seek),
           Row(
             children: <Widget>[
               _buildCoverImage(context, imageProvider),
@@ -169,31 +169,6 @@ class _PlayerUtilityButton extends StatelessWidget {
         height: 40,
         child: Icon(icon, color: color, size: 22),
       ),
-    );
-  }
-}
-
-class _FullscreenProgressBarSection extends ConsumerWidget {
-  const _FullscreenProgressBarSection({required this.onSeek});
-
-  final Future<void> Function(Duration) onSeek;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final position = ref.watch(
-      playerControllerProvider.select((state) => state.position),
-    );
-    final duration = ref.watch(
-      playerControllerProvider.select((state) => state.duration),
-    );
-    final bufferedPosition = ref.watch(
-      playerControllerProvider.select((state) => state.bufferedPosition),
-    );
-    return PlayerProgressBar(
-      position: position,
-      bufferedPosition: bufferedPosition,
-      duration: duration,
-      onSeek: onSeek,
     );
   }
 }

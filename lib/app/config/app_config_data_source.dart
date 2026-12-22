@@ -36,6 +36,7 @@ const _legacyOnlineAudioQualityPreferenceKey =
     'app_config.online_audio_quality_preference';
 const _enableReplayGainKey = 'app_config.enable_replay_gain';
 const _enableAutoMixKey = 'app_config.enable_auto_mix';
+const _enableSongMapKey = 'app_config.enable_song_map';
 const _mixWithOtherAppsKey = 'app_config.mix_with_other_apps';
 const _writeDownloadReplayGainTagsKey =
     'app_config.write_download_replay_gain_tags';
@@ -167,6 +168,9 @@ class AppConfigDataSource {
       enableAutoMix:
           prefs.getBool(_enableAutoMixKey) ??
           AppConfigState.initial.enableAutoMix,
+      enableSongMap:
+          prefs.getBool(_enableSongMapKey) ??
+          AppConfigState.initial.enableSongMap,
       mixWithOtherApps:
           prefs.getBool(_mixWithOtherAppsKey) ??
           AppConfigState.initial.mixWithOtherApps,
@@ -288,6 +292,7 @@ class AppConfigDataSource {
     await prefs.remove(_legacyOnlineAudioQualityPreferenceKey);
     await prefs.setBool(_enableReplayGainKey, state.enableReplayGain);
     await prefs.setBool(_enableAutoMixKey, state.enableAutoMix);
+    await prefs.setBool(_enableSongMapKey, state.enableSongMap);
     await prefs.setBool(_mixWithOtherAppsKey, state.mixWithOtherApps);
     await prefs.setBool(
       _writeDownloadReplayGainTagsKey,

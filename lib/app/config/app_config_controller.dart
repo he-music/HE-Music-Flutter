@@ -221,6 +221,10 @@ class AppConfigController extends Notifier<AppConfigState> {
     _update(state.copyWith(enableAutoMix: value));
   }
 
+  void setEnableSongMap(bool value) {
+    _update(state.copyWith(enableSongMap: value));
+  }
+
   void setMixWithOtherApps(bool value) {
     _update(state.copyWith(mixWithOtherApps: value));
   }
@@ -460,6 +464,7 @@ class AppConfigController extends Notifier<AppConfigState> {
           loaded.cellularOnlineAudioQualityPreference,
       enableReplayGain: loaded.enableReplayGain,
       enableAutoMix: loaded.enableAutoMix,
+      enableSongMap: loaded.enableSongMap,
       mixWithOtherApps: loaded.mixWithOtherApps,
       writeDownloadReplayGainTags: loaded.writeDownloadReplayGainTags,
       enablePlaybackAudioCache: loaded.enablePlaybackAudioCache,

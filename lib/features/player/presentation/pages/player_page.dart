@@ -81,7 +81,7 @@ import '../widgets/player_more_sheet_widgets.dart';
 import '../../../../shared/widgets/app_sheet_header.dart';
 import '../widgets/player_sheet_section.dart';
 import '../widgets/player_quality_selection_sheet.dart';
-import '../widgets/player_progress_bar.dart';
+import '../widgets/player_fullscreen_progress.dart';
 import '../widgets/player_queue_sheet.dart';
 import '../widgets/player_sleep_timer_sheet.dart';
 import '../widgets/player_equalizer_sheet.dart';
@@ -647,7 +647,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                 const _PlayerFavoriteButton(),
               ],
             ),
-            progress: _PlayerProgressSection(onSeek: seek),
+            progress: PlayerFullscreenProgress(onSeek: seek),
             controls: _PlayerControlSection(
               controller: controller,
               compactLayout: true,
@@ -2138,7 +2138,7 @@ class _PlayerMobileLandscapeLayout extends StatelessWidget {
                   ),
                 ),
               ),
-              _PlayerProgressSection(onSeek: onSeek),
+              PlayerFullscreenProgress(onSeek: onSeek),
             ],
           ),
         ),
@@ -2212,7 +2212,7 @@ class _PlayerMetaControlPage extends StatelessWidget {
     final utilityBar = _PlayerUtilityBar(onOpenMore: onOpenMore);
     final controls = <Widget>[
       utilityBar,
-      _PlayerProgressSection(onSeek: onSeek),
+      PlayerFullscreenProgress(onSeek: onSeek),
       SizedBox(height: gap),
       _PlayerControlSection(
         controller: controller,
@@ -2410,35 +2410,6 @@ class _PlayerUtilityButton extends StatelessWidget {
               )
             : InkResponse(onTap: onTap, radius: 24, child: child),
       ),
-    );
-  }
-}
-
-class _PlayerProgressSection extends ConsumerWidget {
-  const _PlayerProgressSection({required this.onSeek});
-
-  final Future<void> Function(Duration) onSeek;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final position = ref.watch(
-      playerControllerProvider.select((state) => state.position),
-    );
-    final duration = ref.watch(
-      playerControllerProvider.select((state) => state.duration),
-    );
-    final bufferedPosition = ref.watch(
-      playerControllerProvider.select((state) => state.bufferedPosition),
-    );
-    final isTrackTransitioning = ref.watch(
-      playerControllerProvider.select((state) => state.isTrackTransitioning),
-    );
-    return PlayerProgressBar(
-      position: position,
-      bufferedPosition: bufferedPosition,
-      duration: duration,
-      onSeek: onSeek,
-      enabled: !isTrackTransitioning,
     );
   }
 }

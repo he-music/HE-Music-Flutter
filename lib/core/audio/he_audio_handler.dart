@@ -975,6 +975,38 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Duration? committedPositionForIndex(int index) =>
       index == _committedIndex ? _committedPosition : null;
 
+  /// Uses only the active local file or the file playback is already caching.
+  /// In particular, a streaming URI and a partially written cache are never read.
+  Future<Uri?> songMapFile(LyricRequest track) async {
+    final committed = _committedPlaybackSource;
+    if (_committedPosition == null ||
+        _committedIndex < 0 ||
+        _committedIndex >= _tracks.length) {
+      return null;
+    }
+    final active = _tracks[_committedIndex];
+    if (active.id != track.trackId ||
+        active.platform != track.platform ||
+        active.path != track.localPath) {
+      return null;
+    }
+    final source = _player.audioSource;
+    try {
+      final uri = switch (source) {
+        LockCachingAudioSource() => (await source.completedFile).uri,
+        UriAudioSource(:final uri) when uri.isScheme('file') => uri,
+        _ => null,
+      };
+      return identical(committed, _committedPlaybackSource) &&
+              committed?.generation == _sourceGeneration &&
+              identical(source, _player.audioSource)
+          ? uri
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Stream<Duration> get bufferedPositionStream =>
       playbackState.map((state) => state.bufferedPosition).distinct();
 

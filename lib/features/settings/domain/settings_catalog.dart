@@ -51,6 +51,7 @@ abstract final class SettingsItemIds {
   };
   static const replayGain = 'replay-gain';
   static const autoMix = 'auto-mix';
+  static const songMap = 'song-map';
   static const mixWithOtherApps = 'mix-with-other-apps';
   static const playbackEngine = 'playback-engine';
   static const writeDownloadReplayGainTags = 'write-download-replay-gain-tags';
@@ -315,6 +316,15 @@ const List<SettingsItemNode> settingsItems = <SettingsItemNode>[
     kind: SettingsItemKind.select,
     icon: Icons.settings_input_component_rounded,
     keywords: <String>['引擎', '原生', 'MPV', 'engine', 'backend'],
+  ),
+  SettingsItemNode(
+    id: SettingsItemIds.songMap,
+    sectionId: SettingsSectionIds.playback,
+    groupId: SettingsGroupIds.playbackAdvanced,
+    titleKey: 'settings.song_map',
+    kind: SettingsItemKind.toggle,
+    icon: Icons.terrain_rounded,
+    keywords: <String>['歌曲地图', '音乐地图', '进度条', 'song map', 'seek'],
   ),
   SettingsItemNode(
     id: SettingsItemIds.playbackAudioCache,
