@@ -47,7 +47,7 @@ dependencies:
       url: https://github.com/ryanheise/just_audio.git
       ref: fcba2a37d63bd1bf0a933621d60f8e870310aa67
       path: just_audio_platform_interface
-  mpv_audio_kit: 0.8.1
+  mpv_audio_kit: 0.8.4
   fftea: ^1.5.0+1
   cached_network_image: ^3.4.1
   photo_view: ^0.15.0
