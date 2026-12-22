@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/features/online/data/datasources/search_history_data_source.dart';
 import 'package:he_music_flutter/features/online/data/online_api_client.dart';
 import 'package:he_music_flutter/features/online/data/repositories/online_search_repository_impl.dart';
-import 'package:he_music_flutter/features/online/presentation/pages/online_search_models.dart';
+import 'package:he_music_flutter/features/online/domain/entities/online_search_result.dart';
 import 'package:he_music_flutter/shared/models/he_music_models.dart';
 
 void main() {

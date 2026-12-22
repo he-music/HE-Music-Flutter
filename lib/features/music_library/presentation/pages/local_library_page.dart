@@ -34,7 +34,7 @@ import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_search_field.dart';
 import '../../../../shared/widgets/song_batch_action_bar.dart';
 import '../../../../shared/widgets/song_list_item.dart';
-import '../../../../shared/widgets/song_list_component.dart';
+import '../../../../shared/song/widgets/song_list_component.dart';
 import '../../../../shared/widgets/scroll_to_top_overlay.dart';
 import '../../../../shared/widgets/underline_tab.dart';
 import '../../domain/entities/local_song.dart';

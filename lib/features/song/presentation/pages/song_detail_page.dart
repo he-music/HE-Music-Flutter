@@ -17,7 +17,7 @@ import '../../../../shared/layout/adaptive_media_grid_spec.dart';
 import '../../../../shared/helpers/album_id_helper.dart';
 import '../../../../shared/helpers/current_track_helper.dart';
 import '../../../../shared/helpers/detail_cover_preview_helper.dart';
-import '../../../../shared/helpers/detail_song_action_handler.dart';
+import '../../../../shared/song/actions/detail_song_action_handler.dart';
 import '../../../../shared/helpers/platform_label_helper.dart';
 import '../../../../shared/helpers/song_artist_navigation_helper.dart';
 import '../../../../shared/helpers/song_detail_navigation_helper.dart';

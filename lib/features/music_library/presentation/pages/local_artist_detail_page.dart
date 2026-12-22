@@ -9,7 +9,7 @@ import '../widgets/local_song_list_item.dart';
 import '../widgets/local_songs_stream_view.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_adaptive_controls.dart';
-import '../../../../shared/widgets/song_list_component.dart';
+import '../../../../shared/song/widgets/song_list_component.dart';
 import '../../../../shared/widgets/detail_page_shell.dart';
 import '../../../../shared/widgets/music_detail_slivers.dart';
 import '../../../../shared/widgets/song_list_item.dart';

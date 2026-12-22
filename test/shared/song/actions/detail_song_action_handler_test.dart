@@ -14,7 +14,7 @@ import 'package:he_music_flutter/features/my/presentation/providers/user_playlis
 import 'package:he_music_flutter/features/online/domain/entities/online_platform.dart';
 import 'package:he_music_flutter/features/online/presentation/providers/online_providers.dart';
 import 'package:he_music_flutter/features/playlist/domain/entities/playlist_detail_songs_page_result.dart';
-import 'package:he_music_flutter/shared/helpers/detail_song_action_handler.dart';
+import 'package:he_music_flutter/shared/song/actions/detail_song_action_handler.dart';
 import 'package:he_music_flutter/shared/models/he_music_models.dart';
 
 void main() {

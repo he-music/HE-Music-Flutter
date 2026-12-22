@@ -26,7 +26,7 @@ import 'package:he_music_flutter/features/player/domain/entities/player_queue_so
 import 'package:he_music_flutter/features/ranking/domain/entities/ranking_detail_request.dart';
 import 'package:he_music_flutter/shared/providers/song_sort_providers.dart';
 import 'package:he_music_flutter/shared/utils/song_sort.dart';
-import 'package:he_music_flutter/shared/widgets/song_info_list_section.dart';
+import 'package:he_music_flutter/shared/song/widgets/song_info_list_section.dart';
 import 'package:he_music_flutter/shared/widgets/song_sort_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

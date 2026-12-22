@@ -14,7 +14,7 @@ import 'package:he_music_flutter/features/sheet_music/presentation/widgets/sheet
 import 'package:he_music_flutter/features/player/presentation/widgets/mini_player_bar.dart';
 import 'package:he_music_flutter/shared/widgets/app_player_scaffold.dart';
 import 'package:he_music_flutter/shared/widgets/detail_page_shell.dart';
-import 'package:he_music_flutter/shared/widgets/song_list_component.dart';
+import 'package:he_music_flutter/shared/song/widgets/song_list_component.dart';
 import 'package:he_music_flutter/features/online/domain/entities/online_platform.dart';
 import 'package:he_music_flutter/features/online/presentation/controllers/online_controller.dart';
 import 'package:he_music_flutter/features/online/presentation/providers/online_providers.dart';

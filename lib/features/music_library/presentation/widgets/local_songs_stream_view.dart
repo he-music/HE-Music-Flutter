@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/i18n/app_i18n.dart';
 import '../../../../shared/widgets/detail_page_shell.dart';
-import '../../../../shared/widgets/song_list_component.dart';
+import '../../../../shared/song/widgets/song_list_component.dart';
 import '../../../../shared/widgets/scroll_to_top_overlay.dart';
 import '../../domain/entities/local_song.dart';
 

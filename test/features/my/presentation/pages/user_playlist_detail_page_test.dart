@@ -25,7 +25,7 @@ import 'package:he_music_flutter/shared/models/he_music_models.dart';
 import 'package:he_music_flutter/shared/widgets/song_list_count.dart';
 import 'package:he_music_flutter/shared/widgets/animated_skeleton.dart';
 import 'package:he_music_flutter/shared/widgets/detail_page_shell.dart';
-import 'package:he_music_flutter/shared/widgets/song_info_list_section.dart';
+import 'package:he_music_flutter/shared/song/widgets/song_info_list_section.dart';
 import 'package:he_music_flutter/shared/widgets/song_sort_button.dart';
 import 'package:he_music_flutter/shared/widgets/app_text_field.dart';
 

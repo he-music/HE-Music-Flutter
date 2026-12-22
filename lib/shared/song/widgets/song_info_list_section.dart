@@ -1,19 +1,19 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'app_button.dart';
+import '../../widgets/app_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/config/app_config_controller.dart';
-import '../../app/i18n/app_i18n.dart';
-import '../../features/my/presentation/providers/favorite_song_status_providers.dart';
-import '../../features/player/presentation/providers/player_providers.dart';
-import '../helpers/current_track_helper.dart';
-import '../helpers/song_batch_helpers.dart';
-import '../models/he_music_models.dart';
-import '../utils/favorite_song_key.dart';
-import 'music_detail_slivers.dart';
-import 'online_song_list_item.dart';
+import '../../../app/config/app_config_controller.dart';
+import '../../../app/i18n/app_i18n.dart';
+import '../../../features/my/presentation/providers/favorite_song_status_providers.dart';
+import '../../../features/player/presentation/providers/player_providers.dart';
+import '../../helpers/current_track_helper.dart';
+import '../../helpers/song_batch_helpers.dart';
+import '../../models/he_music_models.dart';
+import '../../utils/favorite_song_key.dart';
+import '../../widgets/music_detail_slivers.dart';
+import '../../widgets/online_song_list_item.dart';
 import 'song_list_component.dart';
 
 typedef SongInfoTextBuilder = String Function(SongInfo song);

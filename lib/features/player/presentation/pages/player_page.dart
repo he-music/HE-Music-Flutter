@@ -33,7 +33,7 @@ import '../../../../shared/helpers/album_id_helper.dart';
 import '../../../../shared/helpers/platform_label_helper.dart';
 import '../../../../shared/helpers/song_artist_navigation_helper.dart';
 import '../../../../shared/helpers/song_detail_navigation_helper.dart';
-import '../../../../shared/helpers/user_playlist_song_action_helper.dart';
+import '../../../../shared/song/actions/user_playlist_song_action_helper.dart';
 import '../../../../shared/models/he_music_models.dart';
 import '../../../../shared/widgets/adaptive_action_menu.dart';
 import '../../../../shared/widgets/app_slider.dart';

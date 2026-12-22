@@ -14,7 +14,7 @@ import 'package:he_music_flutter/features/my/presentation/controllers/my_collect
 import 'package:he_music_flutter/features/my/presentation/pages/my_collection_page.dart';
 import 'package:he_music_flutter/features/my/presentation/providers/my_collection_providers.dart';
 import 'package:he_music_flutter/shared/widgets/app_loading_indicator.dart';
-import 'package:he_music_flutter/shared/widgets/song_list_component.dart';
+import 'package:he_music_flutter/shared/song/widgets/song_list_component.dart';
 
 void main() {
   testWidgets('my collection first load shows only the list skeleton', (

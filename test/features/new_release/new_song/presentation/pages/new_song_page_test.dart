@@ -28,11 +28,11 @@ import 'package:he_music_flutter/shared/widgets/song_list_count.dart';
 import 'package:he_music_flutter/shared/widgets/online_song_list_item.dart';
 import 'package:he_music_flutter/shared/widgets/plaza_loading_skeleton.dart';
 import 'package:he_music_flutter/shared/widgets/plaza_widgets.dart';
-import 'package:he_music_flutter/shared/widgets/song_list_component.dart';
+import 'package:he_music_flutter/shared/song/widgets/song_list_component.dart';
 import 'package:he_music_flutter/shared/providers/song_sort_providers.dart';
 import 'package:he_music_flutter/shared/utils/song_sort.dart';
 import 'package:he_music_flutter/shared/widgets/song_sort_button.dart';
-import 'package:he_music_flutter/shared/widgets/song_info_list_section.dart';
+import 'package:he_music_flutter/shared/song/widgets/song_info_list_section.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../../helpers/expect_text_height_fits.dart';

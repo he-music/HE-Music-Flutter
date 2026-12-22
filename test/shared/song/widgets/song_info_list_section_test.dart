@@ -7,10 +7,10 @@ import 'package:he_music_flutter/features/player/domain/entities/player_playback
 import 'package:he_music_flutter/features/player/presentation/controllers/player_controller.dart';
 import 'package:he_music_flutter/features/player/presentation/providers/player_providers.dart';
 import 'package:he_music_flutter/shared/models/he_music_models.dart';
-import 'package:he_music_flutter/shared/widgets/song_info_list_section.dart';
+import 'package:he_music_flutter/shared/song/widgets/song_info_list_section.dart';
 
 import 'package:he_music_flutter/core/audio/cache/audio_cache_provider.dart';
-import '../../core/audio/cache/cache_surface_test_support.dart';
+import '../../../core/audio/cache/cache_surface_test_support.dart';
 
 void main() {
   final songs = [

@@ -20,7 +20,7 @@ import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/app_loading_indicator.dart';
 import '../../../../shared/widgets/app_network_image.dart';
 import '../../../../shared/widgets/detail_page_shell.dart';
-import '../../../../shared/widgets/song_list_component.dart';
+import '../../../../shared/song/widgets/song_list_component.dart';
 import '../../../../shared/widgets/scroll_to_top_overlay.dart';
 import '../../../../shared/widgets/underline_tab.dart';
 import '../../../online/presentation/widgets/search_playlist_list_item.dart';

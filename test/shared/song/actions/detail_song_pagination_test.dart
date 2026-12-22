@@ -10,7 +10,7 @@ import 'package:he_music_flutter/features/player/domain/entities/player_queue_so
 import 'package:he_music_flutter/features/player/domain/entities/player_track.dart';
 import 'package:he_music_flutter/features/player/presentation/controllers/player_controller.dart';
 import 'package:he_music_flutter/features/player/presentation/providers/player_providers.dart';
-import 'package:he_music_flutter/shared/helpers/detail_song_action_handler.dart';
+import 'package:he_music_flutter/shared/song/actions/detail_song_action_handler.dart';
 import 'package:he_music_flutter/shared/models/he_music_models.dart';
 import 'package:he_music_flutter/shared/models/song_list_pagination.dart';
 

@@ -29,7 +29,7 @@ import 'package:he_music_flutter/features/player/domain/entities/player_track.da
 import 'package:he_music_flutter/features/player/presentation/controllers/player_controller.dart';
 import 'package:he_music_flutter/features/player/presentation/providers/player_providers.dart';
 import 'package:he_music_flutter/shared/models/he_music_models.dart';
-import 'package:he_music_flutter/shared/widgets/song_list_component.dart';
+import 'package:he_music_flutter/shared/song/widgets/song_list_component.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:he_music_flutter/features/online/presentation/pages/online_search_result_list.dart';
 import 'package:he_music_flutter/shared/widgets/underline_tab.dart';

@@ -1,6 +1,6 @@
-import '../../data/online_api_client.dart';
 import '../../../../shared/models/he_music_models.dart';
-import '../../presentation/pages/online_search_models.dart';
+import '../entities/online_search_result.dart';
+import '../entities/search_default_entry.dart';
 
 /// 在线搜索功能的抽象接口。
 ///

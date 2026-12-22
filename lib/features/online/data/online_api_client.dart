@@ -4,17 +4,10 @@ import 'package:flutter/foundation.dart';
 import '../../lyrics/domain/entities/lyric_candidate.dart';
 import '../../lyrics/domain/entities/raw_lyric_bundle.dart';
 import '../../../shared/models/he_music_models.dart';
-import '../presentation/pages/online_search_models.dart';
+import '../domain/entities/online_search_result.dart';
+import '../domain/entities/search_default_entry.dart';
 
-class SearchDefaultEntry {
-  const SearchDefaultEntry({required this.key, required this.description});
-
-  final String key;
-  final String description;
-
-  String get displayText =>
-      description.trim().isEmpty ? key : '$key ${description.trim()}';
-}
+export '../domain/entities/search_default_entry.dart';
 
 class AuthCodeUrlResult {
   const AuthCodeUrlResult({

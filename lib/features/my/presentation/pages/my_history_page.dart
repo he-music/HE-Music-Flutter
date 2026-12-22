@@ -32,7 +32,7 @@ import '../../../player/domain/entities/player_track.dart';
 import '../../../player/presentation/providers/player_providers.dart';
 import '../../../online/domain/entities/online_platform.dart';
 import '../../../online/presentation/providers/online_providers.dart';
-import '../../../../shared/widgets/song_list_component.dart';
+import '../../../../shared/song/widgets/song_list_component.dart';
 import '../../../../shared/widgets/scroll_to_top_overlay.dart';
 import '../../../../shared/widgets/song_actions_sheet.dart';
 import '../providers/favorite_song_status_providers.dart';

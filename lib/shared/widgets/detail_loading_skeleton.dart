@@ -4,7 +4,7 @@ import '../constants/layout_tokens.dart';
 import 'animated_skeleton.dart';
 import 'music_control_surface.dart';
 import 'music_detail_slivers.dart';
-import 'song_list_component.dart';
+import '../song/widgets/song_list_component.dart';
 
 class GenericDetailLoadingBody extends StatelessWidget {
   const GenericDetailLoadingBody({required this.title, super.key});

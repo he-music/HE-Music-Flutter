@@ -1,8 +1,8 @@
+import '../../../../shared/models/he_music_models.dart';
 import '../../data/datasources/search_history_data_source.dart';
 import '../../data/online_api_client.dart';
+import '../../domain/entities/online_search_result.dart';
 import '../../domain/repositories/online_search_repository.dart';
-import '../../presentation/pages/online_search_models.dart';
-import '../../../../shared/models/he_music_models.dart';
 
 /// OnlineSearchRepository 的实现，委托给 OnlineApiClient 和 SearchHistoryDataSource。
 class OnlineSearchRepositoryImpl implements OnlineSearchRepository {

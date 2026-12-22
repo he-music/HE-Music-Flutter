@@ -5,13 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/config/app_config_controller.dart';
-import '../../app/i18n/app_i18n.dart';
-import '../../app/theme/skin/app_skin_surface.dart';
-import '../../features/player/presentation/providers/player_providers.dart';
-import '../helpers/current_track_helper.dart';
-import 'animated_skeleton.dart';
-import 'app_button.dart';
+import '../../../app/config/app_config_controller.dart';
+import '../../../app/i18n/app_i18n.dart';
+import '../../../app/theme/skin/app_skin_surface.dart';
+import '../../../features/player/presentation/providers/player_providers.dart';
+import '../../helpers/current_track_helper.dart';
+import '../../widgets/animated_skeleton.dart';
+import '../../widgets/app_button.dart';
 
 final _currentSongIdentity = playerControllerProvider.select(
   (state) => currentTrackIdentityOf(state.displayTrack),

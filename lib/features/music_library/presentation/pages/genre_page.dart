@@ -8,7 +8,7 @@ import '../widgets/local_song_list_item.dart';
 import '../widgets/local_songs_stream_view.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_adaptive_controls.dart';
-import '../../../../shared/widgets/song_list_component.dart';
+import '../../../../shared/song/widgets/song_list_component.dart';
 import '../../../../shared/widgets/song_list_item.dart';
 import '../../domain/entities/local_song.dart';
 import '../providers/local_library_providers.dart';

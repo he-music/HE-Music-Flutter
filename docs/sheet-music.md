@@ -107,7 +107,7 @@ flutter test test/features/sheet_music/presentation/sheet_music_page_test.dart \
 
 - `lib/features/online/domain/entities/online_platform.dart`
 - `lib/shared/helpers/song_detail_navigation_helper.dart`
-- `lib/shared/helpers/detail_song_action_handler.dart`
+- `lib/shared/song/actions/detail_song_action_handler.dart`
 - `lib/shared/widgets/song_actions_sheet.dart`
 - `lib/features/online/presentation/pages/online_search_song_actions.dart`
 - `lib/features/online/presentation/pages/online_search_page.dart`

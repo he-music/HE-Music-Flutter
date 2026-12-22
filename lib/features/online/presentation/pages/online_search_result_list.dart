@@ -10,7 +10,7 @@ import '../../../../shared/utils/cover_resolver.dart';
 import '../../../../shared/utils/playlist_song_count_text.dart';
 import '../../../../shared/widgets/animated_skeleton.dart';
 import '../../../../shared/widgets/plaza_loading_skeleton.dart';
-import '../../../../shared/widgets/song_list_component.dart';
+import '../../../../shared/song/widgets/song_list_component.dart';
 import '../../../../shared/widgets/video_item.dart';
 import '../../domain/entities/online_platform.dart';
 import '../providers/online_providers.dart';
