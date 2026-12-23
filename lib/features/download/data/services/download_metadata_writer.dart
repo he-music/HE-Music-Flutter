@@ -185,30 +185,23 @@ class DownloadMetadataWriter {
       filePath: request.filePath,
       lyrics: lyric.content,
     );
-    // The bundled tag writer (Lofty) does not support DSDIFF (.dff).
-    final writesTags = !request.filePath.toLowerCase().endsWith('.dff');
-    if (writesTags) {
-      await FlacReplayGain.update(
-        File(request.filePath),
-        fallback: request.replayGain,
-        writeMetadata: (path) => _metadataAdapter.write(
-          path: path,
-          title: request.title,
-          artist: request.artist,
-          album: request.album,
-          artworkBytes: artworkBytes,
-          lyrics: lyric.content,
-        ),
-      );
-    }
+    await FlacReplayGain.update(
+      File(request.filePath),
+      fallback: request.replayGain,
+      writeMetadata: (path) => _metadataAdapter.write(
+        path: path,
+        title: request.title,
+        artist: request.artist,
+        album: request.album,
+        artworkBytes: artworkBytes,
+        lyrics: lyric.content,
+      ),
+    );
     return DownloadMetadataWriteResult(
       lyricFormat: lyric.format,
-      artworkEmbedded:
-          writesTags && artworkBytes != null && artworkBytes.isNotEmpty,
+      artworkEmbedded: artworkPath != null,
       lyricPath: lyricPath,
-      tagWriteStatus: writesTags
-          ? DownloadTagWriteStatus.success
-          : DownloadTagWriteStatus.skipped,
+      tagWriteStatus: DownloadTagWriteStatus.success,
       artworkPath: artworkPath,
     );
   }

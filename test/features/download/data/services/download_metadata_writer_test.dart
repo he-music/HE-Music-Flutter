@@ -1,8 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:audiotags/audiotags.dart' as at;
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/features/download/data/services/download_lyric_resolver.dart';
 import 'package:he_music_flutter/features/download/data/services/download_metadata_writer.dart';
@@ -10,7 +11,7 @@ import 'package:he_music_flutter/features/download/domain/entities/download_task
 import 'package:he_music_flutter/features/lyrics/domain/entities/raw_lyric_bundle.dart';
 
 void main() {
-  for (final (format, embedsTags) in [('mp3', true), ('dff', false)]) {
+  for (final format in ['mp3', 'dff']) {
     test(
       'metadata writer retains local artwork and lyrics for $format',
       () async {
@@ -19,14 +20,6 @@ void main() {
         );
         addTearDown(() => directory.delete(recursive: true));
         final bytes = [0x89, 0x50, 0x4e, 0x47];
-        final dio = Dio()
-          ..interceptors.add(
-            InterceptorsWrapper(
-              onRequest: (options, handler) => handler.resolve(
-                Response(requestOptions: options, data: bytes, statusCode: 200),
-              ),
-            ),
-          );
         final adapter = _FakeMetadataAdapter();
         const lyrics = '[00:01.00]Lyrics';
         final writer = DownloadMetadataWriter(
@@ -37,7 +30,7 @@ void main() {
             ),
           ),
           metadataAdapter: adapter,
-          dio: dio,
+          dio: _coverDio(bytes),
         );
         final file = await File(
           '${directory.path}/song.$format',
@@ -53,20 +46,70 @@ void main() {
             artworkUrl: 'https://example.com/cover.png',
           ),
         );
-        expect(result.artworkEmbedded, embedsTags);
-        expect(
-          result.tagWriteStatus,
-          embedsTags
-              ? DownloadTagWriteStatus.success
-              : DownloadTagWriteStatus.skipped,
-        );
-        expect(adapter.lastLyrics, embedsTags ? lyrics : isNull);
+        expect(result.artworkEmbedded, isTrue);
+        expect(result.tagWriteStatus, DownloadTagWriteStatus.success);
+        expect(adapter.lastLyrics, lyrics);
         expect(await File(result.artworkPath!).readAsBytes(), bytes);
         expect(await File(result.lyricPath!).readAsString(), lyrics);
         expect(await file.readAsBytes(), [1, 2, 3]);
       },
     );
   }
+
+  test(
+    'DFF download metadata round-trips through audiotags',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('download_dff_');
+      addTearDown(() => directory.delete(recursive: true));
+      final file = await File(
+        'third_party/audiotags/test/fixtures/silence.dff',
+      ).copy('${directory.path}/Song.dff');
+      expect(await at.AudioTags.read(file.path), isNull);
+      final cover = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNg'
+        'AAAAAgABSK+kcQAAAABJRU5ErkJggg==',
+      );
+      const lyrics = '[00:00.00]Lyrics';
+      final writer = DownloadMetadataWriter(
+        lyricResolver: _FakeDownloadLyricResolver(
+          const ResolvedDownloadLyric(
+            content: lyrics,
+            format: DownloadLyricFormat.timed,
+          ),
+        ),
+        metadataAdapter: const AudioMetadataAdapter(),
+        dio: _coverDio(cover),
+      );
+
+      final result = await writer.write(
+        DownloadMetadataRequest(
+          filePath: file.path,
+          songId: 'song-1',
+          platform: 'kugou',
+          title: 'Song',
+          artist: 'Artist',
+          album: 'Album',
+          artworkUrl: 'https://example.com/cover.png',
+        ),
+      );
+
+      expect(result.tagWriteStatus, DownloadTagWriteStatus.success);
+      expect(result.artworkEmbedded, isTrue);
+      final tag = (await at.AudioTags.read(file.path))!;
+      expect(tag.title, 'Song');
+      expect(tag.artists, ['Artist']);
+      expect(tag.album, 'Album');
+      expect(tag.lyrics, lyrics);
+      expect(tag.pictures.single.pictureType, at.PictureType.coverFront);
+      expect(tag.pictures.single.bytes, cover);
+      expect(tag.sampleRate, 2822400);
+      expect(await File(result.artworkPath!).readAsBytes(), cover);
+      expect(await File(result.lyricPath!).readAsString(), lyrics);
+    },
+    skip: Platform.environment['HE_MUSIC_TEST_NATIVE_AUDIOTAGS'] != '1'
+        ? 'Requires a host audiotags library; see the fixture README.'
+        : false,
+  );
 
   test(
     'metadata writer falls back to plain lyric when timed lyric is unavailable',
@@ -279,6 +322,15 @@ void main() {
     },
   );
 }
+
+Dio _coverDio(List<int> bytes) => Dio()
+  ..interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (options, handler) => handler.resolve(
+        Response(requestOptions: options, data: bytes, statusCode: 200),
+      ),
+    ),
+  );
 
 class _FakeMetadataAdapter implements DownloadMetadataAdapter {
   String? lastLyrics;

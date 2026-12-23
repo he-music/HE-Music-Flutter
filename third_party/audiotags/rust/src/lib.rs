@@ -44,6 +44,7 @@ mod tests {
             Fixture::new("m4a", include_bytes!("../../test/fixtures/silence.m4a")),
             Fixture::new("flac", include_bytes!("../../test/fixtures/silence.flac")),
             Fixture::new("wav", include_bytes!("../../test/fixtures/silence.wav")),
+            Fixture::new("dff", include_bytes!("../../test/fixtures/silence.dff")),
         ]
     }
 

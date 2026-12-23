@@ -1434,18 +1434,18 @@ void main() {
     expect(metadataWriter.requests, isEmpty);
   });
 
-  for (final (platform, label, bitrate, format, tags) in [
-    ('qq', 'standard', 320, 'mp3', DownloadTagWriteStatus.success),
-    ('kugou', 'master', 6000, 'dff', DownloadTagWriteStatus.skipped),
+  for (final (platform, label, bitrate, format) in [
+    ('qq', 'standard', 320, 'mp3'),
+    ('kugou', 'master', 6000, 'dff'),
   ]) {
     test('completes $format download and retains its sidecar lyrics', () async {
       final repository = _FakeDownloadRepository();
       final metadataWriter = _FakeDownloadMetadataWriter(
-        result: DownloadMetadataWriteResult(
+        result: const DownloadMetadataWriteResult(
           lyricFormat: DownloadLyricFormat.timed,
-          artworkEmbedded: tags == DownloadTagWriteStatus.success,
+          artworkEmbedded: true,
           lyricPath: '/tmp/测试下载.lrc',
-          tagWriteStatus: tags,
+          tagWriteStatus: DownloadTagWriteStatus.success,
         ),
       );
       final online = _FakeOnlineController();
@@ -1497,7 +1497,7 @@ void main() {
       expect(metadataWriter.requests.single.filePath, request.savePath);
       expect(task.status, DownloadTaskStatus.completed);
       expect(task.filePath, request.savePath);
-      expect(task.tagWriteStatus, tags);
+      expect(task.tagWriteStatus, DownloadTagWriteStatus.success);
       expect(task.lyricFormat, DownloadLyricFormat.timed);
       expect(task.lyricPath, '/tmp/测试下载.lrc');
     });
