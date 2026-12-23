@@ -11,7 +11,7 @@ enum DownloadTaskStatus {
   failed,
 }
 
-enum DownloadTagWriteStatus { pending, success, failed }
+enum DownloadTagWriteStatus { pending, success, failed, skipped }
 
 // Local processing is journaled separately so paused or failed transfers can
 // resume without decrypting an already prepared plaintext file a second time.

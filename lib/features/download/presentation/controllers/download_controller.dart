@@ -873,9 +873,7 @@ class DownloadController extends Notifier<DownloadState> {
           decryptedFilePath: publicationCopy,
           lyricPath: lyricPath,
           artworkPath: metadata?.artworkPath,
-          tagWriteStatus: metadata == null
-              ? old.tagWriteStatus
-              : DownloadTagWriteStatus.success,
+          tagWriteStatus: metadata?.tagWriteStatus ?? old.tagWriteStatus,
           lyricFormat: metadata?.lyricFormat ?? old.lyricFormat,
         ),
       );
@@ -901,9 +899,7 @@ class DownloadController extends Notifier<DownloadState> {
         filePath: paths?.filePath,
         lyricPath: paths?.lyricPath,
         artworkPath: metadata?.artworkPath,
-        tagWriteStatus: metadata == null
-            ? old.tagWriteStatus
-            : DownloadTagWriteStatus.success,
+        tagWriteStatus: metadata?.tagWriteStatus ?? old.tagWriteStatus,
         lyricFormat: metadata?.lyricFormat ?? old.lyricFormat,
         clearProcessing: true,
         clearError: true,

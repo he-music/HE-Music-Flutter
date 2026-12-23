@@ -1434,15 +1434,18 @@ void main() {
     expect(metadataWriter.requests, isEmpty);
   });
 
-  test(
-    'complete event triggers metadata tagging when task has metadata payload',
-    () async {
+  for (final (platform, label, bitrate, format, tags) in [
+    ('qq', 'standard', 320, 'mp3', DownloadTagWriteStatus.success),
+    ('kugou', 'master', 6000, 'dff', DownloadTagWriteStatus.skipped),
+  ]) {
+    test('completes $format download and retains its sidecar lyrics', () async {
       final repository = _FakeDownloadRepository();
       final metadataWriter = _FakeDownloadMetadataWriter(
-        result: const DownloadMetadataWriteResult(
+        result: DownloadMetadataWriteResult(
           lyricFormat: DownloadLyricFormat.timed,
-          artworkEmbedded: true,
+          artworkEmbedded: tags == DownloadTagWriteStatus.success,
           lyricPath: '/tmp/测试下载.lrc',
+          tagWriteStatus: tags,
         ),
       );
       final online = _FakeOnlineController();
@@ -1462,38 +1465,43 @@ void main() {
           .enqueue(
             title: '测试下载',
             songId: 'song-1',
-            platform: 'qq',
+            platform: platform,
             artist: '周杰伦',
             album: '十一月的萧邦',
             artworkUrl: 'https://example.com/cover.jpg',
             quality: DownloadTaskQuality(
-              label: 'standard',
-              bitrate: 320,
-              fileExtension: 'mp3',
+              label: label,
+              bitrate: bitrate.toDouble(),
+              fileExtension: format,
             ),
           );
-      await Future<void>.delayed(Duration.zero);
-      final pluginTaskId = repository.enqueueTaskRequests.single.pluginTaskId;
+      await _waitForCondition(() => repository.enqueueTaskRequests.isNotEmpty);
+      expect(online.lastRequestedQuality, (bitrate, format));
+      final request = repository.enqueueTaskRequests.single;
+      expect(request.savePath, '/tmp/测试下载 - 周杰伦.$format');
 
       repository.emit(
         DownloadRunnerEvent(
-          pluginTaskId: pluginTaskId,
+          pluginTaskId: request.pluginTaskId,
           status: DownloadRunnerStatus.complete,
-          filePath: '/tmp/测试下载.mp3',
+          filePath: request.savePath,
         ),
       );
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await _waitForCondition(
+        () =>
+            container.read(downloadControllerProvider).tasks.single.status ==
+            DownloadTaskStatus.completed,
+      );
 
-      final state = container.read(downloadControllerProvider);
-      expect(metadataWriter.requests, hasLength(1));
-      expect(state.tasks.first.status, DownloadTaskStatus.completed);
-      expect(state.tasks.first.tagWriteStatus, DownloadTagWriteStatus.success);
-      expect(state.tasks.first.lyricFormat, DownloadLyricFormat.timed);
-      expect(state.tasks.first.lyricPath, '/tmp/测试下载.lrc');
-    },
-  );
+      final task = container.read(downloadControllerProvider).tasks.single;
+      expect(metadataWriter.requests.single.filePath, request.savePath);
+      expect(task.status, DownloadTaskStatus.completed);
+      expect(task.filePath, request.savePath);
+      expect(task.tagWriteStatus, tags);
+      expect(task.lyricFormat, DownloadLyricFormat.timed);
+      expect(task.lyricPath, '/tmp/测试下载.lrc');
+    });
+  }
 
   test(
     'complete event skips metadata state write after container dispose',
@@ -1504,6 +1512,7 @@ void main() {
           lyricFormat: DownloadLyricFormat.timed,
           artworkEmbedded: true,
           lyricPath: '/tmp/测试下载.lrc',
+          tagWriteStatus: DownloadTagWriteStatus.success,
         ),
         delay: const Duration(milliseconds: 10),
       );
@@ -1569,6 +1578,7 @@ void main() {
           lyricFormat: DownloadLyricFormat.timed,
           artworkEmbedded: true,
           lyricPath: '/tmp/测试下载.lrc',
+          tagWriteStatus: DownloadTagWriteStatus.success,
         ),
       );
       final online = _FakeOnlineController();
@@ -2314,6 +2324,7 @@ class _FakeDownloadMetadataWriter extends DownloadMetadataWriter {
       lyricFormat: DownloadLyricFormat.none,
       artworkEmbedded: false,
       lyricPath: null,
+      tagWriteStatus: DownloadTagWriteStatus.success,
     ),
   }) : super(
          lyricResolver: _FakeDownloadLyricResolver(),
@@ -2350,6 +2361,7 @@ class _FakeOnlineController extends OnlineController {
   });
 
   int fetchSongUrlCalls = 0;
+  (int?, String?)? lastRequestedQuality;
   final String? resolvedFormat;
   final String? audioParams;
   final TrackReplayGain? replayGain;
@@ -2367,6 +2379,7 @@ class _FakeOnlineController extends OnlineController {
     String? format,
   }) async {
     fetchSongUrlCalls += 1;
+    lastRequestedQuality = (quality, format);
     final finalFormat = (resolvedFormat ?? format ?? 'mp3')
         .trim()
         .toLowerCase();

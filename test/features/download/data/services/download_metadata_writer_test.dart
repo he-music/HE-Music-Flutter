@@ -10,44 +10,63 @@ import 'package:he_music_flutter/features/download/domain/entities/download_task
 import 'package:he_music_flutter/features/lyrics/domain/entities/raw_lyric_bundle.dart';
 
 void main() {
-  test(
-    'metadata writer retains a local cover beside downloaded audio',
-    () async {
-      final directory = await Directory.systemTemp.createTemp(
-        'download_cover_',
-      );
-      addTearDown(() => directory.delete(recursive: true));
-      final bytes = [0x89, 0x50, 0x4e, 0x47];
-      final dio = Dio()
-        ..interceptors.add(
-          InterceptorsWrapper(
-            onRequest: (options, handler) => handler.resolve(
-              Response(requestOptions: options, data: bytes, statusCode: 200),
+  for (final (format, embedsTags) in [('mp3', true), ('dff', false)]) {
+    test(
+      'metadata writer retains local artwork and lyrics for $format',
+      () async {
+        final directory = await Directory.systemTemp.createTemp(
+          'download_cover_',
+        );
+        addTearDown(() => directory.delete(recursive: true));
+        final bytes = [0x89, 0x50, 0x4e, 0x47];
+        final dio = Dio()
+          ..interceptors.add(
+            InterceptorsWrapper(
+              onRequest: (options, handler) => handler.resolve(
+                Response(requestOptions: options, data: bytes, statusCode: 200),
+              ),
+            ),
+          );
+        final adapter = _FakeMetadataAdapter();
+        const lyrics = '[00:01.00]Lyrics';
+        final writer = DownloadMetadataWriter(
+          lyricResolver: _FakeDownloadLyricResolver(
+            const ResolvedDownloadLyric(
+              content: lyrics,
+              format: DownloadLyricFormat.timed,
             ),
           ),
+          metadataAdapter: adapter,
+          dio: dio,
         );
-      final writer = DownloadMetadataWriter(
-        lyricResolver: _FakeDownloadLyricResolver(
-          const ResolvedDownloadLyric.none(),
-        ),
-        metadataAdapter: _FakeMetadataAdapter(),
-        dio: dio,
-      );
-      final result = await writer.write(
-        DownloadMetadataRequest(
-          filePath: '${directory.path}/song.mp3',
-          songId: 'song-1',
-          platform: 'qq',
-          title: 'Song',
-          artist: 'Artist',
-          album: 'Album',
-          artworkUrl: 'https://example.com/cover.png',
-        ),
-      );
-      expect(result.artworkEmbedded, isTrue);
-      expect(await File(result.artworkPath!).readAsBytes(), bytes);
-    },
-  );
+        final file = await File(
+          '${directory.path}/song.$format',
+        ).writeAsBytes([1, 2, 3]);
+        final result = await writer.write(
+          DownloadMetadataRequest(
+            filePath: file.path,
+            songId: 'song-1',
+            platform: 'qq',
+            title: 'Song',
+            artist: 'Artist',
+            album: 'Album',
+            artworkUrl: 'https://example.com/cover.png',
+          ),
+        );
+        expect(result.artworkEmbedded, embedsTags);
+        expect(
+          result.tagWriteStatus,
+          embedsTags
+              ? DownloadTagWriteStatus.success
+              : DownloadTagWriteStatus.skipped,
+        );
+        expect(adapter.lastLyrics, embedsTags ? lyrics : isNull);
+        expect(await File(result.artworkPath!).readAsBytes(), bytes);
+        expect(await File(result.lyricPath!).readAsString(), lyrics);
+        expect(await file.readAsBytes(), [1, 2, 3]);
+      },
+    );
+  }
 
   test(
     'metadata writer falls back to plain lyric when timed lyric is unavailable',
