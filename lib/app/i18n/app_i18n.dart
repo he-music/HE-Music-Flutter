@@ -282,6 +282,7 @@ abstract final class AppI18n {
       'local.edit.field.album': '专辑',
       'local.edit.field.genre': '流派',
       'local.edit.field.year': '年份',
+      'local.edit.year_invalid': '年份须在 1 到 9999 之间，或留空',
       'local.edit.file_info': '文件信息',
       'local.edit.saving': '保存中…',
       'local.edit.saved': '已保存',
@@ -1462,6 +1463,8 @@ abstract final class AppI18n {
       'local.edit.field.album': 'Album',
       'local.edit.field.genre': 'Genre',
       'local.edit.field.year': 'Year',
+      'local.edit.year_invalid':
+          'Enter a year from 1 to 9999, or leave it blank',
       'local.edit.file_info': 'File Info',
       'local.edit.saving': 'Saving…',
       'local.edit.saved': 'Saved',

@@ -54,6 +54,7 @@ mod tests {
                 title: Some("Title".into()),
                 artists: vec!["Artist A".into(), "Artist B".into()],
                 album: Some("Album".into()),
+                year: Some(2026),
                 lyrics: Some("Lyrics".into()),
                 pictures: vec![
                     Picture::new(PictureType::CoverBack, Some(MimeType::Jpeg), vec![9, 8, 7]),
@@ -66,12 +67,97 @@ mod tests {
     }
 
     #[test]
+    fn flac_ignores_legacy_year_and_writes_date() {
+        use lofty::{
+            config::WriteOptions,
+            prelude::{ItemKey, TagExt, TaggedFileExt},
+            tag::{Tag as LoftyTag, TagType},
+        };
+
+        let fixture = Fixture::new("flac", include_bytes!("../../test/fixtures/silence.flac"));
+        let mut legacy = LoftyTag::new(TagType::VorbisComments);
+        legacy.insert_text(ItemKey::Year, "1999".into());
+        legacy
+            .save_to_path(&fixture.0, WriteOptions::default())
+            .unwrap();
+        assert_eq!(api::read(fixture.path()).unwrap().year, None);
+
+        tagged_fixture(&fixture);
+        let file = lofty::read_from_path(&fixture.0).unwrap();
+        let tag = file.primary_tag().unwrap();
+        assert_eq!(tag.get_string(ItemKey::RecordingDate), Some("2026"));
+        assert_eq!(tag.get_string(ItemKey::Year), None);
+    }
+
+    #[test]
+    fn mp3_reads_the_native_id3v1_year() {
+        use lofty::{config::WriteOptions, id3::v1::Id3v1Tag, prelude::TagExt, tag::TagType};
+
+        let fixture = Fixture::new("mp3", include_bytes!("../../test/fixtures/silence.mp3"));
+        TagType::Id3v2
+            .remove_from_path(&fixture.0, WriteOptions::default())
+            .unwrap();
+        Id3v1Tag {
+            year: Some(1999),
+            ..Default::default()
+        }
+        .save_to_path(&fixture.0, WriteOptions::default())
+        .unwrap();
+
+        assert_eq!(api::read(fixture.path()).unwrap().year, Some(1999));
+    }
+
+    #[test]
+    fn mp3_reads_the_standard_id3v23_year() {
+        use lofty::{
+            config::WriteOptions,
+            prelude::{Accessor, TagExt},
+            tag::{items::Timestamp, Tag as LoftyTag, TagType},
+        };
+
+        let fixture = Fixture::new("mp3", include_bytes!("../../test/fixtures/silence.mp3"));
+        let mut tag = LoftyTag::new(TagType::Id3v2);
+        tag.set_date(Timestamp {
+            year: 2001,
+            ..Default::default()
+        });
+        tag.save_to_path(&fixture.0, WriteOptions::default().use_id3v23(true))
+            .unwrap();
+
+        assert_eq!(&fs::read(&fixture.0).unwrap()[..5], b"ID3\x03\x00");
+        assert_eq!(api::read(fixture.path()).unwrap().year, Some(2001));
+    }
+
+    #[test]
+    fn invalid_year_does_not_rewrite_existing_metadata() {
+        let fixture = Fixture::new("flac", include_bytes!("../../test/fixtures/silence.flac"));
+        tagged_fixture(&fixture);
+        let original = fs::read(&fixture.0).unwrap();
+
+        for year in [0, 10000] {
+            let result = api::write(
+                fixture.path(),
+                Tag {
+                    year: Some(year),
+                    ..Default::default()
+                },
+            );
+            assert!(matches!(
+                result,
+                Err(crate::api::error::AudioTagsError::Write { .. })
+            ));
+            assert_eq!(fs::read(&fixture.0).unwrap(), original);
+        }
+    }
+
+    #[test]
     fn selective_scan_retains_tags_and_properties_without_lyrics_or_pictures() {
         for fixture in fixtures() {
             tagged_fixture(&fixture);
             let tag = api::read_with_options(fixture.path(), true, true, false, false).unwrap();
             assert_eq!(tag.title.as_deref(), Some("Title"));
             assert_eq!(tag.artists, vec!["Artist A", "Artist B"]);
+            assert_eq!(tag.year, Some(2026), "{}", fixture.path());
             assert!(tag.sample_rate.is_some());
             assert!(tag.lyrics.is_none());
             assert!(tag.pictures.is_empty());
@@ -92,7 +178,7 @@ mod tests {
                 }
             );
             let full = api::read(fixture.path()).unwrap();
-            assert_eq!(full.lyrics.as_deref(), Some("Lyrics"));
+            assert_eq!(full.lyrics.as_deref(), Some("Lyrics"), "{}", fixture.path());
             assert_eq!(full.pictures.len(), 2);
             let pictures =
                 api::read_with_options(fixture.path(), false, false, false, true).unwrap();
@@ -112,6 +198,7 @@ mod tests {
             api::write(fixture.path(), Tag::default()).unwrap();
             if let Ok(tag) = api::read(fixture.path()) {
                 assert!(tag.title.is_none());
+                assert!(tag.year.is_none());
                 assert!(tag.pictures.is_empty());
             }
             let properties =

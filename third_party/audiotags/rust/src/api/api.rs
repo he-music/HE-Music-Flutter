@@ -4,7 +4,7 @@ use lofty::{
     file::{AudioFile, TaggedFile, TaggedFileExt},
     prelude::{Accessor, ItemKey, TagExt},
     probe::Probe,
-    tag::{ItemValue, TagItem, TagType},
+    tag::{items::Timestamp, ItemValue, TagItem, TagType},
 };
 
 fn get_file_with_options(path: &str, options: ParseOptions) -> Result<TaggedFile, AudioTagsError> {
@@ -118,7 +118,15 @@ pub fn write(path: String, data: Tag) -> Result<(), AudioTagsError> {
 
     // Year
     if let Some(year) = data.year {
-        tag.set_year(year);
+        if !(1..=9999).contains(&year) {
+            return Err(AudioTagsError::Write {
+                message: format!("Year must be between 1 and 9999, got {year}"),
+            });
+        }
+        tag.set_date(Timestamp {
+            year: year as u16,
+            ..Timestamp::default()
+        });
     }
 
     // Track number
@@ -147,23 +155,22 @@ pub fn write(path: String, data: Tag) -> Result<(), AudioTagsError> {
     }
 
     // Pictures
-    for (i, picture) in data.pictures.into_iter().enumerate() {
-        let mime_type = picture.mime_type.map(|p| p.into());
-
-        tag.set_picture(
-            i,
-            lofty::picture::Picture::new_unchecked(
-                picture.picture_type.into(),
-                mime_type,
-                None,
-                picture.bytes,
-            ),
-        );
+    for picture in data.pictures {
+        let mut builder =
+            lofty::picture::Picture::unchecked(picture.bytes).pic_type(picture.picture_type.into());
+        if let Some(mime_type) = picture.mime_type {
+            builder = builder.mime_type(mime_type.into());
+        }
+        tag.push_picture(builder.build());
     }
 
     // Lyrics
     if let Some(lyrics) = data.lyrics {
-        tag.insert_text(ItemKey::Lyrics, lyrics);
+        let key = match tag_type {
+            TagType::Id3v2 => ItemKey::UnsyncLyrics,
+            _ => ItemKey::Lyrics,
+        };
+        tag.insert_text(key, lyrics);
     }
 
     // Bpm
@@ -243,9 +250,7 @@ mod tests {
             &vec!["Lady Gaga".to_owned(), "Doechii".to_owned()],
         );
 
-        let values = tag
-            .get_strings(&ItemKey::TrackArtist)
-            .collect::<Vec<&str>>();
+        let values = tag.get_strings(ItemKey::TrackArtist).collect::<Vec<&str>>();
         assert_eq!(values, vec!["Lady Gaga", "Doechii"]);
     }
 }

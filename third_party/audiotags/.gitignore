@@ -38,9 +38,10 @@ example/windows/flutter/ephemeral/
 !android/src/main/jniLibs/**
 !ios/audiotags/Frameworks/audiotags.xcframework/**
 !macos/audiotags/Frameworks/audiotags.xcframework/**
-!linux/
-!linux/libaudiotags.so
-!windows/
-!windows/audiotags.dll
-!windows/audiotags.dll.lib
-!windows/audiotags.pdb
+
+# Desktop native artifacts are built locally when needed.
+/linux/libaudiotags.so
+/windows/audiotags.dll
+/windows/audiotags.dll.lib
+/windows/audiotags.pdb
+/windows/audiotags.build.json

@@ -1,4 +1,4 @@
-# Build tools only: application users consume the checked-in Windows DLL.
+# Build tools only: the Windows application bundles the locally built DLL.
 ARG RUST_IMAGE=docker.io/library/rust:1.94.1-slim-bookworm
 FROM ${RUST_IMAGE}
 

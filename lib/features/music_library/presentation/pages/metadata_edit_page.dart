@@ -37,6 +37,7 @@ class _MetadataEditPageState extends ConsumerState<MetadataEditPage> {
   late final TextEditingController _yearCtrl;
   bool _hasChanges = false;
   bool _saving = false;
+  bool _showYearError = false;
 
   @override
   void initState() {
@@ -144,7 +145,15 @@ class _MetadataEditPageState extends ConsumerState<MetadataEditPage> {
               controller: _yearCtrl,
               label: AppI18n.t(config, 'local.edit.field.year'),
               keyboardType: TextInputType.number,
-              onChanged: (_) => _markChanged(),
+              errorText: _showYearError
+                  ? AppI18n.t(config, 'local.edit.year_invalid')
+                  : null,
+              onChanged: (_) {
+                if (_showYearError) {
+                  setState(() => _showYearError = false);
+                }
+                _markChanged();
+              },
             ),
             const SizedBox(height: 24),
             // 文件信息只读区
@@ -197,6 +206,7 @@ class _MetadataEditPageState extends ConsumerState<MetadataEditPage> {
     required TextEditingController controller,
     required String label,
     TextInputType? keyboardType,
+    String? errorText,
     ValueChanged<String>? onChanged,
   }) {
     return AppTextField(
@@ -205,6 +215,7 @@ class _MetadataEditPageState extends ConsumerState<MetadataEditPage> {
       onChanged: onChanged,
       decoration: InputDecoration(
         labelText: label,
+        errorText: errorText,
         border: const OutlineInputBorder(),
       ),
     );
@@ -250,6 +261,14 @@ class _MetadataEditPageState extends ConsumerState<MetadataEditPage> {
   }
 
   Future<void> _save() async {
+    final yearText = _yearCtrl.text.trim();
+    final newYear = int.tryParse(yearText, radix: 10);
+    if (yearText.isNotEmpty &&
+        (newYear == null || newYear < 1 || newYear > 9999)) {
+      setState(() => _showYearError = true);
+      return;
+    }
+
     final config = ref.read(appConfigProvider);
     setState(() => _saving = true);
     try {
@@ -258,7 +277,6 @@ class _MetadataEditPageState extends ConsumerState<MetadataEditPage> {
       final newArtist = _artistCtrl.text.trim();
       final newAlbum = _albumCtrl.text.trim();
       final newGenre = _genreCtrl.text.trim();
-      final newYear = int.tryParse(_yearCtrl.text.trim());
 
       // 写回文件标签
       // iOS 上 MPMediaQuery 的文件（ipod-library://）不可写，沙盒文件可写

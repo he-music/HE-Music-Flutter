@@ -78,6 +78,11 @@ Tag tag = Tag(
 AudioTags.write(path, tag);
 ```
 
+`Tag.year` is the year component, not a full date. Reads use the format's
+recording-date field (`DATE` in FLAC/Vorbis), or the native year field in ID3v1.
+A custom Vorbis `YEAR` field is not read. Writes use the primary tag's date
+field and accept years from 1 to 9999; `null` omits the field.
+
 ## Supported Formats
 
 This plugin uses a Rust crate called [`lofty`](https://github.com/Serial-ATA/lofty-rs) to write and read metadata.
@@ -123,11 +128,11 @@ Command summary:
 - `make build-ios`
   Rebuilds `ios/audiotags/Frameworks/audiotags.xcframework` from the current Rust sources.
 - `make build-linux`
-  Rebuilds the checked-in Linux prebuilt library `linux/libaudiotags.so` on a Linux host.
+  Builds the local library `linux/libaudiotags.so` on a Linux host.
 - `make build-windows`
-  Rebuilds the checked-in Windows prebuilt libraries in `windows/` on a Windows host.
+  Builds the local libraries in `windows/` on a Windows host.
 - `make build-windows-container`
-  Cross-compiles the Windows x64 MSVC DLL in a Podman container and checks its PE format, FRB exports, and binding hash before publishing the artifacts.
+  Cross-compiles the Windows x64 MSVC DLL in a Podman container and checks its PE format, FRB exports, and binding hash before copying the artifacts to `windows/`.
 - `make regen`
   Runs codegen and then rebuilds Android, macOS, and iOS checked-in artifacts.
 
@@ -176,7 +181,7 @@ Linux and Windows notes:
 
 - `make build-linux` must run on Linux.
 - `make build-windows` must run on Windows.
-- Both commands now refresh checked-in desktop prebuilt artifacts so consumers of this vendored library do not need Rust during normal app builds.
+- Desktop native artifacts are not tracked in Git. After a fresh checkout, or after changing the Rust dependencies or bridge bindings, build the local library before running a Flutter build for that platform.
 
 ### Windows prebuilt library from macOS or Linux
 
