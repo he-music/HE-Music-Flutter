@@ -415,6 +415,7 @@ const _mimeTypes = <String, String>{
   'flac': 'audio/flac',
   'wav': 'audio/wav',
   'm4a': 'audio/mp4',
+  'mp4': 'audio/mp4',
   'aac': 'audio/aac',
   'ogg': 'audio/ogg',
   'opus': 'audio/ogg',

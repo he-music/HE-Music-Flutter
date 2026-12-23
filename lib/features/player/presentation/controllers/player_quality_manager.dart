@@ -116,7 +116,8 @@ class PlayerQualityManager {
       if (requestedFormat == format) return option.name;
       // Match resolver output only after checking for an exact format.
       if ((requestedFormat == 'mflac' && format == 'flac') ||
-          (requestedFormat == 'aac' && format == 'm4a')) {
+          (requestedFormat == 'aac' && format == 'm4a') ||
+          (requestedFormat == 'mmp4' && (format == 'm4a' || format == 'mp4'))) {
         compatibleName ??= option.name;
       }
     }
