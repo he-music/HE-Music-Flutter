@@ -33,6 +33,9 @@ jobs:
       - name: 安装依赖
         run: make get
 
+      - name: 验证音频 libmpv 准备脚本
+        run: python3 -m unittest discover -s test/scripts -p 'test_prepare_mpv.py'
+
       - name: 检查格式
         run: dart format --output=none --set-exit-if-changed lib test
 

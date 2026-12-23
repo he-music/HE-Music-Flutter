@@ -78,3 +78,10 @@ app.*.map.json
 /.artifacts/orbital-observatory/
 /.artifacts/rive-tools/
 /.artifacts/tidal-sanctuary/
+
+# 下载和验证后的 libmpv 运行库
+/.mpv-bundles/
+
+# Python 字节码
+/scripts/__pycache__/
+/test/scripts/__pycache__/

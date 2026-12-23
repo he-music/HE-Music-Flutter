@@ -123,9 +123,30 @@ make get
 
 ### 启动应用
 
+根据目标平台运行命令：
+
 ```bash
-make run
+make run  # macOS
+make run MPV_PLATFORM=android DEVICE=emulator-5554
+make run MPV_PLATFORM=ios DEVICE=<设备ID>
 ```
+
+### 音频 libmpv 构建
+
+与 HE-Music 一样，Android、iOS 和 macOS 的音频后端统一使用 [mpv-bundles v0.42.0-5](https://github.com/he-music/mpv-bundles/releases/tag/v0.42.0-5)（`libmpv-r29`），Dart 插件仍固定为 pub.dev 的 `mpv_audio_kit 0.8.4`。构建准备需要 Python 3.9+；Apple 平台还需要 macOS 和 Xcode。
+
+```bash
+make build-apk
+make build-aab
+make build-macos
+bash scripts/build_ios.sh iphone  # 生成无签名 IPA
+```
+
+准备脚本从公开发行页下载对应平台的库，先校验固定清单的 SHA-256，再按清单校验产物；macOS 直接复用 HE-Music 使用的通用 dylib，不另编一份。`pubspec.yaml` 始终指向 `.mpv-bundles/v0.42.0-5/`。未准备对应平台的库时，Flutter 构建会失败，不会回退到上游 r29。若缓存损坏，删除错误提示指向的文件后重试。
+
+`make get` 会准备当前主机的库（也包括 Linux CI 下的 Flutter 测试）。直接用 IDE 或 `flutter` 针对其他平台运行、构建或做设备集成测试前，先执行 `python3 scripts/prepare_mpv.py android`、`ios` 或 `macos`，库准备好后无需包装器。音频库随应用打包为 `libmpv_audio_kit`；独立的 `media_kit` 视频库保持不变。
+
+脚本测试：`python3 -m unittest discover -s test/scripts -p 'test_prepare_mpv.py'`。
 
 ### 常用开发命令
 
@@ -134,7 +155,7 @@ make run
 ```bash
 make get            安装或同步依赖
 make upgrade        升级依赖
-make run            启动应用
+make run            启动桌面应用
 make analyze        执行静态检查
 make test           运行测试
 make format         格式化 Dart 代码
@@ -184,7 +205,7 @@ Flutter 3.41.9 下，如果只清理 `build/` 而保留 `.dart_tool/flutter_buil
 
 ```bash
 make clean && make get
-make run
+make run MPV_PLATFORM=android DEVICE=<设备ID>
 ```
 
 这是本地构建产物的问题，不需要清除手机上的应用数据或卸载应用。
@@ -207,7 +228,7 @@ make run
 cp .env.example .env
 ```
 
-然后在 `.env` 中填写真实地址并运行 `make run`。Flutter 在构建阶段通过 `--dart-define-from-file=.env` 读取该文件，运行时不会再次读取 `.env`。
+在 `.env` 中填写真实地址后，macOS 运行 `make run`，移动端按上面的示例指定平台和设备。Flutter 在构建阶段通过 `--dart-define-from-file=.env` 读取 `.env`，运行时不会再次读取该文件。
 
 Release 构建由 CI 使用 GitHub Secret `API_BASE_URL` 并通过 `--dart-define` 注入；不要把真实接口地址放到 GitHub Variables，也不要修改仓库中 `assets/app_config.json` 的占位值。
 

@@ -100,6 +100,11 @@ dependencies:
   connectivity_plus: ^7.3.1
   pointycastle: ^4.0.0
 
+hooks:
+  user_defines:
+    mpv_audio_kit:
+      libmpv: .mpv-bundles/v0.42.0-5
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

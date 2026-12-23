@@ -7,7 +7,6 @@ if [ "$#" -gt 0 ]; then
 fi
 
 echo '正在使用 Flutter 进行无签名构建'
-flutter pub get
 DART_DEFINE_ARGS=()
 if [ -f .env ]; then
   DART_DEFINE_ARGS+=(--dart-define-from-file=.env)
@@ -15,6 +14,7 @@ fi
 if [ -n "${API_BASE_URL:-}" ]; then
   DART_DEFINE_ARGS+=("--dart-define=API_BASE_URL=${API_BASE_URL}")
 fi
+python3 scripts/prepare_mpv.py ios
 flutter build ios --release --no-codesign "${DART_DEFINE_ARGS[@]}"
 
 rm -rf Payload "${NAME}.ipa" Payload.zip

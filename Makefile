@@ -1,5 +1,8 @@
 FLUTTER := flutter
 DART := dart
+MPV_PLATFORM ?= macos
+DEVICE ?= $(MPV_PLATFORM)
+PREPARE_MPV := python3 scripts/prepare_mpv.py
 DART_DEFINE_ARGS := $(if $(wildcard .env),--dart-define-from-file=.env)
 ifneq ($(strip $(API_BASE_URL)),)
 DART_DEFINE_ARGS += "--dart-define=API_BASE_URL=$(API_BASE_URL)"
@@ -9,12 +12,13 @@ endif
 .PHONY: ios-launch-logo
 .PHONY: player-interface-previews
 .PHONY: skin-sheet-previews
+.PHONY: build-macos
 
 help:
 	@printf "\n常用命令:\n"
 	@printf "  make get            安装或同步依赖\n"
 	@printf "  make upgrade        升级依赖\n"
-	@printf "  make run            启动应用\n"
+	@printf "  make run            启动 macOS 应用（移动端命令见 README）\n"
 	@printf "  make analyze        执行静态检查\n"
 	@printf "  make test           运行测试\n"
 	@printf "  make format         格式化 Dart 代码\n"
@@ -29,22 +33,26 @@ help:
 	@printf "  make clean          清理构建产物\n"
 	@printf "  make build-apk      构建 Android release APK（按 ABI 拆分）\n"
 	@printf "  make build-aab      构建 Android release AAB\n"
+	@printf "  make build-macos    构建 macOS release 应用\n"
 	@printf "  make release-check  发布前执行检查与测试\n"
 	@printf "  make release VERSION=1.0.4  检查、提交并发布指定版本\n\n"
 
 get:
 	$(FLUTTER) pub get
+	$(PREPARE_MPV) host
 
 upgrade:
 	$(FLUTTER) pub upgrade
 
 run:
-	$(FLUTTER) run $(DART_DEFINE_ARGS)
+	$(PREPARE_MPV) $(MPV_PLATFORM)
+	$(FLUTTER) run -d "$(DEVICE)" $(DART_DEFINE_ARGS)
 
 analyze:
 	$(FLUTTER) analyze --no-fatal-infos
 
 test:
+	$(PREPARE_MPV) host
 	$(FLUTTER) test
 
 format:
@@ -84,10 +92,16 @@ clean:
 	$(FLUTTER) clean
 
 build-apk:
+	$(PREPARE_MPV) android
 	$(FLUTTER) build apk --release --split-per-abi $(DART_DEFINE_ARGS)
 
 build-aab:
+	$(PREPARE_MPV) android
 	$(FLUTTER) build appbundle --release $(DART_DEFINE_ARGS)
+
+build-macos:
+	$(PREPARE_MPV) macos
+	$(FLUTTER) build macos --release $(DART_DEFINE_ARGS)
 
 release-check: analyze test
 
