@@ -64,6 +64,7 @@ class RealtimeSpectrumController extends Notifier<RealtimeSpectrumState> {
     isPlaying: false,
     isLoading: false,
   );
+  int _visibilitySession = 0;
   bool _consumerVisible = false;
   bool _captureStarted = false;
   bool _captureSyncRunning = false;
@@ -114,6 +115,7 @@ class RealtimeSpectrumController extends Notifier<RealtimeSpectrumState> {
       return;
     }
     _consumerVisible = visible;
+    _visibilitySession += 1;
     if (!visible) {
       _startFailureBlocked = false;
       _fatalFailure = false;
@@ -217,6 +219,7 @@ class RealtimeSpectrumController extends Notifier<RealtimeSpectrumState> {
     if (port == null) {
       return;
     }
+    final visibilitySession = _visibilitySession;
     _publishStatus(RealtimeSpectrumStatus.starting);
     try {
       await port.startSpectrumCapture();
@@ -225,11 +228,17 @@ class RealtimeSpectrumController extends Notifier<RealtimeSpectrumState> {
         _publishStatus(RealtimeSpectrumStatus.running);
       }
     } catch (error) {
+      _logFailure('start', error);
+      if (visibilitySession != _visibilitySession) {
+        if (!_consumerVisible) {
+          _publishStatus(RealtimeSpectrumStatus.idle);
+        }
+        return;
+      }
       _captureStarted = false;
       _startFailureBlocked = true;
       _clearTargetBands();
       _publishStatus(RealtimeSpectrumStatus.failed);
-      _logFailure('start', error);
     }
   }
 

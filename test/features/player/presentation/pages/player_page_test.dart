@@ -1177,6 +1177,52 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  testWidgets('GoRouter 详情页覆盖正在运行的频谱时停止捕获，返回后恢复', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await tester.binding.setSurfaceSize(const Size(430, 932));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final router = GoRouter(
+      observers: [appPageRouteObserver],
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const PlayerPage()),
+        GoRoute(path: '/detail', builder: (_, _) => const Scaffold()),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      _buildPlayerTestApp(
+        controllerFactory: _SpectrumPlayerController.new,
+        config: AppConfigState.initial.copyWith(
+          localeCode: 'en',
+          playerStageId: AppPlayerStageRegistry.radialSpectrumId,
+        ),
+        activeEngine: AppPlaybackEngine.mpv,
+        router: router,
+      ),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(PlayerPage)),
+    );
+    RealtimeSpectrumStatus status() =>
+        container.read(realtimeSpectrumControllerProvider).status;
+    expect(status(), RealtimeSpectrumStatus.running);
+
+    unawaited(router.push<void>('/detail'));
+    await tester.pumpAndSettle();
+    expect(status(), RealtimeSpectrumStatus.idle);
+
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(status(), RealtimeSpectrumStatus.running);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
+  });
+
   testWidgets('从环形频谱切回普通样式时停止捕获', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);

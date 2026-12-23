@@ -231,7 +231,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     }
     _isCurrentPageRoute = isCurrent;
     _requestWakeLockSync();
-    _requestSpectrumVisibilitySync();
+    _scheduleSpectrumVisibilitySync();
   }
 
   void _requestWakeLockSync() {

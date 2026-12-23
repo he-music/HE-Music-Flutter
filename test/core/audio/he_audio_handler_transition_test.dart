@@ -748,22 +748,72 @@ void main() {
   });
 
   test(
-    'deferred queue resolves the current source only when playback starts',
+    'deferred restored position follows its track when queue item changes',
+    () async {
+      final seeks = <Duration>[];
+      final handler = _buildLocalHandler(
+        setAudioSource: (_, player) async => null,
+        seek: (position, player) async {
+          seeks.add(position);
+        },
+      );
+      addTearDown(handler.disposeHandler);
+
+      await handler.setQueueData(_localQueue(2), deferCurrentSource: true);
+      await handler.seek(const Duration(seconds: 45));
+      await handler.skipToQueueItem(1);
+
+      expect(handler.mediaItem.value?.id, 'song-1');
+      expect(seeks, isEmpty);
+    },
+  );
+
+  test(
+    'deferred restored position is not used for a replacement queue',
+    () async {
+      final seeks = <Duration>[];
+      final handler = _buildLocalHandler(
+        setAudioSource: (_, player) async => null,
+        seek: (position, player) async {
+          seeks.add(position);
+        },
+      );
+      addTearDown(handler.disposeHandler);
+      final [first, second] = _localQueue(2);
+
+      await handler.setQueueData([first], deferCurrentSource: true);
+      await handler.seek(const Duration(seconds: 45));
+      await handler.setQueueData([second]);
+
+      expect(handler.mediaItem.value?.id, 'song-1');
+      expect(seeks, isEmpty);
+    },
+  );
+
+  test(
+    'deferred queue loads and seeks the restored track only on play',
     () async {
       var sourceLoads = 0;
+      final seeks = <Duration>[];
       final handler = _buildLocalHandler(
         setAudioSource: (_, player) async {
           sourceLoads += 1;
           return null;
         },
+        seek: (position, player) async {
+          seeks.add(position);
+        },
       );
       addTearDown(handler.disposeHandler);
 
       await handler.setQueueData(_localQueue(1), deferCurrentSource: true);
+      await handler.seek(const Duration(seconds: 45));
       expect(sourceLoads, 0);
+      expect(seeks, isEmpty);
 
       await handler.play();
       expect(sourceLoads, 1);
+      expect(seeks, <Duration>[const Duration(seconds: 45)]);
     },
   );
 }
@@ -772,11 +822,13 @@ HeAudioHandler _buildLocalHandler({
   required HeAudioHandlerSetAudioSource setAudioSource,
   HeAudioHandlerPlay? play,
   HeAudioHandlerPause? pause,
+  HeAudioHandlerSeek? seek,
 }) {
   return HeAudioHandler(
     setAudioSourceOverride: setAudioSource,
     playOverride: play ?? (player) async {},
     pauseOverride: pause,
+    seekOverride: seek,
     disposeOverride: (player) async {},
   );
 }

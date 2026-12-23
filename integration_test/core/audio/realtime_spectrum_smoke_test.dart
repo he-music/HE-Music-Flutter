@@ -7,17 +7,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/core/audio/audio_spectrum_frame.dart';
 import 'package:he_music_flutter/core/audio/audio_track.dart';
 import 'package:he_music_flutter/core/audio/he_audio_handler.dart';
+import 'package:he_music_flutter/core/audio/mpv_audio_platform.dart';
+import 'package:he_music_flutter/core/audio/mpv_equalizer_settings.dart';
 import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_document.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('当前播放器在真实插件上持续产生可启停的 FFT', (_) async {
-    if (Platform.isAndroid) {
-      await _waitForAndroidRecordAudioPermission();
+    // Android 只在 MPV 引擎下支持实时频谱，不走原生录音权限流程。
+    final useMpv = Platform.isAndroid;
+    if (useMpv) {
+      MpvAudioPlatform.register(equalizer: MpvEqualizerSettings.off);
     }
 
     final fixture = await _SpectrumFixture.create();
@@ -106,6 +109,7 @@ void main() {
     debugPrint(
       'FFT_GATE '
       'platform=${Platform.operatingSystem} '
+      'engine=${useMpv ? 'mpv' : 'native'} '
       'os=${Platform.operatingSystemVersion} '
       'captureSizes=${rawStats.captureSizes.toList()..sort()} '
       'samplingRates=${rawStats.samplingRates.toList()..sort()} '
@@ -118,23 +122,6 @@ void main() {
       'highPeak=${highProfile.peakBand}',
     );
   }, timeout: const Timeout(Duration(minutes: 4)));
-}
-
-Future<void> _waitForAndroidRecordAudioPermission() async {
-  if (await Permission.microphone.status == PermissionStatus.granted) return;
-
-  debugPrint(
-    'FFT_GATE_WAIT_PERMISSION '
-    '请在手机设置中打开 HE-Music Debug > 权限 > 麦克风，'
-    '选择“使用应用时允许”。测试会在授权后自动继续。',
-  );
-  final deadline = DateTime.now().add(const Duration(minutes: 2));
-  while (await Permission.microphone.status != PermissionStatus.granted) {
-    if (DateTime.now().isAfter(deadline)) {
-      throw TimeoutException('120 秒内未检测到 RECORD_AUDIO 授权。');
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-  }
 }
 
 Future<void> _playTrack(HeAudioHandler handler, AudioTrack track) async {

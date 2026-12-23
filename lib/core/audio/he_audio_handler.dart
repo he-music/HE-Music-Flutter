@@ -1965,7 +1965,11 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     required int? shuffleCursor,
     required bool forceShuffleRebuild,
   }) async {
-    final deferredPosition = _committedPlaybackSource == null
+    final currentTrack = _safeTrack(_committedIndex);
+    final deferredPosition =
+        _committedPlaybackSource == null &&
+            currentTrack != null &&
+            _isSameTrack(currentTrack, sourceTracks[index])
         ? _stoppedPlaybackPosition
         : Duration.zero;
     PlaybackSourceLease? transferredLease;

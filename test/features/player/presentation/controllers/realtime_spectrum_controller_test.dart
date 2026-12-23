@@ -67,6 +67,39 @@ void main() {
     expect(port.calls, <String>['start', 'stop']);
   });
 
+  testWidgets('隐藏期间启动失败不会阻塞重新显示后的单次重试', (tester) async {
+    final startGate = Completer<void>();
+    final port = _FakeSpectrumPort(
+      startGate: startGate,
+      startError: StateError('denied'),
+    );
+    final harness = _buildHarness(port: port);
+    addTearDown(harness.dispose);
+    final controller = harness.container.read(
+      realtimeSpectrumControllerProvider.notifier,
+    );
+
+    controller.setConsumerVisible(true);
+    await tester.pump();
+    controller.setConsumerVisible(false);
+    await tester.pump();
+    startGate.complete();
+    await tester.pump();
+    expect(
+      harness.container.read(realtimeSpectrumControllerProvider).status,
+      RealtimeSpectrumStatus.idle,
+    );
+    controller.setConsumerVisible(true);
+    await tester.pump();
+    await tester.pump();
+
+    expect(port.startCount, 2);
+    expect(
+      harness.container.read(realtimeSpectrumControllerProvider).status,
+      RealtimeSpectrumStatus.failed,
+    );
+  });
+
   testWidgets('播放中切歌会停止旧 generation 后重新启动', (tester) async {
     final port = _FakeSpectrumPort();
     final harness = _buildHarness(port: port);
@@ -294,11 +327,11 @@ class _FakeSpectrumPort implements AudioSpectrumPort {
   Future<void> startSpectrumCapture() async {
     startCount += 1;
     calls.add('start');
+    await startGate?.future;
     final error = startError;
     if (error != null) {
       throw error;
     }
-    await startGate?.future;
   }
 
   @override
