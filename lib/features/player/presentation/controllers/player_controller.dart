@@ -215,6 +215,7 @@ class PlayerController extends Notifier<PlayerPlaybackState>
           currentIndex: state.currentIndex,
           autoplay: false,
           restoreProgress: true,
+          deferCurrentSource: true,
         );
         if (_audioPlayer case final AudioHandlerPlayerAdapter adapter) {
           unawaited(adapter.showRestoredPausedNotification());
@@ -1759,6 +1760,7 @@ class PlayerController extends Notifier<PlayerPlaybackState>
     required bool autoplay,
     required bool restoreProgress,
     bool forceReloadCurrent = true,
+    bool deferCurrentSource = false,
     PlayerPlaybackState? playbackContext,
   }) async {
     final context = playbackContext ?? state;
@@ -1770,6 +1772,7 @@ class PlayerController extends Notifier<PlayerPlaybackState>
         queue.map(_toAudioTrack).toList(growable: false),
         initialIndex: currentIndex,
         forceReloadCurrent: forceReloadCurrent,
+        deferCurrentSource: deferCurrentSource,
         pagination: pagination,
       );
     } else {
@@ -1777,6 +1780,7 @@ class PlayerController extends Notifier<PlayerPlaybackState>
         queue.map(_toAudioTrack).toList(growable: false),
         initialIndex: currentIndex,
         forceReloadCurrent: forceReloadCurrent,
+        deferCurrentSource: deferCurrentSource,
         isRadioMode: context.isRadioMode,
         currentRadioId: context.currentRadioId,
         currentRadioPlatform: context.currentRadioPlatform,
@@ -1794,6 +1798,8 @@ class PlayerController extends Notifier<PlayerPlaybackState>
         );
         if (restoredPosition != null) {
           await _audioPlayer.seek(restoredPosition);
+        }
+        if (restoredPosition != null) {
           state = state.copyWith(position: restoredPosition, clearError: true);
         }
       }

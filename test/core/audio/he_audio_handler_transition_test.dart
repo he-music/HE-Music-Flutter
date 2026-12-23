@@ -746,6 +746,26 @@ void main() {
     );
     expect(handler.playbackState.value.playing, isTrue);
   });
+
+  test(
+    'deferred queue resolves the current source only when playback starts',
+    () async {
+      var sourceLoads = 0;
+      final handler = _buildLocalHandler(
+        setAudioSource: (_, player) async {
+          sourceLoads += 1;
+          return null;
+        },
+      );
+      addTearDown(handler.disposeHandler);
+
+      await handler.setQueueData(_localQueue(1), deferCurrentSource: true);
+      expect(sourceLoads, 0);
+
+      await handler.play();
+      expect(sourceLoads, 1);
+    },
+  );
 }
 
 HeAudioHandler _buildLocalHandler({

@@ -677,6 +677,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     List<AudioTrack> tracks, {
     int initialIndex = 0,
     bool forceReloadCurrent = false,
+    bool deferCurrentSource = false,
     bool isRadioMode = false,
     String? currentRadioId,
     String? currentRadioPlatform,
@@ -729,6 +730,15 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       }
       return;
     }
+    if (deferCurrentSource) {
+      await _commitQueueWithoutSource(
+        stagedTracks,
+        targetIndex: targetIndex,
+        queueContext: queueContext,
+        transitionId: transitionId,
+      );
+      return;
+    }
     final nextCurrent = stagedTracks[targetIndex];
     final sameCurrentTrack =
         previousCurrent != null && _isSameTrack(previousCurrent, nextCurrent);
@@ -773,6 +783,38 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       _broadcastTransitionError(error, transitionId);
       rethrow;
     }
+  }
+
+  Future<void> _commitQueueWithoutSource(
+    List<AudioTrack> tracks, {
+    required int targetIndex,
+    required _QueueContext queueContext,
+    required int transitionId,
+  }) async {
+    _guardTransition(transitionId);
+    _tracks = tracks;
+    _committedIndex = targetIndex;
+    _applyQueueContext(queueContext);
+    _syncShuffleCursor(_committedIndex, forceRebuild: true);
+
+    await _player.stop();
+    _guardTransition(transitionId);
+    final committed = _committedPlaybackSource;
+    if (committed != null) {
+      await _disposeCommittedPlaybackSource(committed, needsReload: false);
+    }
+    _guardTransition(transitionId);
+    _committedPlaybackSource = null;
+    _installingSourceVolume = null;
+    await _syncSourceVolume();
+    _guardTransition(transitionId);
+    _stoppedPlaybackPosition = Duration.zero;
+    _duration = null;
+    _clearLyricState();
+    queue.add(_tracks.map(_toMediaItem).toList(growable: false));
+    _broadcastQueueState();
+    _broadcastMediaItem();
+    _broadcastPlaybackState();
   }
 
   Future<void> replaceCurrentTrack(
@@ -1344,6 +1386,22 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       await retryCurrentPlayback();
       return;
     }
+    if (_committedPlaybackSource == null && _tracks.isNotEmpty) {
+      final transitionId = _beginTransition();
+      try {
+        await _loadTrackAt(
+          _committedIndex,
+          autoplay: true,
+          transitionId: transitionId,
+        );
+      } on _StaleTransitionException {
+        return;
+      } catch (error) {
+        _broadcastTransitionError(error, transitionId);
+        rethrow;
+      }
+      return;
+    }
     if (_committedPlaybackSource?.needsReload == true) {
       await _reloadStoppedPlaybackSource();
       return;
@@ -1907,6 +1965,9 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     required int? shuffleCursor,
     required bool forceShuffleRebuild,
   }) async {
+    final deferredPosition = _committedPlaybackSource == null
+        ? _stoppedPlaybackPosition
+        : Duration.zero;
     PlaybackSourceLease? transferredLease;
     _activePendingSourcePlans.add(prepared.plan);
     // just_audio can play a replacement before load completes. If gain could
@@ -1965,6 +2026,10 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         shuffleCursor: shuffleCursor,
         forceShuffleRebuild: forceShuffleRebuild,
       );
+      if (deferredPosition > Duration.zero) {
+        await _seek(deferredPosition);
+        _guardTransition(transitionId);
+      }
       if (autoplay) _requestPlay(transitionId);
       await _watchCommittedSource(prepared, committed);
     } finally {
@@ -3403,6 +3468,10 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> _seek(Duration position) {
     _cancelAutoMix(keepCurrentProfile: true);
+    if (_committedPlaybackSource == null) {
+      _stoppedPlaybackPosition = position;
+      return Future<void>.value();
+    }
     final override = _seekOverride;
     return override == null
         ? _player.seek(position)

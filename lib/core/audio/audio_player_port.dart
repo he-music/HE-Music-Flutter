@@ -31,6 +31,7 @@ abstract class AudioPlayerPort {
     List<AudioTrack> tracks, {
     int initialIndex = 0,
     bool forceReloadCurrent = false,
+    bool deferCurrentSource = false,
     bool isRadioMode = false,
     String? currentRadioId,
     String? currentRadioPlatform,

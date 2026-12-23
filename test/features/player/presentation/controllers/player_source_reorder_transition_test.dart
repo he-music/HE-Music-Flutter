@@ -409,6 +409,7 @@ class _HeldHandlerAdapter extends AudioHandlerPlayerAdapter {
     List<AudioTrack> tracks, {
     int initialIndex = 0,
     bool forceReloadCurrent = false,
+    bool deferCurrentSource = false,
     bool isRadioMode = false,
     String? currentRadioId,
     String? currentRadioPlatform,
@@ -424,6 +425,7 @@ class _HeldHandlerAdapter extends AudioHandlerPlayerAdapter {
       tracks,
       initialIndex: initialIndex,
       forceReloadCurrent: forceReloadCurrent,
+      deferCurrentSource: deferCurrentSource,
       isRadioMode: isRadioMode,
       currentRadioId: currentRadioId,
       currentRadioPlatform: currentRadioPlatform,
@@ -445,6 +447,7 @@ class _HeldQueuePlayer extends AudioPlayerPort {
     List<AudioTrack> tracks, {
     int initialIndex = 0,
     bool forceReloadCurrent = false,
+    bool deferCurrentSource = false,
     bool isRadioMode = false,
     String? currentRadioId,
     String? currentRadioPlatform,

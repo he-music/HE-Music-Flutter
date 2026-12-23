@@ -128,10 +128,12 @@ class AudioHandlerPlayerAdapter
     required SongListPagination pagination,
     int initialIndex = 0,
     bool forceReloadCurrent = false,
+    bool deferCurrentSource = false,
   }) => _handler.setQueueData(
     tracks,
     initialIndex: initialIndex,
     forceReloadCurrent: forceReloadCurrent,
+    deferCurrentSource: deferCurrentSource,
     pagination: pagination,
   );
 
@@ -149,6 +151,7 @@ class AudioHandlerPlayerAdapter
     List<AudioTrack> tracks, {
     int initialIndex = 0,
     bool forceReloadCurrent = false,
+    bool deferCurrentSource = false,
     bool isRadioMode = false,
     String? currentRadioId,
     String? currentRadioPlatform,
@@ -158,6 +161,7 @@ class AudioHandlerPlayerAdapter
       tracks,
       initialIndex: initialIndex,
       forceReloadCurrent: forceReloadCurrent,
+      deferCurrentSource: deferCurrentSource,
       isRadioMode: isRadioMode,
       currentRadioId: currentRadioId,
       currentRadioPlatform: currentRadioPlatform,

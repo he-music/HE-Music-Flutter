@@ -262,6 +262,55 @@ void main() {
     },
   );
 
+  test(
+    'cold radio restore does not resolve its source before later queue actions',
+    () async {
+      final firstAudio = _FakeAudioPlayerPort();
+      final first = ProviderContainer.test(
+        overrides: [
+          appConfigProvider.overrideWith(_TestAppConfigController.new),
+          audioPlayerPortProvider.overrideWithValue(firstAudio),
+        ],
+      );
+      addTearDown(firstAudio.dispose);
+      await first
+          .read(playerControllerProvider.notifier)
+          .replaceQueue(
+            _buildQueue(),
+            autoplay: false,
+            isRadioMode: true,
+            currentRadioId: 'radio-42',
+            currentRadioPlatform: 'netease',
+            currentRadioPageIndex: 1,
+          );
+      first.dispose();
+
+      final restartedAudio = _FakeAudioPlayerPort()
+        ..setQueueErrorWhenSourceNotDeferred = StateError(
+          'cold restore resolved a source',
+        );
+      final restarted = ProviderContainer.test(
+        overrides: [
+          appConfigProvider.overrideWith(_TestAppConfigController.new),
+          audioPlayerPortProvider.overrideWithValue(restartedAudio),
+        ],
+      );
+      addTearDown(restartedAudio.dispose);
+      final controller = restarted.read(playerControllerProvider.notifier);
+
+      await controller.initialize();
+      expect(restartedAudio.lastSetQueueDeferCurrentSource, isTrue);
+
+      restartedAudio.setQueueErrorWhenSourceNotDeferred = null;
+      await controller.replaceQueue([_buildQueue().last], autoplay: false);
+      expect(restarted.read(playerControllerProvider).isRadioMode, isFalse);
+      expect(
+        restarted.read(playerControllerProvider).currentTrack?.id,
+        'song-2',
+      );
+    },
+  );
+
   for (final currentAllowed in [true, false]) {
     test(
       'permission switch preserves offline tracks and ${currentAllowed ? 'playing source' : 'stops revoked source'}',
@@ -2584,6 +2633,7 @@ class _FakeAudioPlayerPort implements AudioPlayerPort {
   String? lastSetSourceForcedQualityName;
   int setSourceCallCount = 0;
   bool lastSetQueueForceReloadCurrent = false;
+  bool lastSetQueueDeferCurrentSource = false;
   bool lastSetQueueIsRadioMode = false;
   String? lastSetQueueRadioId;
   String? lastSetQueueRadioPlatform;
@@ -2591,6 +2641,7 @@ class _FakeAudioPlayerPort implements AudioPlayerPort {
   Completer<void>? setQueueCompleter;
   Completer<void>? setSourceCompleter;
   Object? setQueueError;
+  Object? setQueueErrorWhenSourceNotDeferred;
   Object? playError;
   final Completer<void> setQueueStarted = Completer<void>();
   int setQueueCallCount = 0;
@@ -2633,6 +2684,7 @@ class _FakeAudioPlayerPort implements AudioPlayerPort {
     List<AudioTrack> tracks, {
     int initialIndex = 0,
     bool forceReloadCurrent = false,
+    bool deferCurrentSource = false,
     bool isRadioMode = false,
     String? currentRadioId,
     String? currentRadioPlatform,
@@ -2643,6 +2695,7 @@ class _FakeAudioPlayerPort implements AudioPlayerPort {
     lastQueueTracks = List<AudioTrack>.from(tracks);
     lastQueueInitialIndex = initialIndex;
     lastSetQueueForceReloadCurrent = forceReloadCurrent;
+    lastSetQueueDeferCurrentSource = deferCurrentSource;
     lastSetQueueIsRadioMode = isRadioMode;
     lastSetQueueRadioId = currentRadioId;
     lastSetQueueRadioPlatform = currentRadioPlatform;
@@ -2654,6 +2707,9 @@ class _FakeAudioPlayerPort implements AudioPlayerPort {
     final error = setQueueError;
     if (error != null) {
       throw error;
+    }
+    if (!deferCurrentSource && setQueueErrorWhenSourceNotDeferred != null) {
+      throw setQueueErrorWhenSourceNotDeferred!;
     }
     hasLoadedQueue = true;
   }
