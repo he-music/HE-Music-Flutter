@@ -21,7 +21,7 @@ String? resolveAudioCacheFormat({
   final service = platform.trim().toLowerCase();
   final requested = requestedFormat.trim().toLowerCase();
   if (service == 'kuwo' && requested == 'mflac') return 'flac';
-  if (service == 'kuwo' && requested == 'mmp4') return 'm4a';
+  if (service == 'kuwo' && requested == 'mmp4') return 'mp4';
   if (service == 'soda' && (requested == 'aac' || requested == 'flac')) {
     return 'm4a';
   }

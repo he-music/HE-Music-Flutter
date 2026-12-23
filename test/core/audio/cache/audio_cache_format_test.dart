@@ -37,6 +37,8 @@ void main() {
   test('resolver maps only known service request formats', () {
     for (final (platform, requested, expected) in [
       ('kuwo', 'mflac', 'flac'),
+      ('kuwo', 'mmp4', 'mp4'),
+      ('kuwo', 'mp4', 'mp4'),
       ('soda', 'aac', 'm4a'),
       ('soda', 'flac', 'm4a'),
       (' SODA ', ' AAC ', 'm4a'),
