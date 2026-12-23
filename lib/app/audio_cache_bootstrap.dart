@@ -6,6 +6,7 @@ import '../core/audio/cache/audio_cache_disk_capacity_port.dart';
 import '../core/audio/cache/audio_cache_runtime.dart';
 import '../core/audio/cache/audio_cache_store.dart';
 import '../core/audio/cache/file_audio_cache_store.dart';
+import '../features/online/data/datasources/online_platform_cache_data_source.dart';
 import 'config/app_config_data_source.dart';
 import 'config/app_config_state.dart';
 import 'audio_cache_simulator_guard.dart';
@@ -36,6 +37,9 @@ prepareAudioBootstrap({
           createStore?.call() ??
           FileAudioCacheStore(
             capacity: const MethodChannelAudioCacheDiskCapacityPort(),
+            // Reconciliation starts before Riverpod and uses only local rules.
+            loadAudioFormatMappings: () => const OnlinePlatformCacheDataSource()
+                .readAudioFormatMappings(config.apiBaseUrl),
           ),
       capabilityEnabled: true,
       policy: config.audioCachePolicy,

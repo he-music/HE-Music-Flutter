@@ -469,15 +469,17 @@ class OnlinePlatformsController extends AsyncNotifier<List<OnlinePlatform>> {
             ),
           );
         }
-        if (_isCurrent(generation)) {
-          // Explicit login/logout invalidates this generation. Token refresh
-          // keeps the same session, so persist under its renewed credential.
-          _cacheScope = _currentCacheScope();
-          unawaited(
-            ref
-                .read(onlinePlatformCacheDataSourceProvider)
-                .write(_cacheScope!, platforms),
-          );
+        final cache = ref.read(onlinePlatformCacheDataSourceProvider);
+        // Token refresh keeps the same session, so persist the catalog under
+        // its renewed credential. Playback's rules are scoped only by server.
+        _cacheScope = _currentCacheScope();
+        unawaited(cache.write(_cacheScope!, platforms));
+        await cache.writeAudioFormatMappings(
+          ref.read(appConfigProvider).apiBaseUrl,
+          platforms,
+        );
+        if (!_isCurrent(generation)) {
+          throw StateError('Platform request superseded');
         }
         return List.unmodifiable(platforms);
       } catch (error) {

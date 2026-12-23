@@ -61,6 +61,7 @@ class OnlinePlatform {
     required this.featureSupportFlag,
     this.imageSizes = const <int>[],
     this.qualities = const <String, String>{},
+    this.audioFormatMappings = const <String, String>{},
   });
 
   final String id;
@@ -70,6 +71,7 @@ class OnlinePlatform {
   final BigInt featureSupportFlag;
   final List<int> imageSizes;
   final Map<String, String> qualities;
+  final Map<String, String> audioFormatMappings;
 
   bool get available => status == 1;
 
@@ -91,6 +93,7 @@ class OnlinePlatform {
       featureSupportFlag: _readFeatureSupportFlag(raw),
       imageSizes: _readImageSizes(raw),
       qualities: _readQualities(raw),
+      audioFormatMappings: _readAudioFormatMappings(raw),
     );
   }
 
@@ -135,6 +138,17 @@ class OnlinePlatform {
       return unique;
     }
     return const <int>[];
+  }
+
+  static Map<String, String> _readAudioFormatMappings(
+    Map<String, dynamic> raw,
+  ) {
+    final mappings = raw['audio_formats'] as List<dynamic>?;
+    return {
+      if (mappings != null)
+        for (final mapping in mappings.cast<Map<String, dynamic>>())
+          mapping['format'] as String: mapping['output_format'] as String,
+    };
   }
 
   static Map<String, String> _readQualities(Map<String, dynamic> raw) {

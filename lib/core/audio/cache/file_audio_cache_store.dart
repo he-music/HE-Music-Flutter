@@ -27,7 +27,9 @@ final class FileAudioCacheStore implements AudioCacheStore {
     Future<void> Function(Directory)? deleteOldSchema,
     Future<void> Function(String)? deleteFile,
     void Function(String operation)? diagnostic,
-  }) : _capacity = capacity,
+    Future<AudioFormatMappings> Function()? loadAudioFormatMappings,
+  }) : _loadAudioFormatMappings = loadAudioFormatMappings,
+       _capacity = capacity,
        _applicationCacheDirectory =
            applicationCacheDirectory ?? getApplicationCacheDirectory,
        _clock = clock ?? DateTime.now,
@@ -45,6 +47,7 @@ final class FileAudioCacheStore implements AudioCacheStore {
   final Future<void> Function(Directory) _deleteOldSchema;
   final Future<void> Function(String) _deleteFile;
   final void Function(String operation)? _diagnostic;
+  final Future<AudioFormatMappings> Function()? _loadAudioFormatMappings;
   final int schema;
   final _entries = <String, _Entry>{};
   final _trackIndex = <(String, String), Set<String>>{};
@@ -153,7 +156,10 @@ final class FileAudioCacheStore implements AudioCacheStore {
     }
   }
 
-  Future<_Entry?> _readEntry(File file) async {
+  Future<_Entry?> _readEntry(
+    File file,
+    AudioFormatMappings audioFormatMappings,
+  ) async {
     if (await FileSystemEntity.type(file.path, followLinks: false) !=
         FileSystemEntityType.file) {
       return null;
@@ -162,6 +168,7 @@ final class FileAudioCacheStore implements AudioCacheStore {
     try {
       metadata = AudioCacheMetadata.tryParse(
         jsonDecode(await file.readAsString()),
+        audioFormatMappings: audioFormatMappings,
       );
     } on FormatException {
       return null;
@@ -182,9 +189,13 @@ final class FileAudioCacheStore implements AudioCacheStore {
   }
 
   Future<void> _reconcile() async {
+    final audioFormatMappings =
+        await _loadAudioFormatMappings?.call() ?? const {};
     final referenced = <String>{};
     await for (final item in _metadata.list(followLinks: false)) {
-      final entry = item is File ? await _readEntry(item) : null;
+      final entry = item is File
+          ? await _readEntry(item, audioFormatMappings)
+          : null;
       if (entry == null) {
         await item.delete(recursive: item is Directory);
       } else {
@@ -260,14 +271,22 @@ final class FileAudioCacheStore implements AudioCacheStore {
             );
           }
           for (final digest in candidates) {
-            if (!_entries.containsKey(digest)) continue;
+            final indexed = _entries[digest]?.metadata;
+            if (indexed == null) continue;
             _Entry? entry;
             try {
-              entry = await _readEntry(_metadataFile(digest));
+              // Revalidate disk state against the pair already accepted when
+              // this entry was indexed, without rereading platform metadata.
+              entry = await _readEntry(_metadataFile(digest), {
+                indexed.key.platform: {
+                  indexed.key.requestedFormat: indexed.resolvedFormat,
+                },
+              });
             } catch (_) {
               _report('lookup_validation_failed');
             }
-            if (entry == null) {
+            if (entry == null ||
+                entry.metadata.resolvedFormat != indexed.resolvedFormat) {
               await _removeEntry(digest);
               continue;
             }
@@ -423,6 +442,10 @@ final class FileAudioCacheStore implements AudioCacheStore {
         if (mimeValidation == AudioCacheMimeValidation.unverified) {
           _report('mime_unverified');
         }
+        final audioFormatMappings =
+            owned.key.requestedFormat == owned.resolvedFormat
+            ? const <String, Map<String, String>>{}
+            : await _loadAudioFormatMappings?.call() ?? const {};
         final suppressed =
             owned.publishSuppressed ||
             owned.acquisitionEpoch != _clearEpoch ||
@@ -435,6 +458,7 @@ final class FileAudioCacheStore implements AudioCacheStore {
               platform: owned.key.platform,
               requestedFormat: owned.key.requestedFormat,
               resolvedFormat: owned.resolvedFormat,
+              audioFormatMappings: audioFormatMappings,
             ) &&
             mimeValidation != AudioCacheMimeValidation.conflict &&
             stat.size <= _limitBytes) {

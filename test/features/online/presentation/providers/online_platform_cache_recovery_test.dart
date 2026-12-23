@@ -96,6 +96,9 @@ void main() {
             'name': 'Fresh',
             'status': 1,
             'feature_support_flag': '1',
+            'audio_formats': [
+              {'format': 'wrapped', 'output_format': 'flac'},
+            ],
           },
         ]);
         await previousCheck;
@@ -105,6 +108,9 @@ void main() {
           'fresh',
         );
         expect(api.calls, accountChanged ? 2 : 1);
+        expect(cache.writtenAudioFormatMappings, [
+          {('fresh', 'wrapped'): 'flac'},
+        ]);
         expect(cache.writtenScopes, [
           OnlinePlatformCacheDataSource.scopeFor(
             container.read(appConfigProvider).apiBaseUrl,
@@ -127,6 +133,20 @@ class _Config extends AppConfigController {
 class _Cache extends OnlinePlatformCacheDataSource {
   bool cleared = false;
   final writtenScopes = <String>[];
+  final writtenAudioFormatMappings = <Map<(String, String), String>>[];
+
+  @override
+  Future<void> writeAudioFormatMappings(
+    String baseUrl,
+    List<OnlinePlatform> platforms,
+  ) async {
+    writtenAudioFormatMappings.add({
+      for (final platform in platforms)
+        for (final mapping in platform.audioFormatMappings.entries)
+          (platform.id, mapping.key): mapping.value,
+    });
+  }
+
   @override
   Future<void> write(String scope, List<OnlinePlatform> platforms) async {
     writtenScopes.add(scope);

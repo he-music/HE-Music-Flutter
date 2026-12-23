@@ -3,6 +3,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:he_music_flutter/features/online/domain/entities/online_platform.dart';
 
 void main() {
+  test(
+    'reads snake_case audio formats and defaults missing or empty to none',
+    () {
+      final payload = {'id': 'platform-from-api', 'name': 'Test platform'};
+      expect(OnlinePlatform.fromMap(payload).audioFormatMappings, isEmpty);
+      expect(
+        OnlinePlatform.fromMap({
+          ...payload,
+          'audio_formats': [],
+        }).audioFormatMappings,
+        isEmpty,
+      );
+      expect(
+        OnlinePlatform.fromMap({
+          ...payload,
+          'audio_formats': [
+            {'format': 'wrapped', 'output_format': 'flac'},
+            {'format': 'aac', 'output_format': 'm4a'},
+          ],
+        }).audioFormatMappings,
+        {'wrapped': 'flac', 'aac': 'm4a'},
+      );
+    },
+  );
+
   final capabilities = <BigInt, int>{
     PlatformFeatureSupportFlag.getSongDetail: 17592186044416,
     PlatformFeatureSupportFlag.listMVFeeds: 35184372088832,

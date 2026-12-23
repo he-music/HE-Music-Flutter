@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/entities/online_platform.dart';
 
 const _storageKey = 'online_platform_snapshot_v1';
+const _audioFormatMappingsKey = 'online_audio_format_mappings';
 
 /// Platform capabilities belong to one server and credential. Only a completely
 /// parsed, non-empty response may replace the last usable snapshot.
@@ -86,6 +87,46 @@ class OnlinePlatformCacheDataSource {
       // Persistence is best-effort; fresh server data remains usable.
     }
   }
+
+  // Audio format declarations belong to the server, not the access token.
+  Future<Map<String, Map<String, String>>> readAudioFormatMappings(
+    String baseUrl,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_audioFormatMappingsStorageKey(baseUrl));
+      if (raw == null) return const {};
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      return json.map(
+        (id, mappings) =>
+            MapEntry(id, Map<String, String>.from(mappings as Map)),
+      );
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<void> writeAudioFormatMappings(
+    String baseUrl,
+    List<OnlinePlatform> platforms,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _audioFormatMappingsStorageKey(baseUrl),
+        jsonEncode({
+          for (final platform in platforms)
+            if (platform.audioFormatMappings.isNotEmpty)
+              platform.id.toLowerCase(): platform.audioFormatMappings,
+        }),
+      );
+    } catch (_) {
+      // Like the platform catalog, persistence is best-effort.
+    }
+  }
+
+  static String _audioFormatMappingsStorageKey(String baseUrl) =>
+      '$_audioFormatMappingsKey.${scopeFor(baseUrl, null)}';
 
   Future<void> clear(String scope) async {
     try {

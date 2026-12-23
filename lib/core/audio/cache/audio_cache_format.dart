@@ -12,34 +12,35 @@ const audioCacheFormats = <String>{
   'alac',
 };
 
+typedef AudioFormatMappings = Map<String, Map<String, String>>;
+
 /// Returns the output container expected for a service request, or null when
 /// unsupported. The cache key must continue to use the requested format.
 String? resolveAudioCacheFormat({
   required String platform,
   required String requestedFormat,
+  AudioFormatMappings audioFormatMappings = const {},
 }) {
-  final service = platform.trim().toLowerCase();
   final requested = requestedFormat.trim().toLowerCase();
-  if (service == 'kuwo' && requested == 'mflac') return 'flac';
-  if (service == 'kuwo' && requested == 'mmp4') return 'mp4';
-  if (service == 'kuwo' && requested == 'aac') return 'm4a';
-  if (service == 'soda' && (requested == 'aac' || requested == 'flac')) {
-    return 'm4a';
-  }
-  return audioCacheFormats.contains(requested) ? requested : null;
+  final expected =
+      audioFormatMappings[platform.trim().toLowerCase()]?[requested] ??
+      requested;
+  return audioCacheFormats.contains(expected) ? expected : null;
 }
 
-/// Equal supported formats remain valid; only the explicit service mappings
-/// above may publish or restore a different container.
+/// Equal supported formats remain valid; only a declared service mapping may
+/// publish or restore a different container.
 bool audioCacheFormatsCompatible({
   required String platform,
   required String requestedFormat,
   required String resolvedFormat,
+  AudioFormatMappings audioFormatMappings = const {},
 }) =>
     audioCacheFormats.contains(resolvedFormat) &&
     (requestedFormat == resolvedFormat ||
         resolveAudioCacheFormat(
               platform: platform,
               requestedFormat: requestedFormat,
+              audioFormatMappings: audioFormatMappings,
             ) ==
             resolvedFormat);

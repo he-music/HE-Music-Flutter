@@ -68,7 +68,10 @@ final class AudioCacheMetadata {
     'replay_gain': ?replayGain?.toJson(),
   };
 
-  static AudioCacheMetadata? tryParse(Object? value) {
+  static AudioCacheMetadata? tryParse(
+    Object? value, {
+    AudioFormatMappings audioFormatMappings = const {},
+  }) {
     if (value is! Map<String, dynamic>) return null;
     final schema = value['schema'];
     final rawKey = value['key'];
@@ -102,6 +105,7 @@ final class AudioCacheMetadata {
           platform: key.platform,
           requestedFormat: key.requestedFormat,
           resolvedFormat: format,
+          audioFormatMappings: audioFormatMappings,
         ) ||
         !RegExp(
           '^${key.digest}\\.[a-zA-Z0-9_-]+\\.${RegExp.escape(format)}\$',

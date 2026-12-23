@@ -10,6 +10,12 @@ import 'package:path/path.dart' as p;
 
 import 'cache_test_support.dart';
 
+const _audioFormatMappings = <String, Map<String, String>>{
+  'kuwo': {'mflac': 'flac', 'mmp4': 'mp4', 'aac': 'm4a'},
+  'soda': {'aac': 'm4a', 'flac': 'm4a'},
+  'new-platform': {'lossless': 'flac', 'wrapped': 'unsupported'},
+};
+
 void main() {
   late Directory directory;
   final stores = <FileAudioCacheStore>[];
@@ -18,6 +24,7 @@ void main() {
     final store = FileAudioCacheStore(
       capacity: FakeCapacity(),
       applicationCacheDirectory: () async => directory,
+      loadAudioFormatMappings: () async => _audioFormatMappings,
     );
     stores.add(store);
     return store;
@@ -34,7 +41,7 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  test('resolver maps only known service request formats', () {
+  test('resolver uses only declared formats for the runtime platform id', () {
     for (final (platform, requested, expected) in [
       ('kuwo', 'mflac', 'flac'),
       ('kuwo', 'mmp4', 'mp4'),
@@ -48,9 +55,16 @@ void main() {
       ('qq', 'mflac', null),
       ('soda', '../aac', null),
       ('kuwo', 'unknown', null),
+      ('new-platform', 'lossless', 'flac'),
+      ('new-platform', 'wrapped', null),
+      ('other', 'lossless', null),
     ]) {
       expect(
-        resolveAudioCacheFormat(platform: platform, requestedFormat: requested),
+        resolveAudioCacheFormat(
+          platform: platform,
+          requestedFormat: requested,
+          audioFormatMappings: _audioFormatMappings,
+        ),
         expected,
       );
     }
@@ -64,6 +78,7 @@ void main() {
     ('kuwo', 'flac', 'flac', 'audio/flac'),
     ('soda', 'aac', 'aac', 'audio/aac'),
     ('soda', 'flac', 'flac', 'audio/flac'),
+    ('new-platform', 'lossless', 'flac', 'audio/flac'),
   ]) {
     test(
       '$platform $requested to $resolved publishes and restores schema 1',
@@ -85,7 +100,10 @@ void main() {
           ),
         );
         final json = jsonDecode(await metadataFile.readAsString());
-        final metadata = AudioCacheMetadata.tryParse(json)!;
+        final metadata = AudioCacheMetadata.tryParse(
+          json,
+          audioFormatMappings: _audioFormatMappings,
+        )!;
         expect(json['schema'], 1);
         expect(AudioCacheKey.currentSchema, 1);
         expect(metadata.key, key);
@@ -163,7 +181,13 @@ void main() {
           actualBytes: 10,
           completedAtMs: 0,
         ).toJson();
-        expect(AudioCacheMetadata.tryParse(forged), isNull);
+        expect(
+          AudioCacheMetadata.tryParse(
+            forged,
+            audioFormatMappings: _audioFormatMappings,
+          ),
+          isNull,
+        );
         await lease.dispose();
         await store.dispose();
         await File(lease.path).writeAsBytes(List.filled(10, 1));
@@ -214,7 +238,14 @@ void main() {
       actualBytes: 10,
       completedAtMs: 0,
     ).toJson();
-    expect(AudioCacheMetadata.tryParse(value), isNotNull);
+    expect(AudioCacheMetadata.tryParse(value), isNull);
+    expect(
+      AudioCacheMetadata.tryParse(
+        value,
+        audioFormatMappings: _audioFormatMappings,
+      ),
+      isNotNull,
+    );
     for (final mutation in <Map<String, Object>>[
       {'file_name': '../${key.digest}.session.m4a'},
       {'file_name': '${key.digest}.session.flac'},
@@ -224,13 +255,20 @@ void main() {
       {'actual_bytes': 0},
       {'schema': 2},
     ]) {
-      expect(AudioCacheMetadata.tryParse({...value, ...mutation}), isNull);
+      expect(
+        AudioCacheMetadata.tryParse({
+          ...value,
+          ...mutation,
+        }, audioFormatMappings: _audioFormatMappings),
+        isNull,
+      );
     }
     expect(
       audioCacheFormatsCompatible(
         platform: 'soda',
         requestedFormat: 'flac',
         resolvedFormat: '../m4a',
+        audioFormatMappings: _audioFormatMappings,
       ),
       isFalse,
     );

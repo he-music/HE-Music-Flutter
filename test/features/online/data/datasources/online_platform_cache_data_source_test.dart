@@ -17,6 +17,7 @@ void main() {
         PlatformFeatureSupportFlag.getSheetMusic,
     imageSizes: const [100, 300, 1000],
     qualities: const {'flac': '无损'},
+    audioFormatMappings: const {'requested': 'flac'},
   );
 
   test(
@@ -35,6 +36,23 @@ void main() {
       expect(restored.imageSizes, platform.imageSizes);
       expect(restored.qualities, platform.qualities);
       expect(restored.shortName, 'Q');
+    },
+  );
+
+  test(
+    'audio format rules are server-scoped and replaced by no mappings',
+    () async {
+      const baseUrl = 'https://a.example';
+      const otherUrl = 'https://b.example';
+      await cache.writeAudioFormatMappings('$baseUrl/', [platform]);
+      expect(await cache.readAudioFormatMappings(baseUrl), {
+        platform.id: {'requested': 'flac'},
+      });
+      expect(await cache.readAudioFormatMappings(otherUrl), isEmpty);
+      await cache.writeAudioFormatMappings(baseUrl, [
+        OnlinePlatform.fromMap({'id': platform.id, 'name': platform.name}),
+      ]);
+      expect(await cache.readAudioFormatMappings(baseUrl), isEmpty);
     },
   );
 
