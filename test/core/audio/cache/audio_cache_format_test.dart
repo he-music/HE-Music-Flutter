@@ -39,6 +39,7 @@ void main() {
       ('kuwo', 'mflac', 'flac'),
       ('kuwo', 'mmp4', 'mp4'),
       ('kuwo', 'mp4', 'mp4'),
+      ('kuwo', 'aac', 'm4a'),
       ('soda', 'aac', 'm4a'),
       ('soda', 'flac', 'm4a'),
       (' SODA ', ' AAC ', 'm4a'),
@@ -138,7 +139,6 @@ void main() {
   for (final (platform, requested, resolved) in [
     ('qq', 'mflac', 'flac'),
     ('qq', 'aac', 'm4a'),
-    ('kuwo', 'aac', 'm4a'),
     ('soda', 'mp3', 'm4a'),
     ('soda', 'flac', 'aac'),
     ('kuwo', 'mflac', 'mp3'),
