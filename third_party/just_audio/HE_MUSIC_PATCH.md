@@ -3,7 +3,7 @@
 This directory contains the runtime sources from the official `just_audio`
 repository at commit `fcba2a37d63bd1bf0a933621d60f8e870310aa67`.
 
-HE Music carries eleven changes on top of that commit:
+HE Music carries twelve changes on top of that commit:
 
 1. `stopVisualizer()` awaits the platform stop request so application-level
    start/stop convergence remains serialized.
@@ -92,6 +92,18 @@ HE Music carries eleven changes on top of that commit:
     Run `flutter test test/core/audio/decrypting_audio_source_test.dart
     test/core/audio/cache/stream_audio_cache_transport_test.dart` from the app
     root in addition to the existing vendored cache and lifecycle tests.
+12. Android reports the selected Media3 audio track's codec MIME type, sample
+    rate and declared average bitrate over a per-player event channel. Each
+    snapshot carries the `AudioSource` ID; Dart filters it against the committed
+    source. Missing fields are not synthesized from peak bitrate or quality
+    preferences. Run the device regression with the existing silent fixtures:
+
+    ```sh
+    flutter test integration_test/core/audio/android_playback_audio_info_test.dart \
+      -d <android-device-id> --dart-define-from-file=.env \
+      --dart-define="ANDROID_AUDIO_INFO_WAV=$(base64 < third_party/audiotags/test/fixtures/silence.wav | tr -d '\n')" \
+      --dart-define="ANDROID_AUDIO_INFO_M4A=$(base64 < third_party/audiotags/test/fixtures/silence.m4a | tr -d '\n')"
+    ```
 
 The platform interface and web packages remain pinned to the same upstream
 commit. Rebases must preserve the Dart-side source registry, proxy registration,

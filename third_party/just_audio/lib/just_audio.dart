@@ -44,6 +44,13 @@ typedef AudioAnalysisResource = ({
   Future<File>? cachedFile,
 });
 
+/// The format fields Media3 reports for its selected audio track.
+typedef AndroidAudioTrackFormat = ({
+  String? sampleMimeType,
+  int? averageBitrate,
+  int? sampleRate,
+});
+
 /// An audio player that plays a gapless playlist of [AudioSource]s.
 ///
 /// ```
@@ -131,6 +138,24 @@ class AudioPlayer {
 
   /// Current backend instance, for deck-specific effects. Changes on reload.
   String? get platformPlayerId => _id;
+
+  /// Media3's selected audio format for this specific source on this deck.
+  Stream<AndroidAudioTrackFormat?> watchAndroidAudioTrackFormat(
+      AudioSource source) {
+    final id = _id;
+    if (!_isAndroid() || id == null) return Stream.value(null);
+    return EventChannel('com.ryanheise.just_audio.audioFormat.$id')
+        .receiveBroadcastStream()
+        .map((event) {
+      final format = event as Map?;
+      if (format == null || format['sourceId'] != source._id) return null;
+      return (
+        sampleMimeType: format['sampleMimeType'] as String?,
+        averageBitrate: format['averageBitrate'] as int?,
+        sampleRate: format['sampleRate'] as int?,
+      );
+    }).distinct();
+  }
   final _proxy = _ProxyHttpServer();
   // ignore: deprecated_member_use_from_same_package
   final ConcatenatingAudioSource _playlist;

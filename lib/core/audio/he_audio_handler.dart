@@ -53,6 +53,7 @@ import 'auto_mix_plan.dart';
 import 'auto_mix_profile.dart';
 import 'auto_mix_track_reader.dart';
 import 'mpv_audio_platform.dart';
+import 'playback_audio_info.dart';
 import 'decrypting_audio_source.dart';
 import 'flac_replay_gain.dart';
 import 'song_audio_source.dart';
@@ -206,10 +207,10 @@ bool shouldRefreshRemotePlaybackUrl(AudioTrack track) {
   return platform.isNotEmpty;
 }
 
-typedef MpvTrackAudioInfo = ({
+typedef PlaybackTrackAudioInfo = ({
   String id,
   String? platform,
-  MpvPlaybackAudioInfo audio,
+  PlaybackAudioInfo audio,
 });
 
 class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
@@ -982,39 +983,61 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         );
       }).distinct();
 
-  Stream<MpvTrackAudioInfo?> get mpvPlaybackAudioInfoStream => mediaItem
-      .map((item) {
-        final source = _committedPlaybackSource;
-        final platform = MpvAudioPlatform.active;
-        final playerId = _player.platformPlayerId;
-        if (item == null ||
-            source == null ||
-            platform == null ||
-            playerId == null) {
-          return null;
-        }
-        return (
-          source: source,
-          platform: platform,
-          playerId: playerId,
-          id: item.id,
-          trackPlatform: item.extras?[mediaItemPlatformExtra] as String?,
-        );
-      })
-      .distinct()
-      .switchMap((selection) {
-        if (selection == null) return Stream.value(null);
-        final (:source, :platform, :playerId, :id, :trackPlatform) = selection;
-        return platform.watchAudioInfo(playerId).map((audio) {
-          if (audio == null ||
-              source.needsReload ||
-              !identical(source, _committedPlaybackSource)) {
-            return null;
-          }
-          return (id: id, platform: trackPlatform, audio: audio);
-        });
-      })
-      .distinct();
+  // A stopped deck can be reactivated with a new platform ID without a new
+  // MediaItem. Observe processing state (not playback position) to rebind it.
+  Stream<PlaybackTrackAudioInfo?> get playbackAudioInfoStream =>
+      Rx.combineLatest2(
+            mediaItem,
+            _primaryPlayers.switchMap((player) => player.processingStateStream),
+            (item, _) => item,
+          )
+          .map((item) {
+            final source = _committedPlaybackSource;
+            final mpv = MpvAudioPlatform.active;
+            final player = _player;
+            final playerId = player.platformPlayerId;
+            if (item == null ||
+                source == null ||
+                playerId == null ||
+                player.processingState == ProcessingState.idle ||
+                player.processingState == ProcessingState.loading ||
+                !identical(player.audioSource, source.audioSource) ||
+                (mpv == null && (kIsWeb || !Platform.isAndroid))) {
+              return null;
+            }
+            return (
+              source: source,
+              mpv: mpv,
+              player: player,
+              playerId: playerId,
+              id: item.id,
+              trackPlatform: item.extras?[mediaItemPlatformExtra] as String?,
+            );
+          })
+          .distinct()
+          .switchMap((selection) {
+            if (selection == null) return Stream.value(null);
+            final (:source, :mpv, :player, :playerId, :id, :trackPlatform) =
+                selection;
+            final audioInfo =
+                mpv?.watchAudioInfo(playerId) ??
+                player
+                    .watchAndroidAudioTrackFormat(source.audioSource)
+                    .map(playbackAudioInfoFromAndroid);
+            return audioInfo
+                .map<PlaybackTrackAudioInfo?>((audio) {
+                  if (audio == null ||
+                      source.needsReload ||
+                      !identical(source, _committedPlaybackSource) ||
+                      !identical(player.audioSource, source.audioSource) ||
+                      player.platformPlayerId != playerId) {
+                    return null;
+                  }
+                  return (id: id, platform: trackPlatform, audio: audio);
+                })
+                .startWith(null);
+          })
+          .distinct();
 
   Stream<bool> get loadingStream => playbackState
       .map(
@@ -2094,6 +2117,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }) => _CommittedPlaybackSource(
     transitionId: transitionId,
     generation: generation,
+    audioSource: prepared.plan.source,
     kind: prepared.plan.kind,
     cacheKey: prepared.plan.cacheKey,
     requiresNetwork: prepared.plan.requiresNetwork,
@@ -5145,6 +5169,7 @@ class _CommittedPlaybackSource {
   _CommittedPlaybackSource({
     required this.transitionId,
     required this.generation,
+    required this.audioSource,
     required this.kind,
     required this.cacheKey,
     required this.requiresNetwork,
@@ -5159,6 +5184,7 @@ class _CommittedPlaybackSource {
 
   int transitionId;
   final int generation;
+  final AudioSource audioSource;
   final AudioSourceKind kind;
   final AudioCacheKey? cacheKey;
   bool requiresNetwork;

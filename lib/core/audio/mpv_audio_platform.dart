@@ -8,13 +8,7 @@ import 'package:rxdart/rxdart.dart';
 
 import 'mpv_equalizer_settings.dart';
 import 'mpv_visualizer_fft.dart';
-
-typedef MpvPlaybackAudioInfo = ({
-  String? codec,
-  int? sampleRateHz,
-  int? bitrateKbps,
-  bool approximateBitrate,
-});
+import 'playback_audio_info.dart';
 
 @visibleForTesting
 Stream<mpv.PlayerError> mpvPlaybackFailures(Stream<mpv.PlayerError> errors) =>
@@ -78,7 +72,7 @@ final class MpvAudioPlatform extends JustAudioPlatform {
     return platform is MpvAudioPlatform ? platform : null;
   }
 
-  Stream<MpvPlaybackAudioInfo?> watchAudioInfo(String id) =>
+  Stream<PlaybackAudioInfo?> watchAudioInfo(String id) =>
       _players[id]?.watchAudioInfo() ?? Stream.value(null);
 
   Future<void> setMixBass(String id, double decibels) => _withPlayers(() async {
@@ -161,7 +155,7 @@ final class _MpvAudioPlayer extends AudioPlayerPlatform {
   bool _disposed = false;
   int _loadGeneration = 0;
 
-  Stream<MpvPlaybackAudioInfo?> watchAudioInfo() {
+  Stream<PlaybackAudioInfo?> watchAudioInfo() {
     final generation = _loadGeneration;
     final stream = _player.stream;
     int? estimatedBitrate;

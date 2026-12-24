@@ -40,9 +40,9 @@ final _playbackStatusProvider = Provider.autoDispose((ref) {
   final usesMpv =
       source.hasTrack &&
       ref.watch(activePlaybackEngineProvider) == AppPlaybackEngine.mpv;
-  final mpv = usesMpv && key != null
+  final audio = key != null
       ? ref.watch(
-          mpvPlaybackAudioInfoProvider.select((state) {
+          playbackAudioInfoProvider.select((state) {
             final info = state.value;
             return info?.id == key.id && info?.platform == key.platform
                 ? info?.audio
@@ -55,17 +55,17 @@ final _playbackStatusProvider = Provider.autoDispose((ref) {
   final local = path == null || path.isEmpty
       ? null
       : ref.watch(localPlaybackMetadataProvider(path)).value;
-  final suffix = mpv?.codec != null || local == null || path == null
+  final suffix = audio?.codec != null || local == null || path == null
       ? ''
       : p.extension(path).toUpperCase();
-  final bitrate = mpv?.bitrateKbps ?? local?.bitrate;
-  final sampleRate = mpv?.sampleRateHz ?? local?.sampleRate;
-  final approximate = mpv?.approximateBitrate == true ? '≈' : '';
+  final bitrate = audio?.bitrateKbps ?? local?.bitrate;
+  final sampleRate = audio?.sampleRateHz ?? local?.sampleRate;
+  final approximate = audio?.approximateBitrate == true ? '≈' : '';
   return (
     radio: source.radio,
     decryptsLocally: decryptsLocally,
     usesMpv: usesMpv,
-    codec: mpv?.codec?.toUpperCase(),
+    codec: audio?.codec?.toUpperCase(),
     extension: suffix.isEmpty ? null : suffix.substring(1),
     bitrate: bitrate != null && bitrate > 0
         ? '$approximate$bitrate kbps'

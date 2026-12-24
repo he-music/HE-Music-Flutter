@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import androidx.core.content.ContextCompat;
 import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
@@ -26,6 +27,8 @@ import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
 import androidx.media3.common.Player.PositionInfo;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.DecoderReuseEvaluation;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.common.Timeline;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.TrackSelectionParameters;
@@ -71,6 +74,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 
 public class AudioPlayer implements MethodCallHandler, Player.Listener, MetadataOutput {
@@ -84,6 +88,10 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     private final MethodChannel methodChannel;
     private final BetterEventChannel eventChannel;
     private final BetterEventChannel dataEventChannel;
+    private final BetterEventChannel audioFormatEventChannel;
+    private Map<String, Object> audioFormatEvent;
+    private String decoderAudioSourceId;
+    private Format decoderAudioFormat;
 
     private ProcessingState processingState;
     private long updatePosition;
@@ -196,6 +204,8 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         methodChannel.setMethodCallHandler(this);
         eventChannel = new BetterEventChannel(messenger, "com.ryanheise.just_audio.events." + id);
         dataEventChannel = new BetterEventChannel(messenger, "com.ryanheise.just_audio.data." + id);
+        audioFormatEventChannel = new BetterEventChannel(messenger,
+                "com.ryanheise.just_audio.audioFormat." + id, this::replayAudioFormat);
         visualizer = new BetterVisualizer(messenger, id);
         processingState = ProcessingState.idle;
         if (audioLoadConfiguration != null) {
@@ -710,6 +720,7 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
             return new ProgressiveMediaSource.Factory(buildDataSourceFactory(mapGet(map, "headers")), buildExtractorsFactory(mapGet(map, "options")))
                     .createMediaSource(new MediaItem.Builder()
                             .setUri(Uri.parse((String)map.get("uri")))
+                            .setMediaId(id)
                             .setTag(id)
                             .build());
         case "dash":
@@ -717,6 +728,7 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                     .createMediaSource(new MediaItem.Builder()
                             .setUri(Uri.parse((String)map.get("uri")))
                             .setMimeType(MimeTypes.APPLICATION_MPD)
+                            .setMediaId(id)
                             .setTag(id)
                             .build());
         case "hls":
@@ -724,6 +736,7 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                     .createMediaSource(new MediaItem.Builder()
                             .setUri(Uri.parse((String)map.get("uri")))
                             .setMimeType(MimeTypes.APPLICATION_M3U8)
+                            .setMediaId(id)
                             .build());
         case "silence":
             return new SilenceMediaSource.Factory()
@@ -830,6 +843,9 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     }
 
     private void load(final List<MediaSource> mediaSources, ShuffleOrder shuffleOrder, final long initialPosition, final Integer initialIndex, final Result result) {
+        decoderAudioSourceId = null;
+        decoderAudioFormat = null;
+        publishAudioFormat(null);
         currentIndex = initialIndex != null ? initialIndex : 0;
         switch (processingState) {
         case idle:
@@ -880,7 +896,69 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
             );
             setAudioSessionId(player.getAudioSessionId());
             player.addListener(this);
+            player.addAnalyticsListener(new AnalyticsListener() {
+                @Override
+                public void onAudioInputFormatChanged(EventTime eventTime, Format format,
+                        DecoderReuseEvaluation decoderReuseEvaluation) {
+                    if (eventTime.timeline.isEmpty()) return;
+                    decoderAudioSourceId = eventTime.timeline
+                            .getWindow(eventTime.windowIndex, new Timeline.Window()).mediaItem.mediaId;
+                    decoderAudioFormat = format;
+                    updateAudioFormat();
+                }
+            });
         }
+    }
+
+    @Override
+    public void onEvents(Player player, Player.Events events) {
+        if (events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_PLAYBACK_STATE_CHANGED)) {
+            updateAudioFormat();
+        }
+    }
+
+    private void updateAudioFormat() {
+        final MediaItem item = player.getCurrentMediaItem();
+        if (item == null || item.mediaId.isEmpty() || player.getPlaybackState() == Player.STATE_IDLE) {
+            publishAudioFormat(null);
+            return;
+        }
+        Format selectedFormat = null;
+        int selectedCount = 0;
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_AUDIO) continue;
+            for (int i = 0; i < group.length; i++) {
+                if (!group.isTrackSelected(i)) continue;
+                selectedCount++;
+                selectedFormat = group.getTrackFormat(i);
+            }
+        }
+        // A format callback can arrive from a different item than the one playing.
+        // For adaptive selection, only the current item's decoder identifies a rendition.
+        final Format format = selectedCount > 0 && item.mediaId.equals(decoderAudioSourceId)
+                ? decoderAudioFormat :
+                selectedCount == 1 ? selectedFormat : null;
+        if (format == null) {
+            publishAudioFormat(null);
+            return;
+        }
+        final Map<String, Object> event = new HashMap<>();
+        event.put("sourceId", item.mediaId);
+        event.put("sampleMimeType", format.sampleMimeType);
+        if (format.averageBitrate > 0) event.put("averageBitrate", format.averageBitrate);
+        if (format.sampleRate > 0) event.put("sampleRate", format.sampleRate);
+        publishAudioFormat(event);
+    }
+
+    private void publishAudioFormat(Map<String, Object> event) {
+        if (Objects.equals(audioFormatEvent, event)) return;
+        audioFormatEvent = event;
+        replayAudioFormat();
+    }
+
+    private void replayAudioFormat() {
+        audioFormatEventChannel.success(audioFormatEvent);
     }
 
     private void setAudioAttributes(int contentType, int flags, int usage) {
@@ -1143,6 +1221,8 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
             broadcastImmediatePlaybackEvent();
         }
         visualizer.dispose();
+        publishAudioFormat(null);
+        audioFormatEventChannel.endOfStream();
         eventChannel.endOfStream();
         dataEventChannel.endOfStream();
     }

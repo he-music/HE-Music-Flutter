@@ -110,10 +110,46 @@ void main() {
     },
   );
 
+  testWidgets('native audio badge uses only the current track format', (
+    tester,
+  ) async {
+    final tracks = StreamController<PlaybackTrackAudioInfo?>();
+    addTearDown(tracks.close);
+    final controller = _AudioStatusController(startOnline: true);
+    await tester.pumpWidget(
+      _buildHeaderApp(() => controller, playbackAudioInfo: tracks.stream),
+    );
+    const audio = (
+      codec: 'AAC',
+      bitrateKbps: 256,
+      sampleRateHz: 44100,
+      approximateBitrate: false,
+    );
+    tracks.add((id: 'online', platform: 'wy', audio: audio));
+    await tester.pumpAndSettle();
+    final badge = find.text('AAC · 256 kbps');
+    expect(badge, findsNothing);
+
+    tracks.add((id: 'online', platform: 'qq', audio: audio));
+    await tester.pumpAndSettle();
+    expect(badge, findsOneWidget);
+    expect(find.text('MPV'), findsNothing);
+    expect(find.text('44.1 kHz'), findsNothing);
+    await tester.tap(badge);
+    await tester.pumpAndSettle();
+    expect(find.text('44.1 kHz'), findsOneWidget);
+    expect(find.textContaining('320 kbps'), findsNothing);
+
+    tracks.add(null);
+    await tester.pumpAndSettle();
+    expect(badge, findsNothing);
+    expect(find.text('44.1 kHz'), findsNothing);
+  });
+
   testWidgets('MPV, decryption and audio badges open the same live sheet', (
     tester,
   ) async {
-    final tracks = StreamController<MpvTrackAudioInfo?>();
+    final tracks = StreamController<PlaybackTrackAudioInfo?>();
     addTearDown(tracks.close);
     final controller = _AudioStatusController(startOnline: true);
     await tester.pumpWidget(
@@ -121,7 +157,7 @@ void main() {
         () => controller,
         activeEngine: AppPlaybackEngine.mpv,
         locallyDecryptingTracks: Stream.value((id: 'online', platform: 'qq')),
-        mpvAudioInfo: tracks.stream,
+        playbackAudioInfo: tracks.stream,
         readLocalMetadata: (_) async =>
             const LocalAudioMetadata(bitrate: 932, sampleRate: 44100),
       ),
@@ -579,7 +615,7 @@ Widget _buildHeaderApp(
   PlayerTrackHeaderLayout layout = PlayerTrackHeaderLayout.standard,
   AppPlaybackEngine activeEngine = AppPlaybackEngine.native,
   Stream<({String id, String? platform})?>? locallyDecryptingTracks,
-  Stream<MpvTrackAudioInfo?>? mpvAudioInfo,
+  Stream<PlaybackTrackAudioInfo?>? playbackAudioInfo,
   Future<LocalAudioMetadata?> Function(String)? readLocalMetadata,
   VoidCallback? onOpenArtist,
 }) {
@@ -590,8 +626,8 @@ Widget _buildHeaderApp(
       locallyDecryptingTrackProvider.overrideWith(
         (ref) => locallyDecryptingTracks ?? const Stream.empty(),
       ),
-      mpvPlaybackAudioInfoProvider.overrideWith(
-        (ref) => mpvAudioInfo ?? const Stream.empty(),
+      playbackAudioInfoProvider.overrideWith(
+        (ref) => playbackAudioInfo ?? const Stream.empty(),
       ),
       if (readLocalMetadata != null)
         localPlaybackMetadataProvider.overrideWith(

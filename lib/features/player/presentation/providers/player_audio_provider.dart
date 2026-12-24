@@ -112,10 +112,10 @@ final locallyDecryptingTrackProvider =
       };
     });
 
-final mpvPlaybackAudioInfoProvider =
-    StreamProvider.autoDispose<MpvTrackAudioInfo?>(
+final playbackAudioInfoProvider =
+    StreamProvider.autoDispose<PlaybackTrackAudioInfo?>(
       (ref) => switch (ref.watch(audioPlayerPortProvider)) {
-        AudioHandlerPlayerAdapter adapter => adapter.mpvPlaybackAudioInfoStream,
+        AudioHandlerPlayerAdapter adapter => adapter.playbackAudioInfoStream,
         _ => const Stream.empty(),
       },
     );
