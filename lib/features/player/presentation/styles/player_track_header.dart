@@ -15,6 +15,8 @@ import '../../domain/entities/player_track.dart';
 import '../../domain/entities/player_quality_option.dart';
 import '../providers/player_audio_provider.dart';
 import '../providers/player_providers.dart';
+import 'player_metadata_badge.dart';
+import 'player_playback_status_row.dart';
 
 enum PlayerTrackHeaderLayout { standard, mobileLandscape, cassetteLabel }
 
@@ -27,6 +29,7 @@ class PlayerTrackHeader extends ConsumerWidget {
     this.onOpenArtist,
     this.layout = PlayerTrackHeaderLayout.standard,
     this.showCassetteMetadataBadges = true,
+    this.showPlaybackStatus = true,
     super.key,
   });
 
@@ -37,6 +40,7 @@ class PlayerTrackHeader extends ConsumerWidget {
   final VoidCallback? onOpenArtist;
   final PlayerTrackHeaderLayout layout;
   final bool showCassetteMetadataBadges;
+  final bool showPlaybackStatus;
 
   /// 默认字体下歌曲信息槽位的最小高度。
   static const double layoutHeight = 58;
@@ -171,13 +175,20 @@ class PlayerTrackHeader extends ConsumerWidget {
     final speed = needsFullMetadata
         ? ref.watch(playerControllerProvider.select((state) => state.speed))
         : 1.0;
-    final isRadioMode = needsFullMetadata
+    final isRadioMode =
+        (layout == PlayerTrackHeaderLayout.cassetteLabel &&
+                showCassetteMetadataBadges) ||
+            (layout == PlayerTrackHeaderLayout.standard && !showPlaybackStatus)
         ? ref.watch(
             playerControllerProvider.select((state) => state.isRadioMode),
           )
         : false;
     final quality = _findQualityByName(qualities, qualityName);
-    final qualityLabel = quality?.name ?? track?.audioQualityLabel;
+    final qualityLabel =
+        quality?.name ??
+        (layout == PlayerTrackHeaderLayout.cassetteLabel || !showPlaybackStatus
+            ? track?.audioQualityLabel
+            : null);
     if (layout == PlayerTrackHeaderLayout.cassetteLabel) {
       final palette = scenePalette ?? CassettePlayerPalette.fallback;
       return LayoutBuilder(
@@ -282,7 +293,7 @@ class PlayerTrackHeader extends ConsumerWidget {
                     if (showCassetteMetadataBadges &&
                         qualityLabel != null &&
                         !presentation.isTrackTransitioning) ...<Widget>[
-                      _PlayerMetadataBadge(
+                      PlayerMetadataBadge(
                         key: const ValueKey<String>('player-quality-badge'),
                         label: qualityLabel,
                         onTap: quality == null ? null : onOpenQuality,
@@ -291,7 +302,7 @@ class PlayerTrackHeader extends ConsumerWidget {
                       const SizedBox(width: 4),
                     ],
                     if (showCassetteMetadataBadges)
-                      _PlayerMetadataBadge(
+                      PlayerMetadataBadge(
                         key: const ValueKey<String>('player-speed-badge'),
                         label: '${speed.toStringAsFixed(speed == 1 ? 0 : 2)}x',
                         onTap: onOpenSpeed,
@@ -305,108 +316,118 @@ class PlayerTrackHeader extends ConsumerWidget {
         },
       );
     }
-    return SizedBox(
+    return Column(
       key: const ValueKey<String>('player-track-header'),
-      height: resolveLayoutHeight(context),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: resolveLayoutHeight(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Expanded(
-                child: Text(
-                  title,
-                  key: const ValueKey<String>('player-track-title'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: titleStyle,
-                ),
-              ),
-              SizedBox(
-                key: const ValueKey<String>('player-track-preparing-slot'),
-                width: 26,
-                height: 18,
-                child: presentation.isTrackTransitioning
-                    ? Semantics(
-                        liveRegion: true,
-                        label: AppI18n.formatByLocaleCode(
-                          localeCode,
-                          'player.transition.preparing_track',
-                          <String, String>{'title': title},
-                        ),
-                        child: Center(
-                          child: SizedBox.square(
-                            key: const ValueKey<String>(
-                              'player-track-preparing-indicator',
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      title,
+                      key: const ValueKey<String>('player-track-title'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: titleStyle,
+                    ),
+                  ),
+                  SizedBox(
+                    key: const ValueKey<String>('player-track-preparing-slot'),
+                    width: 26,
+                    height: 18,
+                    child: presentation.isTrackTransitioning
+                        ? Semantics(
+                            liveRegion: true,
+                            label: AppI18n.formatByLocaleCode(
+                              localeCode,
+                              'player.transition.preparing_track',
+                              <String, String>{'title': title},
                             ),
-                            dimension: 14,
-                            child: AppActivityIndicator(
-                              size: 14,
-                              strokeWidth: 2,
-                              color: scenePalette?.edge ?? Colors.white,
+                            child: Center(
+                              child: SizedBox.square(
+                                key: const ValueKey<String>(
+                                  'player-track-preparing-indicator',
+                                ),
+                                dimension: 14,
+                                child: AppActivityIndicator(
+                                  size: 14,
+                                  strokeWidth: 2,
+                                  color: scenePalette?.edge ?? Colors.white,
+                                ),
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                  if (!showPlaybackStatus) ...[
+                    if (isRadioMode) ...[
+                      const SizedBox(width: 8),
+                      const _PlayerRadioModeIcon(),
+                    ],
+                    if (track != null) _PlayerPlaybackBadges(track: track),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: _metadataHeight(context),
+                child: Row(
+                  children: <Widget>[
+                    Flexible(
+                      child: SizedBox(
+                        key: const ValueKey<String>('player-artist-slot'),
+                        width: artistSlotWidth,
+                        child: _ArtistAction(
+                          onTap: onOpenArtist,
+                          child: _OverflowMarquee(
+                            text: artist,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color:
+                                      scenePalette?.secondaryForeground ??
+                                      Colors.white.withValues(alpha: 0.72),
+                                  fontWeight: FontWeight.w400,
+                                  letterSpacing: 0,
+                                ),
+                            staticKey: const ValueKey<String>(
+                              'player-artist-static',
+                            ),
+                            marqueeKey: const ValueKey<String>(
+                              'player-artist-marquee',
                             ),
                           ),
                         ),
-                      )
-                    : null,
-              ),
-              if (isRadioMode) ...<Widget>[
-                const SizedBox(width: 8),
-                const _PlayerRadioModeIcon(),
-              ],
-              if (track != null) _PlayerPlaybackBadges(track: track),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: _metadataHeight(context),
-            child: Row(
-              children: <Widget>[
-                Flexible(
-                  child: SizedBox(
-                    key: const ValueKey<String>('player-artist-slot'),
-                    width: artistSlotWidth,
-                    child: _ArtistAction(
-                      onTap: onOpenArtist,
-                      child: _OverflowMarquee(
-                        text: artist,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color:
-                              scenePalette?.secondaryForeground ??
-                              Colors.white.withValues(alpha: 0.72),
-                          fontWeight: FontWeight.w400,
-                          letterSpacing: 0,
-                        ),
-                        staticKey: const ValueKey<String>(
-                          'player-artist-static',
-                        ),
-                        marqueeKey: const ValueKey<String>(
-                          'player-artist-marquee',
-                        ),
                       ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    if (qualityLabel != null &&
+                        !presentation.isTrackTransitioning) ...<Widget>[
+                      PlayerMetadataBadge(
+                        key: const ValueKey<String>('player-quality-badge'),
+                        label: qualityLabel,
+                        onTap: quality == null ? null : onOpenQuality,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    PlayerMetadataBadge(
+                      key: const ValueKey<String>('player-speed-badge'),
+                      label: '${speed.toStringAsFixed(speed == 1 ? 0 : 2)}x',
+                      onTap: onOpenSpeed,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                if (qualityLabel != null &&
-                    !presentation.isTrackTransitioning) ...<Widget>[
-                  _PlayerMetadataBadge(
-                    key: const ValueKey<String>('player-quality-badge'),
-                    label: qualityLabel,
-                    onTap: quality == null ? null : onOpenQuality,
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                _PlayerMetadataBadge(
-                  key: const ValueKey<String>('player-speed-badge'),
-                  label: '${speed.toStringAsFixed(speed == 1 ? 0 : 2)}x',
-                  onTap: onOpenSpeed,
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+        if (showPlaybackStatus) const PlayerPlaybackStatusRow(),
+      ],
     );
   }
 
@@ -677,58 +698,6 @@ class _StartAlignedMarqueeState extends State<_StartAlignedMarquee> {
   }
 
   bool _isCurrent(int generation) => mounted && generation == _generation;
-}
-
-class _PlayerMetadataBadge extends StatelessWidget {
-  const _PlayerMetadataBadge({
-    required this.label,
-    required this.onTap,
-    this.compact = false,
-    super.key,
-  });
-
-  final String label;
-  final VoidCallback? onTap;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = PlayerScenePalette.maybeOf(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
-        child: Ink(
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 4 : 6,
-            vertical: compact ? 2 : 3,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(
-              color:
-                  palette?.foreground.withValues(alpha: 0.22) ??
-                  Colors.white.withValues(alpha: 0.22),
-              width: 0.7,
-            ),
-          ),
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color:
-                  palette?.secondaryForeground ??
-                  Colors.white.withValues(alpha: 0.92),
-              fontWeight: FontWeight.w500,
-              letterSpacing: 0,
-              fontSize: compact ? 8 : 10,
-              height: 1,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _PlayerPlaybackBadges extends ConsumerWidget {

@@ -634,6 +634,8 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                       'player.noTrack',
                     ),
                     artistSlotWidth: 220,
+                    showPlaybackStatus:
+                        config.playerWideView != AppPlayerWideView.lyrics,
                     onOpenArtist: onOpenArtist,
                     onOpenQuality: () =>
                         _openCurrentQualitySheet(context, controller),

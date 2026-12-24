@@ -112,6 +112,14 @@ final locallyDecryptingTrackProvider =
       };
     });
 
+final mpvPlaybackAudioInfoProvider =
+    StreamProvider.autoDispose<MpvTrackAudioInfo?>(
+      (ref) => switch (ref.watch(audioPlayerPortProvider)) {
+        AudioHandlerPlayerAdapter adapter => adapter.mpvPlaybackAudioInfoStream,
+        _ => const Stream.empty(),
+      },
+    );
+
 final realtimeSpectrumSupportedProvider = Provider<bool>((ref) {
   return ref
       .watch(activePlaybackEngineProvider)

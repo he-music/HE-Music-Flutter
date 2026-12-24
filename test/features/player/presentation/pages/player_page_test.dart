@@ -1928,6 +1928,7 @@ void main() {
             style: style,
             child: _buildPlayerTestApp(
               controllerFactory: _OnlineTrackPlayerController.new,
+              activeEngine: AppPlaybackEngine.mpv,
               config: AppConfigState.initial.copyWith(
                 localeCode: 'en',
                 uiStyle: style,
@@ -1936,6 +1937,19 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('player-playback-mpv')));
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(find.text('Playback info'), findsOneWidget);
+        expect(find.text('Playback Engine'), findsOneWidget);
+        expect(find.text('Bitrate'), findsNothing);
+        if (style == AppUiStyle.cupertino) {
+          expect(find.byIcon(CupertinoIcons.xmark_circle_fill), findsOneWidget);
+          expect(find.byType(CupertinoActionSheet), findsNothing);
+        }
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
         await tester.tap(find.byKey(const ValueKey('player-more-button')));
         await tester.pumpAndSettle();
         if (style == AppUiStyle.cupertino) {
@@ -2396,6 +2410,7 @@ void main() {
         await tester.pumpWidget(
           _buildPlayerTestApp(
             controllerFactory: _OnlineTrackPlayerController.new,
+            activeEngine: AppPlaybackEngine.mpv,
           ),
         );
         await tester.pumpAndSettle();
@@ -2435,6 +2450,10 @@ void main() {
           );
           expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
           final metadata = find.byKey(const ValueKey('player-track-header'));
+          expect(
+            find.byKey(const ValueKey('player-playback-status')),
+            label == 'Lyrics' ? findsNothing : findsOneWidget,
+          );
           if (label == 'Lyrics') {
             expect(
               find.descendant(of: footer, matching: metadata),
@@ -3640,6 +3659,7 @@ void main() {
     await tester.pumpWidget(
       _buildPlayerTestApp(
         controllerFactory: _OnlineTrackPlayerController.new,
+        activeEngine: AppPlaybackEngine.mpv,
         lyricDocument: const LyricDocument(
           lines: [LyricLine(start: Duration.zero, text: 'I got a ring 歌词')],
         ),
@@ -3648,6 +3668,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final preview = find.byKey(const ValueKey('player-compact-lyric-preview'));
+    final status = find.byKey(const ValueKey('player-playback-status'));
+    final mpv = find.byKey(const ValueKey('player-playback-mpv'));
     final stage = find.byKey(const ValueKey('player-stage-classic'));
     final more = find.byIcon(Icons.more_horiz_rounded);
     expect(tester.getSize(preview).height, 40);
@@ -3658,6 +3680,11 @@ void main() {
 
     expect(tester.getSize(preview).height, greaterThan(40));
     expect(tester.getSize(stage).height, lessThan(defaultStageHeight));
+    expect(mpv.hitTestable(), findsOneWidget);
+    expect(
+      tester.getBottomLeft(status).dy,
+      lessThan(tester.getTopLeft(preview).dy),
+    );
     expect(
       tester.getBottomLeft(preview).dy,
       lessThan(tester.getTopLeft(more).dy),
@@ -3665,9 +3692,18 @@ void main() {
     expect(more.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // Let the narrow metadata marquee's startup timer finish after disposal.
+    await tester.tap(mpv);
+    await tester.pumpAndSettle();
+    expect(find.text('Playback info'), findsOneWidget);
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(mpv.hitTestable(), findsOneWidget);
+
+    // Let the narrow metadata marquee's pause timer finish after disposal.
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets(

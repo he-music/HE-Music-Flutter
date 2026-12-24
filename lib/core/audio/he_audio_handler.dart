@@ -206,6 +206,12 @@ bool shouldRefreshRemotePlaybackUrl(AudioTrack track) {
   return platform.isNotEmpty;
 }
 
+typedef MpvTrackAudioInfo = ({
+  String id,
+  String? platform,
+  MpvPlaybackAudioInfo audio,
+});
+
 class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   static const Duration _overlayPositionPeriod = Duration(milliseconds: 33);
   static const Duration _positionStreamPeriod = Duration(milliseconds: 33);
@@ -975,6 +981,40 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           platform: extras?[mediaItemPlatformExtra] as String?,
         );
       }).distinct();
+
+  Stream<MpvTrackAudioInfo?> get mpvPlaybackAudioInfoStream => mediaItem
+      .map((item) {
+        final source = _committedPlaybackSource;
+        final platform = MpvAudioPlatform.active;
+        final playerId = _player.platformPlayerId;
+        if (item == null ||
+            source == null ||
+            platform == null ||
+            playerId == null) {
+          return null;
+        }
+        return (
+          source: source,
+          platform: platform,
+          playerId: playerId,
+          id: item.id,
+          trackPlatform: item.extras?[mediaItemPlatformExtra] as String?,
+        );
+      })
+      .distinct()
+      .switchMap((selection) {
+        if (selection == null) return Stream.value(null);
+        final (:source, :platform, :playerId, :id, :trackPlatform) = selection;
+        return platform.watchAudioInfo(playerId).map((audio) {
+          if (audio == null ||
+              source.needsReload ||
+              !identical(source, _committedPlaybackSource)) {
+            return null;
+          }
+          return (id: id, platform: trackPlatform, audio: audio);
+        });
+      })
+      .distinct();
 
   Stream<bool> get loadingStream => playbackState
       .map(

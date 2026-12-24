@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import '../../../../shared/widgets/app_adaptive_controls.dart';
@@ -8,6 +9,7 @@ import '../../../../app/config/app_player_wide_view.dart';
 import '../../../../app/i18n/app_i18n.dart';
 import '../../../../app/theme/app_ui_theme.dart';
 import '../../../../app/theme/player/app_player_scene_palette.dart';
+import '../styles/player_playback_status_row.dart';
 
 /// Independent wide-player composition. Phone paging and landscape layouts do
 /// not share its sizing or controls placement.
@@ -240,33 +242,51 @@ class PlayerWideLayout extends StatelessWidget {
   Widget _buildLyricsPane() =>
       SizedBox.expand(key: const ValueKey('player-wide-lyrics'), child: lyrics);
 
-  Widget _buildStageWithMetadata() => LayoutBuilder(
-    builder: (context, constraints) {
-      const gap = 20.0;
-      final availableStageHeight = math.max(
-        0.0,
-        constraints.maxHeight - metadataHeight - gap,
-      );
-      final width = math.min(
-        math.min(constraints.maxWidth, stageMaxWidth),
-        availableStageHeight * stageAspectRatio,
-      );
-      return Center(
-        child: SizedBox(
-          width: width,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(height: width / stageAspectRatio, child: stage),
-              const SizedBox(height: gap),
-              SizedBox(
-                width: width * metadataWidthFactor,
-                height: metadataHeight,
-                child: metadata,
-              ),
-            ],
-          ),
-        ),
+  Widget _buildStageWithMetadata() => Consumer(
+    builder: (context, ref, _) {
+      final headerHeight =
+          metadataHeight + PlayerPlaybackStatusRow.watchHeight(context, ref);
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          const gap = 20.0;
+          final availableStageHeight = math.max(
+            0.0,
+            constraints.maxHeight - headerHeight - gap,
+          );
+          final width = math.min(
+            math.min(constraints.maxWidth, stageMaxWidth),
+            availableStageHeight * stageAspectRatio,
+          );
+          // On short windows the cover can shrink more than the title controls.
+          final artworkWidth = width * metadataWidthFactor;
+          final artworkInset = (width - artworkWidth) / 2;
+          final headerWidth = math.max(
+            artworkWidth,
+            math.min(220.0, constraints.maxWidth - artworkInset),
+          );
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: width,
+                  height: width / stageAspectRatio,
+                  child: stage,
+                ),
+                const SizedBox(height: gap),
+                Padding(
+                  padding: EdgeInsets.only(left: artworkInset),
+                  child: SizedBox(
+                    width: headerWidth,
+                    height: headerHeight,
+                    child: metadata,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       );
     },
   );

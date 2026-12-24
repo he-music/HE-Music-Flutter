@@ -4,9 +4,17 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
+import 'package:rxdart/rxdart.dart';
 
 import 'mpv_equalizer_settings.dart';
 import 'mpv_visualizer_fft.dart';
+
+typedef MpvPlaybackAudioInfo = ({
+  String? codec,
+  int? sampleRateHz,
+  int? bitrateKbps,
+  bool approximateBitrate,
+});
 
 @visibleForTesting
 Stream<mpv.PlayerError> mpvPlaybackFailures(Stream<mpv.PlayerError> errors) =>
@@ -69,6 +77,9 @@ final class MpvAudioPlatform extends JustAudioPlatform {
     final platform = JustAudioPlatform.instance;
     return platform is MpvAudioPlatform ? platform : null;
   }
+
+  Stream<MpvPlaybackAudioInfo?> watchAudioInfo(String id) =>
+      _players[id]?.watchAudioInfo() ?? Stream.value(null);
 
   Future<void> setMixBass(String id, double decibels) => _withPlayers(() async {
     final player = _players[id];
@@ -149,6 +160,42 @@ final class _MpvAudioPlayer extends AudioPlayerPlatform {
   bool _loading = false;
   bool _disposed = false;
   int _loadGeneration = 0;
+
+  Stream<MpvPlaybackAudioInfo?> watchAudioInfo() {
+    final generation = _loadGeneration;
+    final stream = _player.stream;
+    int? estimatedBitrate;
+    return Rx.merge<Object?>([
+      stream.currentAudioTrack,
+      stream.audioParams,
+      stream.audioBitrate,
+    ]).startWith(null).map((_) {
+      if (_disposed || !_opened || _loading || generation != _loadGeneration) {
+        return null;
+      }
+      final file = _player.state.file;
+      final track = file.currentAudioTrack;
+      final codec = track?.codec ?? file.audioParams.codec;
+      final sampleRate = track?.sampleRate ?? file.audioParams.sampleRate;
+      final averageBitrate = _toKbps(track?.demuxBitrate);
+      // The instantaneous bitrate can vary with every packet. Keep one
+      // estimate until the demuxer reports the average for this source.
+      estimatedBitrate ??= _toKbps(file.audioBitrate);
+      final bitrate = averageBitrate ?? estimatedBitrate;
+      if (codec == null && sampleRate == null && bitrate == null) return null;
+      return (
+        codec: codec,
+        sampleRateHz: sampleRate,
+        bitrateKbps: bitrate,
+        approximateBitrate: averageBitrate == null && bitrate != null,
+      );
+    }).distinct();
+  }
+
+  static int? _toKbps(double? bitsPerSecond) =>
+      bitsPerSecond != null && bitsPerSecond.isFinite && bitsPerSecond >= 500
+      ? (bitsPerSecond / 1000).round()
+      : null;
 
   @override
   Stream<PlaybackEventMessage> get playbackEventMessageStream => _events.stream;

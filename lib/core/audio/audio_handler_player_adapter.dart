@@ -22,6 +22,9 @@ class AudioHandlerPlayerAdapter
   Stream<({String id, String? platform})?> get locallyDecryptingTrackStream =>
       _handler.locallyDecryptingTrackStream;
 
+  Stream<MpvTrackAudioInfo?> get mpvPlaybackAudioInfoStream =>
+      _handler.mpvPlaybackAudioInfoStream;
+
   Future<void> syncConfig(AppConfigState config) {
     return _handler.syncConfig(
       apiBaseUrl: config.apiBaseUrl,

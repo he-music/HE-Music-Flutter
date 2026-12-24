@@ -7,6 +7,89 @@ import 'package:just_audio_platform_interface/just_audio_platform_interface.dart
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
 void main() {
+  test('observes MPV audio info for the current load only', () async {
+    final native = _FakeMpvPlayer();
+    final platform = MpvAudioPlatform.withPlayer(() => native);
+    addTearDown(() => platform.disposeAllPlayers(DisposeAllPlayersRequest()));
+    final player = await platform.init(InitRequest(id: 'main'));
+    Future<LoadResponse> load(String id) => player.load(
+      LoadRequest(
+        audioSourceMessage: ProgressiveAudioSourceMessage(
+          id: id,
+          uri: 'file:///$id.flac',
+        ),
+      ),
+    );
+
+    await load('first');
+    final updates = StreamIterator(platform.watchAudioInfo('main'));
+    addTearDown(updates.cancel);
+    expect(await updates.moveNext(), isTrue);
+    expect(updates.current, isNull);
+
+    final firstMetadata = updates.moveNext();
+    native.reportAudio(
+      const mpv.FileState(
+        audioParams: mpv.AudioParams(codec: 'flac', sampleRate: 48000),
+        audioBitrate: 946200,
+      ),
+    );
+    expect(await firstMetadata, isTrue);
+    expect(updates.current, (
+      codec: 'flac',
+      sampleRateHz: 48000,
+      bitrateKbps: 946,
+      approximateBitrate: true,
+    ));
+
+    final average = updates.moveNext();
+    native.reportAudio(
+      const mpv.FileState(
+        audioParams: mpv.AudioParams(codec: 'flac', sampleRate: 48000),
+        audioBitrate: 971000,
+      ),
+    );
+    native.reportAudio(
+      const mpv.FileState(
+        currentAudioTrack: mpv.MpvTrack(
+          id: 1,
+          type: 'audio',
+          codec: 'flac',
+          sampleRate: 44100,
+          demuxBitrate: 932000,
+        ),
+        audioParams: mpv.AudioParams(codec: 'flac', sampleRate: 48000),
+        audioBitrate: 971000,
+      ),
+    );
+    expect(await average, isTrue);
+    expect(updates.current, (
+      codec: 'flac',
+      sampleRateHz: 44100,
+      bitrateKbps: 932,
+      approximateBitrate: false,
+    ));
+
+    final oldSource = updates.moveNext();
+    await load('second');
+    final next = StreamIterator(platform.watchAudioInfo('main'));
+    addTearDown(next.cancel);
+    expect(await next.moveNext(), isTrue);
+    expect(next.current, isNull);
+    final nextMetadata = next.moveNext();
+    native.reportAudio(
+      const mpv.FileState(
+        audioParams: mpv.AudioParams(codec: 'opus', sampleRate: 48000),
+        audioBitrate: 120000,
+      ),
+    );
+    expect(await oldSource, isTrue);
+    expect(updates.current, isNull);
+    expect(await nextMetadata, isTrue);
+    expect(next.current?.codec, 'opus');
+    expect(next.current?.bitrateKbps, 120);
+  });
+
   test(
     'outgoing bass cut respects saved EQ and leaves incoming player alone',
     () async {
@@ -190,6 +273,11 @@ class _FakeMpvPlayer extends Fake implements mpv.Player {
   @override
   mpv.PlayerState state = const mpv.PlayerState();
 
+  void reportAudio(mpv.FileState file) {
+    state = mpv.PlayerState(playback: state.playback, file: file);
+    stream.audioEvents.add(file.audioBitrate);
+  }
+
   int playCalls = 0;
   bool rejectEffects = false;
   final effects = <List<mpv.AudioEffect>>[];
@@ -224,12 +312,20 @@ class _FakeMpvPlayer extends Fake implements mpv.Player {
   Future<void> dispose() async {
     await stream.bufferingEvents.close();
     await stream.completionEvents.close();
+    await stream.audioEvents.close();
   }
 }
 
 class _FakeMpvStream extends Fake implements mpv.PlayerStream {
   final bufferingEvents = StreamController<bool>.broadcast(sync: true);
   final completionEvents = StreamController<bool>.broadcast(sync: true);
+  final audioEvents = StreamController<double?>.broadcast(sync: true);
+  @override
+  Stream<double?> get audioBitrate => audioEvents.stream;
+  @override
+  Stream<mpv.AudioParams> get audioParams => const Stream.empty();
+  @override
+  Stream<mpv.MpvTrack?> get currentAudioTrack => const Stream.empty();
 
   @override
   Stream<bool> get buffering => bufferingEvents.stream;
