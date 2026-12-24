@@ -16,11 +16,12 @@ abstract final class SettingsGroupIds {
   static const playbackAudio = 'playback-audio';
   static const playbackCache = 'playback-cache';
   static const playbackAdvanced = 'playback-advanced';
-  static const lyricCache = 'lyric-cache';
   static const lyricsStyle = 'lyrics-style';
   static const lyricsBehavior = 'lyrics-behavior';
+  static const lyricsManagement = 'lyrics-management';
   static const lyricsDesktop = 'lyrics-desktop';
   static const generalPreferences = 'general-preferences';
+  static const generalDownload = 'general-download';
   static const generalAbout = 'general-about';
   static const accountProfile = 'account-profile';
   static const accountSecurity = 'account-security';
@@ -125,11 +126,6 @@ const List<SettingsGroupNode> settingsGroups = <SettingsGroupNode>[
     titleKey: 'settings.group.playback.cache',
   ),
   SettingsGroupNode(
-    id: SettingsGroupIds.lyricCache,
-    sectionId: SettingsSectionIds.playback,
-    titleKey: 'settings.group.playback.lyric_cache',
-  ),
-  SettingsGroupNode(
     id: SettingsGroupIds.playbackAdvanced,
     sectionId: SettingsSectionIds.playback,
     titleKey: 'settings.group.playback.advanced',
@@ -145,6 +141,11 @@ const List<SettingsGroupNode> settingsGroups = <SettingsGroupNode>[
     titleKey: 'settings.group.lyrics.behavior',
   ),
   SettingsGroupNode(
+    id: SettingsGroupIds.lyricsManagement,
+    sectionId: SettingsSectionIds.lyrics,
+    titleKey: 'settings.group.lyrics.management',
+  ),
+  SettingsGroupNode(
     id: SettingsGroupIds.lyricsDesktop,
     sectionId: SettingsSectionIds.lyrics,
     titleKey: 'settings.group.lyrics.desktop',
@@ -153,6 +154,11 @@ const List<SettingsGroupNode> settingsGroups = <SettingsGroupNode>[
     id: SettingsGroupIds.generalPreferences,
     sectionId: SettingsSectionIds.general,
     titleKey: 'settings.group.general.preferences',
+  ),
+  SettingsGroupNode(
+    id: SettingsGroupIds.generalDownload,
+    sectionId: SettingsSectionIds.general,
+    titleKey: 'settings.group.general.download',
   ),
   SettingsGroupNode(
     id: SettingsGroupIds.generalAbout,
@@ -321,7 +327,7 @@ const List<SettingsItemNode> settingsItems = <SettingsItemNode>[
     id: SettingsItemIds.songMap,
     sectionId: SettingsSectionIds.playback,
     groupId: SettingsGroupIds.playbackAdvanced,
-    titleKey: 'settings.song_map',
+    titleKey: 'settings.song_map.show',
     kind: SettingsItemKind.toggle,
     icon: Icons.terrain_rounded,
     keywords: <String>['歌曲地图', '音乐地图', '进度条', 'song map', 'seek'],
@@ -363,33 +369,6 @@ const List<SettingsItemNode> settingsItems = <SettingsItemNode>[
     keywords: ['缓存', '清除', 'cache'],
   ),
   SettingsItemNode(
-    id: SettingsItemIds.automaticLyricCache,
-    sectionId: SettingsSectionIds.playback,
-    groupId: SettingsGroupIds.lyricCache,
-    titleKey: 'settings.lyric_cache.automatic',
-    kind: SettingsItemKind.select,
-    icon: Icons.cached,
-    keywords: ['歌词', '缓存', 'lyric'],
-  ),
-  SettingsItemNode(
-    id: SettingsItemIds.manualLyrics,
-    sectionId: SettingsSectionIds.playback,
-    groupId: SettingsGroupIds.lyricCache,
-    titleKey: 'settings.lyric_cache.manual',
-    kind: SettingsItemKind.select,
-    icon: Icons.lyrics_outlined,
-    keywords: ['歌词', '手动', 'lyric'],
-  ),
-  SettingsItemNode(
-    id: SettingsItemIds.resetLyricOffsets,
-    sectionId: SettingsSectionIds.playback,
-    groupId: SettingsGroupIds.lyricCache,
-    titleKey: 'settings.lyric_offset.title',
-    kind: SettingsItemKind.select,
-    icon: Icons.restore_rounded,
-    keywords: ['歌词', '偏移', '时间', '重置', 'lyric', 'offset', 'reset'],
-  ),
-  SettingsItemNode(
     id: SettingsItemIds.lyricHighlightColor,
     sectionId: SettingsSectionIds.lyrics,
     groupId: SettingsGroupIds.lyricsStyle,
@@ -415,6 +394,33 @@ const List<SettingsItemNode> settingsItems = <SettingsItemNode>[
     kind: SettingsItemKind.toggle,
     icon: Icons.text_fields_rounded,
     keywords: <String>['歌词', '逐字', '逐词'],
+  ),
+  SettingsItemNode(
+    id: SettingsItemIds.resetLyricOffsets,
+    sectionId: SettingsSectionIds.lyrics,
+    groupId: SettingsGroupIds.lyricsBehavior,
+    titleKey: 'settings.lyric_offset.title',
+    kind: SettingsItemKind.select,
+    icon: Icons.restore_rounded,
+    keywords: ['歌词', '偏移', '时间', '重置', 'lyric', 'offset', 'reset'],
+  ),
+  SettingsItemNode(
+    id: SettingsItemIds.automaticLyricCache,
+    sectionId: SettingsSectionIds.lyrics,
+    groupId: SettingsGroupIds.lyricsManagement,
+    titleKey: 'settings.lyric_cache.automatic',
+    kind: SettingsItemKind.select,
+    icon: Icons.cached,
+    keywords: ['歌词', '缓存', 'lyric'],
+  ),
+  SettingsItemNode(
+    id: SettingsItemIds.manualLyrics,
+    sectionId: SettingsSectionIds.lyrics,
+    groupId: SettingsGroupIds.lyricsManagement,
+    titleKey: 'settings.lyric_cache.manual',
+    kind: SettingsItemKind.select,
+    icon: Icons.lyrics_outlined,
+    keywords: ['歌词', '手动', 'lyric'],
   ),
   SettingsItemNode(
     id: SettingsItemIds.desktopLyric,
@@ -455,7 +461,7 @@ const List<SettingsItemNode> settingsItems = <SettingsItemNode>[
   SettingsItemNode(
     id: SettingsItemIds.writeDownloadReplayGainTags,
     sectionId: SettingsSectionIds.general,
-    groupId: SettingsGroupIds.generalPreferences,
+    groupId: SettingsGroupIds.generalDownload,
     titleKey: 'settings.download.replay_gain_tags',
     kind: SettingsItemKind.toggle,
     icon: Icons.download_rounded,

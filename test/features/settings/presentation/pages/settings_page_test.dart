@@ -38,6 +38,7 @@ import 'package:he_music_flutter/features/settings/presentation/pages/settings_p
 import 'package:he_music_flutter/features/settings/presentation/pages/skin_selection_page.dart';
 import 'package:he_music_flutter/features/settings/presentation/pages/settings_item_presentation_registry.dart';
 import 'package:he_music_flutter/features/settings/presentation/widgets/settings_tiles.dart';
+import 'package:he_music_flutter/shared/widgets/app_list_tile.dart';
 import 'package:toastification/toastification.dart';
 
 void main() {
@@ -528,7 +529,7 @@ void main() {
     expect(searchIcon.color, skin.light.colorScheme.primary);
   });
 
-  testWidgets('mobile settings opens lyric section with three items', (
+  testWidgets('mobile settings opens the lyric display controls', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1170, 2532);
@@ -544,6 +545,88 @@ void main() {
     expect(find.text('歌词大小'), findsOneWidget);
     expect(find.text('逐字歌词'), findsOneWidget);
   });
+
+  for (final localeCode in ['en', 'zh']) {
+    testWidgets('settings search opens the regrouped settings ($localeCode)', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 760);
+      addTearDown(tester.view.reset);
+      final container = _createContainer(
+        authToken: null,
+        localeCode: localeCode,
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(_buildSettingsApp(container: container));
+      await tester.pumpAndSettle();
+
+      final isEnglish = localeCode == 'en';
+      final lyrics = isEnglish ? 'Lyrics' : '歌词';
+      final management = isEnglish ? 'Lyrics Management' : '歌词管理';
+      for (final (section, group, title, itemId) in [
+        (
+          lyrics,
+          management,
+          isEnglish ? 'Automatic lyric cache' : '自动歌词缓存',
+          SettingsItemIds.automaticLyricCache,
+        ),
+        (
+          lyrics,
+          management,
+          isEnglish ? 'Saved lyric choices' : '已手动选择的歌词',
+          SettingsItemIds.manualLyrics,
+        ),
+        (
+          lyrics,
+          isEnglish ? 'Behavior' : '行为',
+          isEnglish ? 'Reset all lyric offsets' : '重置所有歌词偏移',
+          SettingsItemIds.resetLyricOffsets,
+        ),
+        (
+          isEnglish ? 'General' : '通用',
+          isEnglish ? 'Download' : '下载',
+          isEnglish
+              ? 'Write ReplayGain Tags on Download'
+              : '下载时写入 ReplayGain 标签',
+          SettingsItemIds.writeDownloadReplayGainTags,
+        ),
+      ]) {
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('settings-search-field')),
+          title,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('$section / $title'));
+        await tester.pumpAndSettle();
+
+        final page = tester.widget<SettingsPage>(find.byType(SettingsPage));
+        expect(page.highlightedItemId, itemId);
+        final item = find.byKey(ValueKey<String>('settings-item-$itemId'));
+        final itemGroup = find.ancestor(
+          of: item,
+          matching: find.byType(AppListSection),
+        );
+        expect(item.hitTestable(), findsOneWidget);
+        expect(
+          find.descendant(of: itemGroup, matching: find.text(group)),
+          findsOneWidget,
+        );
+        if (itemId == SettingsItemIds.writeDownloadReplayGainTags) {
+          final tile = tester.widget<SettingsSwitchTile>(
+            find.descendant(
+              of: item,
+              matching: find.byType(SettingsSwitchTile),
+            ),
+          );
+          expect(tile.highlighted, isTrue);
+        }
+
+        await tester.tap(find.byType(AppBackButton));
+        await tester.pumpAndSettle();
+      }
+    });
+  }
 
   testWidgets(
     'song playback options explain their behavior only in the sheet',

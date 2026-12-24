@@ -111,7 +111,7 @@ void main() {
               ),
               findsNothing,
             );
-            expect(find.text('Available cache: 0 MB'), findsOneWidget);
+            expect(find.text('Cached audio: 0 MB'), findsOneWidget);
             if (deletion.blockedPath != null) {
               expect(await File(deletion.blockedPath!).exists(), isTrue);
             }

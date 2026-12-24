@@ -15,6 +15,7 @@ import 'package:he_music_flutter/features/settings/domain/settings_catalog.dart'
 import 'package:he_music_flutter/features/settings/domain/settings_models.dart';
 import 'package:he_music_flutter/features/settings/presentation/pages/settings_page.dart';
 import 'package:he_music_flutter/features/settings/presentation/widgets/audio_cache_settings_tile.dart';
+import 'package:he_music_flutter/shared/widgets/app_list_tile.dart';
 import 'package:toastification/toastification.dart';
 
 import '../../../../core/audio/cache/phase4_cache_test_support.dart';
@@ -127,7 +128,7 @@ void main() {
     addTearDown(fixture.dispose);
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
-    final cacheSpace = find.text('缓存空间');
+    final cacheSpace = find.text('音频缓存目标容量');
     await tester.scrollUntilVisible(cacheSpace, 120);
     await tester.pumpAndSettle();
     for (final target in AudioCachePolicy.limits) {
@@ -159,7 +160,7 @@ void main() {
       fixture.store.deferred = true;
       await tester.pumpWidget(fixture.app());
       await tester.pumpAndSettle();
-      expect(find.text('可用缓存：1.5 MB'), findsOneWidget);
+      expect(find.text('已缓存音频：1.5 MB'), findsOneWidget);
       await tester.ensureVisible(find.text('清除音频缓存'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('清除音频缓存'));
@@ -168,7 +169,7 @@ void main() {
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
       expect(fixture.store.clearCalls, 0);
-      expect(find.text('可用缓存：1.5 MB'), findsOneWidget);
+      expect(find.text('已缓存音频：1.5 MB'), findsOneWidget);
       await tester.ensureVisible(find.text('清除音频缓存'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('清除音频缓存'));
@@ -176,7 +177,7 @@ void main() {
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
       expect(fixture.store.clearCalls, 1);
-      expect(find.text('可用缓存：0 MB'), findsOneWidget);
+      expect(find.text('已缓存音频：0 MB'), findsOneWidget);
       expect(find.text('音频缓存已清除，当前播放占用的数据将在播放释放后移除。'), findsOneWidget);
       toastification.dismissAll(delayForAnimation: false);
       await tester.pumpAndSettle();
@@ -233,7 +234,9 @@ void main() {
     expect(find.text('播放 / 清除音频缓存'), findsNothing);
   });
 
-  testWidgets('cache settings support narrow English layout', (tester) async {
+  testWidgets('Playback keeps the Audio Cache group in a narrow layout', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -248,8 +251,16 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    expect(find.text('Cache During Playback'), findsOneWidget);
+    final audioCacheGroup = find.ancestor(
+      of: find.text('Cache During Playback'),
+      matching: find.byType(AppListSection),
+    );
+    expect(
+      find.descendant(of: audioCacheGroup, matching: find.text('Audio Cache')),
+      findsOneWidget,
+    );
     expect(find.text('Cache on Cellular'), findsOneWidget);
+    expect(find.text('Lyrics Management'), findsNothing);
     expect(
       find.textContaining('Existing cache remains available'),
       findsOneWidget,
@@ -295,7 +306,7 @@ void main() {
         const AudioCacheSnapshot(publishedBytes: 2 * AudioCachePolicy.mebibyte),
       );
       await tester.pumpAndSettle();
-      expect(find.text('可用缓存：2 MB'), findsOneWidget);
+      expect(find.text('已缓存音频：2 MB'), findsOneWidget);
       expect(counts, baseline);
       fixture.container
           .read(appConfigProvider.notifier)

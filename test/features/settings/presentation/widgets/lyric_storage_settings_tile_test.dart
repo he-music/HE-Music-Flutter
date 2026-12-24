@@ -114,13 +114,17 @@ void main() {
         var stats = await runStore(tester, store.statistics);
         expect(stats.automaticBytes, 0);
         expect(stats.manualCount, 1);
-        await tester.tap(find.text('手动选择歌词'));
+        await tester.tap(find.text('已手动选择的歌词'));
         await tester.pumpAndSettle();
-        expect(find.text('删除全部手动选择歌词？'), findsOneWidget);
+        expect(find.text('删除全部已手动选择的歌词？'), findsOneWidget);
+        expect(
+          find.text('已手动选择歌词的歌曲将恢复默认歌词，这些手动歌词的时间调整也会删除。此操作无法撤销。'),
+          findsOneWidget,
+        );
         await tester.tap(find.text('取消'));
         await tester.pumpAndSettle();
         expect(await runStore(tester, () => store.hasManual(target)), isTrue);
-        await tester.tap(find.text('手动选择歌词'));
+        await tester.tap(find.text('已手动选择的歌词'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('全部删除'));
         await waitForTextContaining(tester, '0 首');
