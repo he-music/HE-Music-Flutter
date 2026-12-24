@@ -1,8 +1,7 @@
 FLUTTER := flutter
 DART := dart
-MPV_PLATFORM ?= macos
-DEVICE ?= $(MPV_PLATFORM)
 PREPARE_MPV := python3 scripts/prepare_mpv.py
+RUN_APP := python3 scripts/run_app.py --flutter "$(FLUTTER)" --device "$(DEVICE)"
 DART_DEFINE_ARGS := $(if $(wildcard .env),--dart-define-from-file=.env)
 ifneq ($(strip $(API_BASE_URL)),)
 DART_DEFINE_ARGS += "--dart-define=API_BASE_URL=$(API_BASE_URL)"
@@ -13,12 +12,14 @@ endif
 .PHONY: player-interface-previews
 .PHONY: skin-sheet-previews
 .PHONY: build-macos
+.PHONY: run-android run-ios run-macos
 
 help:
 	@printf "\n常用命令:\n"
 	@printf "  make get            安装或同步依赖\n"
 	@printf "  make upgrade        升级依赖\n"
-	@printf "  make run            启动 macOS 应用（移动端命令见 README）\n"
+	@printf "  make run            选择设备并启动应用\n"
+	@printf "  make run-android / run-ios / run-macos  仅在指定平台启动（可用 DEVICE=设备ID）\n"
 	@printf "  make analyze        执行静态检查\n"
 	@printf "  make test           运行测试\n"
 	@printf "  make format         格式化 Dart 代码\n"
@@ -45,8 +46,10 @@ upgrade:
 	$(FLUTTER) pub upgrade
 
 run:
-	$(PREPARE_MPV) $(MPV_PLATFORM)
-	$(FLUTTER) run -d "$(DEVICE)" $(DART_DEFINE_ARGS)
+	@$(RUN_APP) --platform "$(MPV_PLATFORM)" -- $(DART_DEFINE_ARGS)
+
+run-android run-ios run-macos: run-%:
+	@$(RUN_APP) --platform "$*" -- $(DART_DEFINE_ARGS)
 
 analyze:
 	$(FLUTTER) analyze --no-fatal-infos

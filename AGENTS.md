@@ -7,7 +7,7 @@
 优先使用 `Makefile` 中定义的入口命令：
 
 - `make get`：安装或刷新 Dart、Flutter 依赖。
-- `make run`：在当前选定设备上启动应用。
+- `make run`：选择设备并启动应用；`make run-android`、`make run-ios`、`make run-macos` 可按平台筛选，也可用 `DEVICE=设备ID` 直接指定设备。
 - `make analyze`：按仓库静态检查规则执行分析。
 - `make test`：运行完整 Flutter 测试集。
 - `make format`：使用 `dart format` 格式化 `lib/` 和 `test/`。

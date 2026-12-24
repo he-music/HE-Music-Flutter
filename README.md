@@ -123,12 +123,14 @@ make get
 
 ### 启动应用
 
-根据目标平台运行命令：
+`make run` 会列出可用的 Android、iOS 和 macOS 设备供选择，只有一台时直接启动。也可以只查找指定平台的设备，或用 `DEVICE` 跳过选择（设备 ID 可通过 `flutter devices` 查看）。选定设备后会先准备对应平台的 MPV 库。
 
 ```bash
-make run  # macOS
-make run MPV_PLATFORM=android DEVICE=emulator-5554
-make run MPV_PLATFORM=ios DEVICE=<设备ID>
+make run
+make run-android
+make run-ios
+make run-macos
+make run-android DEVICE=emulator-5554
 ```
 
 ### 音频 libmpv 构建
@@ -155,7 +157,10 @@ bash scripts/build_ios.sh iphone  # 生成无签名 IPA
 ```bash
 make get            安装或同步依赖
 make upgrade        升级依赖
-make run            启动桌面应用
+make run            选择设备并启动应用
+make run-android    在 Android 设备上启动
+make run-ios        在 iOS 设备上启动
+make run-macos      启动 macOS 应用
 make analyze        执行静态检查
 make test           运行测试
 make format         格式化 Dart 代码
@@ -205,7 +210,7 @@ Flutter 3.41.9 下，如果只清理 `build/` 而保留 `.dart_tool/flutter_buil
 
 ```bash
 make clean && make get
-make run MPV_PLATFORM=android DEVICE=<设备ID>
+make run-android
 ```
 
 这是本地构建产物的问题，不需要清除手机上的应用数据或卸载应用。
@@ -228,7 +233,7 @@ make run MPV_PLATFORM=android DEVICE=<设备ID>
 cp .env.example .env
 ```
 
-在 `.env` 中填写真实地址后，macOS 运行 `make run`，移动端按上面的示例指定平台和设备。Flutter 在构建阶段通过 `--dart-define-from-file=.env` 读取 `.env`，运行时不会再次读取该文件。
+在 `.env` 中填写真实地址后，运行 `make run` 选择设备，或使用上面的指定平台命令。Flutter 在构建阶段通过 `--dart-define-from-file=.env` 读取 `.env`，运行时不会再次读取该文件。
 
 Release 构建由 CI 使用 GitHub Secret `API_BASE_URL` 并通过 `--dart-define` 注入；不要把真实接口地址放到 GitHub Variables，也不要修改仓库中 `assets/app_config.json` 的占位值。
 
