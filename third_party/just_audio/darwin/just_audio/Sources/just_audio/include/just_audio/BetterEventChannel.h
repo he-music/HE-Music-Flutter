@@ -8,6 +8,7 @@
 @interface BetterEventChannel : NSObject<FlutterStreamHandler>
 
 - (instancetype)initWithName:(NSString*)name messenger:(NSObject<FlutterBinaryMessenger> *)messenger;
+- (instancetype)initWithName:(NSString*)name messenger:(NSObject<FlutterBinaryMessenger> *)messenger onListen:(void (^)(void))onListen;
 - (void)sendEvent:(id)event;
 - (void)dispose;
 

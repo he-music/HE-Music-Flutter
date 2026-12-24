@@ -12,11 +12,11 @@ import 'package:just_audio/just_audio.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Media3 reports formats only for the watched source and deck', (
+  testWidgets('native formats belong to the watched source and deck', (
     _,
   ) async {
-    const wave = String.fromEnvironment('ANDROID_AUDIO_INFO_WAV');
-    const m4a = String.fromEnvironment('ANDROID_AUDIO_INFO_M4A');
+    const wave = String.fromEnvironment('NATIVE_AUDIO_INFO_WAV');
+    const m4a = String.fromEnvironment('NATIVE_AUDIO_INFO_M4A');
     expect(wave, isNotEmpty, reason: 'pass the vendored silence.wav as base64');
     expect(m4a, isNotEmpty, reason: 'pass the vendored silence.m4a as base64');
 
@@ -30,46 +30,60 @@ void main() {
 
     await firstDeck.setAudioSource(pcm);
     await secondDeck.setAudioSource(preloadedAac);
-    final current = StreamIterator(firstDeck.watchAndroidAudioTrackFormat(pcm));
+    final current = StreamIterator(firstDeck.watchNativeAudioTrackFormat(pcm));
     addTearDown(current.cancel);
     const timeout = Duration(seconds: 5);
-    expect(await current.moveNext().timeout(timeout), isTrue);
+    do {
+      expect(await current.moveNext().timeout(timeout), isTrue);
+    } while (current.current == null);
     expect(current.current?.sampleMimeType, 'audio/raw');
     expect(current.current?.sampleRate, 8000);
-    expect(current.current?.averageBitrate, 128000);
+    if (Platform.isAndroid) {
+      expect(current.current?.bitrate, 128000);
+      expect(current.current?.approximateBitrate, isFalse);
+    } else {
+      // AVPlayer may not provide a data rate for HTTP audio tracks.
+      expect(
+        current.current?.approximateBitrate,
+        current.current?.bitrate != null,
+      );
+    }
 
     final preloaded = await secondDeck
-        .watchAndroidAudioTrackFormat(preloadedAac)
-        .first
+        .watchNativeAudioTrackFormat(preloadedAac)
+        .firstWhere((format) => format != null)
         .timeout(timeout);
     expect(preloaded?.sampleMimeType, 'audio/mp4a-latm');
     expect(preloaded?.sampleRate, 8000);
+    if (!Platform.isAndroid) {
+      expect(preloaded?.approximateBitrate, preloaded?.bitrate != null);
+    }
 
     await firstDeck.setAudioSource(replacementAac);
     expect(await current.moveNext().timeout(timeout), isTrue);
     expect(current.current, isNull);
     await current.cancel();
+    final replacement = await firstDeck
+        .watchNativeAudioTrackFormat(replacementAac)
+        .firstWhere((format) => format != null)
+        .timeout(timeout);
+    expect(replacement?.sampleMimeType, 'audio/mp4a-latm');
     final wrongSource = await firstDeck
-        .watchAndroidAudioTrackFormat(preloadedAac)
+        .watchNativeAudioTrackFormat(preloadedAac)
         .first
         .timeout(timeout);
     expect(wrongSource, isNull);
-    final replacement = await firstDeck
-        .watchAndroidAudioTrackFormat(replacementAac)
-        .first
-        .timeout(timeout);
-    expect(replacement?.sampleMimeType, 'audio/mp4a-latm');
 
     final previousPlayerId = firstDeck.platformPlayerId;
     await firstDeck.stop();
     await firstDeck.load();
     expect(firstDeck.platformPlayerId, isNot(previousPlayerId));
     final reloaded = await firstDeck
-        .watchAndroidAudioTrackFormat(replacementAac)
-        .first
+        .watchNativeAudioTrackFormat(replacementAac)
+        .firstWhere((format) => format != null)
         .timeout(timeout);
     expect(reloaded, replacement);
-  }, skip: !Platform.isAndroid);
+  }, skip: !(Platform.isAndroid || Platform.isIOS || Platform.isMacOS));
 }
 
 // Use the player's loopback HTTP proxy with the existing silent fixtures.

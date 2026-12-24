@@ -946,7 +946,7 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         final Map<String, Object> event = new HashMap<>();
         event.put("sourceId", item.mediaId);
         event.put("sampleMimeType", format.sampleMimeType);
-        if (format.averageBitrate > 0) event.put("averageBitrate", format.averageBitrate);
+        if (format.averageBitrate > 0) event.put("bitrate", format.averageBitrate);
         if (format.sampleRate > 0) event.put("sampleRate", format.sampleRate);
         publishAudioFormat(event);
     }

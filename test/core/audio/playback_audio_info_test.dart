@@ -4,10 +4,11 @@ import 'package:he_music_flutter/core/audio/playback_audio_info.dart';
 void main() {
   test('normalizes source codec, sample rate and declared bitrate', () {
     expect(
-      playbackAudioInfoFromAndroid((
+      playbackAudioInfoFromNative((
         sampleMimeType: 'audio/mp4a-latm',
         sampleRate: 44100,
-        averageBitrate: 255800,
+        bitrate: 255800,
+        approximateBitrate: false,
       )),
       (
         codec: 'AAC',
@@ -18,12 +19,24 @@ void main() {
     );
   });
 
+  test('retains the estimated bitrate marker when a bitrate is shown', () {
+    final info = playbackAudioInfoFromNative((
+      sampleMimeType: 'audio/raw',
+      sampleRate: 8000,
+      bitrate: 128000,
+      approximateBitrate: true,
+    ));
+    expect(info?.bitrateKbps, 128);
+    expect(info?.approximateBitrate, isTrue);
+  });
+
   test('leaves missing bitrate and unknown codecs absent', () {
     expect(
-      playbackAudioInfoFromAndroid((
+      playbackAudioInfoFromNative((
         sampleMimeType: 'audio/unknown',
         sampleRate: 48000,
-        averageBitrate: null,
+        bitrate: null,
+        approximateBitrate: true,
       )),
       (
         codec: null,
@@ -33,10 +46,11 @@ void main() {
       ),
     );
     expect(
-      playbackAudioInfoFromAndroid((
+      playbackAudioInfoFromNative((
         sampleMimeType: 'audio/unknown',
         sampleRate: null,
-        averageBitrate: null,
+        bitrate: null,
+        approximateBitrate: false,
       )),
       isNull,
     );

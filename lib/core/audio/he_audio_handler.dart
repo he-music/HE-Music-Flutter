@@ -1002,7 +1002,11 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
                 player.processingState == ProcessingState.idle ||
                 player.processingState == ProcessingState.loading ||
                 !identical(player.audioSource, source.audioSource) ||
-                (mpv == null && (kIsWeb || !Platform.isAndroid))) {
+                (mpv == null &&
+                    (kIsWeb ||
+                        !(Platform.isAndroid ||
+                            Platform.isIOS ||
+                            Platform.isMacOS)))) {
               return null;
             }
             return (
@@ -1022,8 +1026,8 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             final audioInfo =
                 mpv?.watchAudioInfo(playerId) ??
                 player
-                    .watchAndroidAudioTrackFormat(source.audioSource)
-                    .map(playbackAudioInfoFromAndroid);
+                    .watchNativeAudioTrackFormat(source.audioSource)
+                    .map(playbackAudioInfoFromNative);
             return audioInfo
                 .map<PlaybackTrackAudioInfo?>((audio) {
                   if (audio == null ||

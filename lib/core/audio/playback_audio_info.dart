@@ -7,7 +7,7 @@ typedef PlaybackAudioInfo = ({
   bool approximateBitrate,
 });
 
-PlaybackAudioInfo? playbackAudioInfoFromAndroid(AndroidAudioTrackFormat? info) {
+PlaybackAudioInfo? playbackAudioInfoFromNative(NativeAudioTrackFormat? info) {
   if (info == null) return null;
   final codec = switch (info.sampleMimeType) {
     'audio/mp4a-latm' => 'AAC',
@@ -23,7 +23,7 @@ PlaybackAudioInfo? playbackAudioInfoFromAndroid(AndroidAudioTrackFormat? info) {
     _ => null,
   };
   final sampleRate = info.sampleRate;
-  final bitrate = info.averageBitrate;
+  final bitrate = info.bitrate;
   final bitrateKbps = bitrate != null && bitrate >= 500
       ? (bitrate / 1000).round()
       : null;
@@ -32,6 +32,6 @@ PlaybackAudioInfo? playbackAudioInfoFromAndroid(AndroidAudioTrackFormat? info) {
     codec: codec,
     sampleRateHz: sampleRate,
     bitrateKbps: bitrateKbps,
-    approximateBitrate: false,
+    approximateBitrate: bitrateKbps != null && info.approximateBitrate,
   );
 }

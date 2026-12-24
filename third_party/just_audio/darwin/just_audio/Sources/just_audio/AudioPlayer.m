@@ -8,6 +8,8 @@
 #import "./include/just_audio/LoopingAudioSource.h"
 #import "./include/just_audio/ClippingAudioSource.h"
 #import <AVFoundation/AVFoundation.h>
+#import <AudioToolbox/AudioToolbox.h>
+#include <math.h>
 #import <stdlib.h>
 #include <TargetConditionals.h>
 #include "AndroidFFT.h"
@@ -37,6 +39,11 @@ typedef struct JATapStorage {
     FlutterMethodChannel *_methodChannel;
     BetterEventChannel *_eventChannel;
     BetterEventChannel *_dataEventChannel;
+    BetterEventChannel *_audioFormatEventChannel;
+    NSDictionary *_audioFormatEvent;
+    __weak IndexedPlayerItem *_audioFormatItem;
+    AVAssetTrack *_audioFormatTrack;
+    NSUInteger _audioFormatGeneration;
     BetterEventChannel *_waveformEventChannel;
     BetterEventChannel *_fftEventChannel;
     NSString *_playerId;
@@ -96,6 +103,11 @@ typedef struct JATapStorage {
     _dataEventChannel = [[BetterEventChannel alloc]
         initWithName:[NSMutableString stringWithFormat:@"com.ryanheise.just_audio.data.%@", _playerId]
            messenger:[registrar messenger]];
+    __weak AudioPlayer *weakPlayer = self;
+    _audioFormatEventChannel = [[BetterEventChannel alloc]
+        initWithName:[NSString stringWithFormat:@"com.ryanheise.just_audio.audioFormat.%@", _playerId]
+           messenger:[registrar messenger]
+            onListen:^{ [weakPlayer replayAudioFormat]; }];
     _waveformEventChannel = [[BetterEventChannel alloc]
         initWithName:[NSMutableString stringWithFormat:@"com.ryanheise.just_audio.waveform_events.%@", _playerId]
            messenger:[registrar messenger]];
@@ -656,8 +668,123 @@ static void finalizeTap(MTAudioProcessingTapRef tap) {
     return duration < 0 ? -1 : ((long long)1000 * duration);
 }
 
+static NSString *mimeTypeForAudioFormat(AudioFormatID format) {
+    switch (format) {
+        case kAudioFormatMPEG4AAC:
+        case kAudioFormatMPEG4AAC_HE:
+        case kAudioFormatMPEG4AAC_HE_V2:
+        case kAudioFormatMPEG4AAC_LD:
+        case kAudioFormatMPEG4AAC_ELD:
+        case kAudioFormatMPEG4AAC_ELD_SBR: return @"audio/mp4a-latm";
+        case kAudioFormatMPEGLayer3: return @"audio/mpeg";
+        case kAudioFormatMPEGLayer2: return @"audio/mpeg-L2";
+        case kAudioFormatFLAC: return @"audio/flac";
+        case kAudioFormatOpus: return @"audio/opus";
+        case kAudioFormatAppleLossless: return @"audio/alac";
+        case kAudioFormatLinearPCM: return @"audio/raw";
+        case kAudioFormatAC3: return @"audio/ac3";
+        case kAudioFormatEnhancedAC3: return @"audio/eac3";
+        default: return nil;
+    }
+}
+
+static AVAssetTrack *selectedAudioTrack(AVPlayerItem *item) {
+    if (item.status != AVPlayerItemStatusReadyToPlay) return nil;
+    AVAssetTrack *selected = nil;
+    for (AVPlayerItemTrack *itemTrack in item.tracks) {
+        if (!itemTrack.isEnabled) continue;
+        AVAssetTrack *track = itemTrack.assetTrack;
+        if (![track.mediaType isEqualToString:AVMediaTypeAudio]) continue;
+        if (selected) return nil; // No single audio track to report.
+        selected = track;
+    }
+    return selected;
+}
+
+- (void)replayAudioFormat {
+    [_audioFormatEventChannel sendEvent:_audioFormatEvent ?: NSNull.null];
+}
+
+- (void)publishAudioFormat:(NSDictionary *)event {
+    if (_audioFormatEvent == event || [_audioFormatEvent isEqual:event]) return;
+    _audioFormatEvent = event;
+    [self replayAudioFormat];
+}
+
+- (void)clearAudioFormat {
+    ++_audioFormatGeneration;
+    _audioFormatItem = nil;
+    _audioFormatTrack = nil;
+    [self publishAudioFormat:nil];
+}
+
+- (void)scheduleAudioFormatRefresh {
+    __weak AudioPlayer *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf refreshAudioFormat]; });
+}
+
+- (void)refreshAudioFormat {
+    IndexedPlayerItem *item = (IndexedPlayerItem *)_player.currentItem;
+    AVAssetTrack *track = selectedAudioTrack(item);
+    if (_audioFormatItem == item && _audioFormatTrack == track) return;
+    [self clearAudioFormat];
+    _audioFormatItem = item;
+    _audioFormatTrack = track;
+    NSString *sourceId = item.audioSource.sourceId;
+    if (!sourceId || !track) return;
+
+    const NSUInteger generation = _audioFormatGeneration;
+    __weak AudioPlayer *weakSelf = self;
+    [track loadValuesAsynchronouslyForKeys:@[@"formatDescriptions", @"estimatedDataRate"] completionHandler:^{
+        dispatch_async(dispatch_get_main_queue(), ^{
+            AudioPlayer *player = weakSelf;
+            if (!player || player->_audioFormatGeneration != generation ||
+                player->_player.currentItem != player->_audioFormatItem ||
+                selectedAudioTrack(player->_audioFormatItem) != track) return;
+            NSMutableDictionary *format = [NSMutableDictionary dictionary];
+            if ([track statusOfValueForKey:@"formatDescriptions" error:NULL] == AVKeyValueStatusLoaded) {
+                NSString *codec = nil;
+                NSNumber *sampleRate = nil;
+                BOOL first = YES;
+                for (id value in track.formatDescriptions) {
+                    CMAudioFormatDescriptionRef description = (__bridge CMAudioFormatDescriptionRef)value;
+                    const AudioStreamBasicDescription *asbd = CMAudioFormatDescriptionGetStreamBasicDescription(description);
+                    NSString *mime = mimeTypeForAudioFormat(CMFormatDescriptionGetMediaSubType(description));
+                    NSNumber *rate = asbd && asbd->mSampleRate > 0 && isfinite(asbd->mSampleRate)
+                        ? @(llround(asbd->mSampleRate)) : nil;
+                    if (first) {
+                        codec = mime;
+                        sampleRate = rate;
+                        first = NO;
+                    } else {
+                        if (![codec isEqualToString:mime]) codec = nil;
+                        if (![sampleRate isEqualToNumber:rate]) sampleRate = nil;
+                    }
+                }
+                if (codec) format[@"sampleMimeType"] = codec;
+                if (sampleRate) format[@"sampleRate"] = sampleRate;
+            }
+            if ([track statusOfValueForKey:@"estimatedDataRate" error:NULL] == AVKeyValueStatusLoaded) {
+                float rate = track.estimatedDataRate; // Audio track only, not access-log bandwidth.
+                if (rate > 0 && isfinite(rate)) {
+                    format[@"bitrate"] = @(llroundf(rate));
+                    format[@"approximateBitrate"] = @YES;
+                }
+            }
+            if (format.count == 0) return;
+            format[@"sourceId"] = sourceId;
+            [player publishAudioFormat:format];
+        });
+    }];
+}
+
+- (void)onMediaSelectionChanged:(NSNotification *)notification {
+    if (notification.object == _player.currentItem) [self scheduleAudioFormatRefresh];
+}
+
 - (void)removeItemObservers:(AVPlayerItem *)playerItem {
     [playerItem removeObserver:self forKeyPath:@"status"];
+    [playerItem removeObserver:self forKeyPath:@"tracks"];
     [playerItem removeObserver:self forKeyPath:@"playbackBufferEmpty"];
     [playerItem removeObserver:self forKeyPath:@"playbackBufferFull"];
     [playerItem removeObserver:self forKeyPath:@"loadedTimeRanges"];
@@ -665,11 +792,14 @@ static void finalizeTap(MTAudioProcessingTapRef tap) {
     [[NSNotificationCenter defaultCenter] removeObserver:self name:AVPlayerItemDidPlayToEndTimeNotification object:playerItem];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:AVPlayerItemFailedToPlayToEndTimeNotification object:playerItem];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:AVPlayerItemPlaybackStalledNotification object:playerItem];
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:AVPlayerItemMediaSelectionDidChangeNotification object:playerItem];
 }
 
 - (void)addItemObservers:(AVPlayerItem *)playerItem {
     // Get notified when the item is loaded or had an error loading
     [playerItem addObserver:self forKeyPath:@"status" options:NSKeyValueObservingOptionNew context:nil];
+    [playerItem addObserver:self forKeyPath:@"tracks" options:0 context:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(onMediaSelectionChanged:) name:AVPlayerItemMediaSelectionDidChangeNotification object:playerItem];
     // Get notified of the buffer state
     [playerItem addObserver:self forKeyPath:@"playbackBufferEmpty" options:NSKeyValueObservingOptionNew context:nil];
     [playerItem addObserver:self forKeyPath:@"playbackBufferFull" options:NSKeyValueObservingOptionNew context:nil];
@@ -865,6 +995,7 @@ static void finalizeTap(MTAudioProcessingTapRef tap) {
 }
 
 - (void)load:(NSDictionary *)source initialPosition:(CMTime)initialPosition initialIndex:(NSNumber *)initialIndex result:(FlutterResult)result {
+    [self clearAudioFormat];
     if (_playing) {
         [_player pause];
     }
@@ -1045,6 +1176,11 @@ static void finalizeTap(MTAudioProcessingTapRef tap) {
                         change:(NSDictionary<NSString *,id> *)change
                        context:(void *)context {
 
+    if ([keyPath isEqualToString:@"currentItem"] ||
+        (object == _player.currentItem &&
+         ([keyPath isEqualToString:@"tracks"] || [keyPath isEqualToString:@"status"]))) {
+        [self scheduleAudioFormatRefresh];
+    }
     if ([keyPath isEqualToString:@"status"]) {
         IndexedPlayerItem *playerItem = (IndexedPlayerItem *)object;
         AVPlayerItemStatus status = AVPlayerItemStatusUnknown;
@@ -1614,6 +1750,9 @@ static void finalizeTap(MTAudioProcessingTapRef tap) {
 }
 
 - (void)dispose:(BOOL)calledFromDealloc {
+    ++_audioFormatGeneration;
+    [_audioFormatEventChannel dispose];
+    _audioFormatEventChannel = nil;
     // Detach acknowledgement must not leave Dart awaiting an abandoned load.
     FlutterResult loadResult = _loadResult;
     _loadResult = nil;
