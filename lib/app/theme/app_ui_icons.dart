@@ -1,6 +1,75 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'skin/app_skin_models.dart';
+
+IconData cupertinoIconForSettingsItem(
+  IconData materialIcon,
+  AppSkinIconRole role,
+) {
+  return switch (role) {
+    AppSkinIconRole.settingsThemeMode => CupertinoIcons.circle_lefthalf_fill,
+    AppSkinIconRole.settingsThemeAccent => CupertinoIcons.paintbrush,
+    AppSkinIconRole.settingsSkinAnimation => CupertinoIcons.sparkles,
+    AppSkinIconRole.settingsMonochrome => CupertinoIcons.circle_righthalf_fill,
+    AppSkinIconRole.settingsLyricHighlight => CupertinoIcons.pencil,
+    AppSkinIconRole.settingsLyricFont => CupertinoIcons.textformat,
+    AppSkinIconRole.settingsWordByWord => CupertinoIcons.text_cursor,
+    AppSkinIconRole.settingsDesktopLyric => CupertinoIcons.desktopcomputer,
+    AppSkinIconRole.settingsDesktopLyricLock ||
+    AppSkinIconRole.settingsPassword => CupertinoIcons.lock,
+    AppSkinIconRole.settingsLanguage => CupertinoIcons.globe,
+    AppSkinIconRole.settingsAutoUpdate => CupertinoIcons.arrow_clockwise,
+    AppSkinIconRole.settingsAbout => CupertinoIcons.info_circle,
+    AppSkinIconRole.settingsAccountProfile => CupertinoIcons.person_crop_circle,
+    AppSkinIconRole.settingsLogin => CupertinoIcons.square_arrow_right,
+    AppSkinIconRole.settingsDevices => CupertinoIcons.device_phone_portrait,
+    AppSkinIconRole.settingsLogout => CupertinoIcons.square_arrow_left,
+    _ => _cupertinoIconForSettingsMaterialIcon(materialIcon),
+  };
+}
+
+IconData _cupertinoIconForSettingsMaterialIcon(IconData icon) {
+  return switch (icon) {
+    Icons.design_services_outlined ||
+    Icons.color_lens_outlined ||
+    Icons.palette_outlined => CupertinoIcons.paintbrush,
+    Icons.wallpaper_rounded => CupertinoIcons.photo,
+    Icons.animation_rounded => CupertinoIcons.sparkles,
+    Icons.layers_outlined => CupertinoIcons.square_stack_3d_up,
+    Icons.contrast_rounded => CupertinoIcons.circle_righthalf_fill,
+    Icons.queue_music_rounded => CupertinoIcons.music_note_list,
+    Icons.high_quality_rounded => CupertinoIcons.waveform,
+    Icons.equalizer_rounded => CupertinoIcons.equal,
+    Icons.multitrack_audio_rounded => CupertinoIcons.tuningfork,
+    Icons.network_cell_rounded => CupertinoIcons.antenna_radiowaves_left_right,
+    Icons.library_music_rounded => CupertinoIcons.music_note_2,
+    Icons.settings_input_component_rounded => CupertinoIcons.gear,
+    Icons.terrain_rounded => CupertinoIcons.map,
+    Icons.cached_rounded => CupertinoIcons.archivebox,
+    Icons.cached => CupertinoIcons.arrow_clockwise,
+    Icons.storage_rounded => CupertinoIcons.folder,
+    Icons.delete_outline_rounded => CupertinoIcons.trash,
+    Icons.brightness_1_outlined => CupertinoIcons.circle_fill,
+    Icons.format_size_rounded => CupertinoIcons.textformat,
+    Icons.text_fields_rounded => CupertinoIcons.text_cursor,
+    Icons.restore_rounded => CupertinoIcons.arrow_clockwise,
+    Icons.lyrics_outlined => CupertinoIcons.text_alignleft,
+    Icons.lock_outline => CupertinoIcons.lock,
+    Icons.language_rounded => CupertinoIcons.globe,
+    Icons.system_update_alt_rounded => CupertinoIcons.arrow_clockwise,
+    Icons.download_rounded => CupertinoIcons.arrow_down_to_line,
+    Icons.speed_rounded => CupertinoIcons.speedometer,
+    Icons.info_outline_rounded => CupertinoIcons.info_circle,
+    Icons.badge_outlined => CupertinoIcons.person_crop_circle,
+    Icons.login_rounded => CupertinoIcons.square_arrow_right,
+    Icons.password_rounded => CupertinoIcons.lock,
+    Icons.refresh_rounded => CupertinoIcons.arrow_clockwise,
+    Icons.devices_outlined => CupertinoIcons.device_phone_portrait,
+    Icons.logout_rounded => CupertinoIcons.square_arrow_left,
+    _ => CupertinoIcons.gear,
+  };
+}
 
 /// SDK icon equivalents for the classic skin; authored skin artwork wins.
 IconData cupertinoIconForRole(AppSkinIconRole role) => switch (role) {

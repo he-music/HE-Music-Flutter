@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../app/theme/app_ui_theme.dart';
 
+import '../../../../app/theme/app_ui_icons.dart';
+
 import '../../../../app/theme/skin/app_skin_icon.dart';
 import '../../../../app/theme/skin/app_skin_models.dart';
 import '../../../../shared/widgets/app_adaptive_controls.dart';
@@ -62,7 +64,7 @@ class SettingsSelectTile extends StatelessWidget {
     highlighted: highlighted,
     child: AppListTile(
       enabled: onTap != null,
-      leading: AppSkinIcon(role: iconRole),
+      leading: _SettingsItemIcon(icon: icon, iconRole: iconRole),
       title: Text(title),
       subtitle: AppUiTheme.usesCupertino(context) || subtitle == null
           ? null
@@ -113,7 +115,7 @@ class SettingsSwitchTile extends StatelessWidget {
     child: AppSwitchListTile(
       value: value,
       onChanged: enabled ? onChanged : null,
-      secondary: AppSkinIcon(role: iconRole),
+      secondary: _SettingsItemIcon(icon: icon, iconRole: iconRole),
       title: Text(title),
       subtitle: Text(subtitle),
     ),
@@ -142,7 +144,7 @@ class SettingsNavigationTile extends StatelessWidget {
   Widget build(BuildContext context) => _SettingsTileShell(
     highlighted: highlighted,
     child: AppListTile(
-      leading: AppSkinIcon(role: iconRole),
+      leading: _SettingsItemIcon(icon: icon, iconRole: iconRole),
       title: Text(title),
       subtitle: Text(subtitle),
       showChevron: true,
@@ -179,7 +181,11 @@ class SettingsActionTile extends StatelessWidget {
     return _SettingsTileShell(
       highlighted: highlighted,
       child: AppListTile(
-        leading: AppSkinIcon(role: iconRole, color: foreground),
+        leading: _SettingsItemIcon(
+          icon: icon,
+          iconRole: iconRole,
+          color: foreground,
+        ),
         title: Text(
           title,
           style: foreground == null ? null : TextStyle(color: foreground),
@@ -189,6 +195,26 @@ class SettingsActionTile extends StatelessWidget {
         onTap: onTap,
       ),
     );
+  }
+}
+
+class _SettingsItemIcon extends StatelessWidget {
+  const _SettingsItemIcon({
+    required this.icon,
+    required this.iconRole,
+    this.color,
+  });
+
+  final IconData icon;
+  final AppSkinIconRole iconRole;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final resolvedIcon = AppUiTheme.usesCupertino(context)
+        ? cupertinoIconForSettingsItem(icon, iconRole)
+        : icon;
+    return Icon(resolvedIcon, color: color);
   }
 }
 
