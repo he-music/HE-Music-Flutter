@@ -397,10 +397,11 @@ public class AudioService extends MediaBrowserServiceCompat {
 
         if (config.activityClassName != null) {
             Context context = getApplicationContext();
-            Intent intent = new Intent((String)null);
-            intent.setComponent(new ComponentName(context, config.activityClassName));
-            //Intent intent = new Intent(context, config.activityClassName);
-            intent.setAction(NOTIFICATION_CLICK_ACTION);
+            // Reuse the same task entry as the launcher. Keep the click source out of the
+            // intent filter so the notification does not look like a separate entry point.
+            Intent intent = Intent.makeMainActivity(new ComponentName(context, config.activityClassName))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                    .putExtra(NOTIFICATION_CLICK_ACTION, true);
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= 23) {
                 flags |= PendingIntent.FLAG_IMMUTABLE;

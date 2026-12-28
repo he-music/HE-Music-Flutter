@@ -68,10 +68,11 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/playback_widget_expanded" />
         </receiver>
+        <!-- Launcher and playback notification must not start competing Flutter hosts. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"

@@ -401,7 +401,9 @@ public class AudioServicePlugin implements FlutterPlugin, ActivityAware {
     private void sendNotificationClicked() {
         Activity activity = clientInterface.activity;
         if (audioHandlerInterface != null && activity.getIntent().getAction() != null) {
-            boolean clicked = activity.getIntent().getAction().equals(AudioService.NOTIFICATION_CLICK_ACTION);
+            Intent intent = activity.getIntent();
+            boolean clicked = intent.getBooleanExtra(AudioService.NOTIFICATION_CLICK_ACTION, false)
+                    || AudioService.NOTIFICATION_CLICK_ACTION.equals(intent.getAction());
             audioHandlerInterface.invokeMethod("onNotificationClicked", mapOf("clicked", clicked));
         }
     }
