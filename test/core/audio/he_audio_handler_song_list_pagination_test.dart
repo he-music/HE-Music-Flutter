@@ -8,6 +8,7 @@ import 'package:he_music_flutter/features/lyrics/domain/entities/lyric_document.
 import 'package:he_music_flutter/shared/models/he_music_models.dart';
 import 'package:he_music_flutter/shared/models/song_list_page.dart';
 import 'package:he_music_flutter/shared/models/song_list_pagination.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _cursor = SongListPagination(
@@ -41,6 +42,77 @@ void main() {
       expect(requests.map((item) => item.nextPageIndex), [2]);
       expect(handler.mediaItem.value?.id, 'song-6');
       expect(handler.queue.value.first.id, 'song-0');
+    },
+  );
+
+  test(
+    'known next URL does not wait for pagination and commits without losing an appended page',
+    () async {
+      final page = Completer<SongListPage>();
+      final pageRequested = Completer<void>();
+      final nextResolved = Completer<void>();
+      final nextLoading = Completer<void>();
+      final nativeLoad = Completer<Duration?>();
+      final requests = <String>[];
+      final logs = <String>[];
+      final handler = HeAudioHandler(
+        fetchSongListPageOverride: (_) {
+          pageRequested.complete();
+          return page.future;
+        },
+        fetchSongUrlOverride:
+            ({required songId, required platform, quality, format}) async {
+              requests.add(songId);
+              if (songId == 'song-3' && !nextResolved.isCompleted) {
+                nextResolved.complete();
+              }
+              return {'url': 'https://example.com/$songId.mp3'};
+            },
+        fetchLyricsOverride: ({required trackId, platform, localPath}) async =>
+            const LyricDocument.empty(),
+        setAudioSourceOverride: (source, player) async {
+          if ((source as UriAudioSource).uri.path == '/song-3.mp3') {
+            nextLoading.complete();
+            return nativeLoad.future;
+          }
+          return null;
+        },
+        playOverride: (_) async {},
+        logOverride: logs.add,
+      );
+      addTearDown(handler.disposeHandler);
+      await handler.setQueueData(
+        _tracks(5),
+        initialIndex: 2,
+        pagination: _cursor,
+      );
+      await pageRequested.future;
+      await nextResolved.future.timeout(const Duration(seconds: 2));
+      await _flush();
+      expect(page.isCompleted, isFalse);
+
+      final change = handler.playIndex(3);
+      await nextLoading.future.timeout(const Duration(seconds: 2));
+      page.complete(SongListPage(songs: [_song('appended')], hasMore: false));
+      await handler.queue.firstWhere((items) => items.length == 6);
+      nativeLoad.complete(null);
+      await change;
+
+      expect(handler.mediaItem.value?.id, 'song-3');
+      expect(handler.queue.value.last.id, 'appended');
+      expect(requests.where((id) => id == 'song-3'), hasLength(1));
+      expect(
+        logs,
+        contains(
+          matches(
+            r'^url\.cache\.hit .*track=song-3\|qq .*elapsedMs=\d+ detail=playback$',
+          ),
+        ),
+      );
+      expect(
+        logs,
+        contains(matches(r'^load\.source\.native_ready .*elapsedMs=\d+')),
+      );
     },
   );
 

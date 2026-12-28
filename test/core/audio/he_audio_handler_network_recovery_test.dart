@@ -204,7 +204,8 @@ void main() {
     network.emit(NetworkConnectionType.wifi);
     await advance;
 
-    expect(pages, [2, 2]);
+    // After advancing from the restored page, prefetch the following page.
+    expect(pages, [2, 2, 3]);
     expect(loads, ['current', 'next']);
     expect(handler.mediaItem.value?.id, 'next');
     expect(playCount, 2);

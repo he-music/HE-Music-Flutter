@@ -482,7 +482,7 @@ extension _HeAudioHandlerAutoMix on HeAudioHandler {
       );
       unawaited(_notifyTrackChanged(prepared.resolvedTrack));
       unawaited(_loadLyricsForCurrentTrack(force: true));
-      unawaited(_preloadNextTrackUrl(candidate.index));
+      unawaited(_preloadNextTrackUrl());
       unawaited(_watchCommittedSource(prepared, committed));
     } catch (error) {
       _rejectAutoMix(candidate, error);

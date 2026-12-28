@@ -689,6 +689,47 @@ void main() {
     expect(handler.playbackState.value.queueIndex, 1);
   });
 
+  test('电台满队列补页裁剪后，使用移动后的当前索引预加载下一首', () async {
+    final resolved = <String>[];
+    final nextPreload = Completer<void>();
+    final page = Completer<List<SongInfo>>();
+    final handler = HeAudioHandler(
+      fetchSongUrlOverride:
+          ({required songId, required platform, quality, format}) async {
+            resolved.add(songId);
+            if (songId != 'song-999' && !nextPreload.isCompleted) {
+              nextPreload.complete();
+            }
+            return {'url': 'https://audio.example.com/$songId.mp3'};
+          },
+      fetchRadioSongsOverride:
+          ({required id, required platform, pageIndex = 1, pageSize = 50}) =>
+              pageIndex == 2 ? page.future : Future.value(const []),
+      setAudioSourceOverride: (_, _) async => null,
+      playOverride: (_) async {},
+      disposeOverride: (_) async {},
+    );
+    addTearDown(handler.disposeHandler);
+    await handler.setQueueData(
+      _remoteQueue(1000),
+      initialIndex: 999,
+      isRadioMode: true,
+      currentRadioId: 'radio-1',
+      currentRadioPlatform: 'qq',
+      currentRadioPageIndex: 1,
+    );
+    expect(resolved, ['song-999']);
+
+    page.complete([_radioSong('song-1000')]);
+    await nextPreload.future.timeout(const Duration(seconds: 2));
+    expect(resolved, ['song-999', 'song-1000']);
+    expect(handler.playbackState.value.queueIndex, 998);
+    expect(handler.queue.value, hasLength(1000));
+    await handler.handlePlaybackCompletedForTesting();
+    expect(handler.mediaItem.value?.id, 'song-1000');
+    expect(resolved, ['song-999', 'song-1000']);
+  });
+
   test('诊断日志包含事务字段但不包含完整 URL 或凭证', () async {
     final logs = <String>[];
     final handler = HeAudioHandler(
@@ -715,6 +756,100 @@ void main() {
     expect(output, isNot(contains('https://')));
     expect(output, isNot(contains('secret-token')));
     expect(output, isNot(contains('Bearer')));
+  });
+
+  test('重新打开同一电台后，旧队列的迟到分页不能被复用', () async {
+    final oldPage = Completer<List<SongInfo>>();
+    final newPage = Completer<List<SongInfo>>();
+    final freshRequest = Completer<void>();
+    var requests = 0;
+    final handler = HeAudioHandler(
+      fetchSongUrlOverride:
+          ({required songId, required platform, quality, format}) async => {
+            'url': 'https://audio.example.com/$songId.mp3',
+          },
+      fetchRadioSongsOverride:
+          ({required id, required platform, pageIndex = 1, pageSize = 50}) {
+            if (pageIndex != 2) return Future.value(const []);
+            if (++requests == 1) return oldPage.future;
+            freshRequest.complete();
+            return newPage.future;
+          },
+      setAudioSourceOverride: (_, _) async => null,
+      disposeOverride: (_) async {},
+    );
+    addTearDown(handler.disposeHandler);
+    Future<void> openRadio(AudioTrack first) => handler.setQueueData(
+      [first],
+      isRadioMode: true,
+      currentRadioId: 'radio-1',
+      currentRadioPlatform: 'qq',
+      currentRadioPageIndex: 1,
+    );
+
+    final [first, replacement] = _remoteQueue(2);
+    await openRadio(first);
+    await openRadio(replacement);
+    await freshRequest.future.timeout(const Duration(seconds: 2));
+    oldPage.complete([_radioSong('stale')]);
+    newPage.complete([_radioSong('fresh')]);
+    await handler.queue.firstWhere(
+      (items) => items.any((item) => item.id == 'fresh'),
+    );
+    expect(handler.queue.value.map((item) => item.id), [
+      replacement.id,
+      'fresh',
+    ]);
+  });
+
+  test('切歌复用进行中的预解析，并等到播放器实际 ready 才记录耗时', () async {
+    final player = _TimingPlayer();
+    final logs = <String>[];
+    final preloading = Completer<void>();
+    final joining = Completer<void>();
+    final url = Completer<Map<String, dynamic>>();
+    final handler = HeAudioHandler(
+      player: player,
+      fetchSongUrlOverride:
+          ({required songId, required platform, quality, format}) async {
+            if (songId == 'song-1') {
+              preloading.complete();
+              return url.future;
+            }
+            return {'url': 'https://audio.example.com/$songId.mp3'};
+          },
+      setAudioSourceOverride: (_, _) async => null,
+      playOverride: (_) async => player.update(ProcessingState.buffering),
+      logOverride: (message) {
+        logs.add(message);
+        if (message.startsWith('url.inflight.join')) joining.complete();
+      },
+    );
+    addTearDown(handler.disposeHandler);
+    await handler.setQueueData(_remoteQueue(2));
+    await preloading.future.timeout(const Duration(seconds: 2));
+    final change = handler.playIndex(1);
+    await joining.future.timeout(const Duration(seconds: 2));
+    url.complete({'url': 'https://audio.example.com/song-1.mp3'});
+    await change;
+    expect(
+      logs,
+      contains(
+        matches(r'^url\.inflight\.success .*elapsedMs=\d+ detail=playback$'),
+      ),
+    );
+    expect(
+      logs.where((line) => line.startsWith('load.playback.ready')),
+      isEmpty,
+    );
+
+    player.update(ProcessingState.ready);
+    player.update(ProcessingState.ready);
+    expect(logs.where((line) => line.startsWith('load.playback.ready')), [
+      matches(
+        r'^load\.playback\.ready .*track=song-1\|qq .*elapsedMs=\d+ totalMs=\d+$',
+      ),
+    ]);
   });
 
   test('play Future 不完成也不阻塞切歌事务提交', () async {
@@ -858,8 +993,43 @@ List<AudioTrack> _remoteQueue(int length) {
   );
 }
 
+SongInfo _radioSong(String id) => SongInfo(
+  name: id,
+  subtitle: '',
+  id: id,
+  duration: 180,
+  mvId: '',
+  album: null,
+  artists: const [],
+  links: const [],
+  platform: 'qq',
+  cover: '',
+);
+
 String _sourceId(AudioSource source) {
   return ((source as UriAudioSource).tag as MediaItem).id;
+}
+
+class _TimingPlayer extends AudioPlayer {
+  final _states = StreamController<PlayerState>.broadcast(sync: true);
+  PlayerState _state = PlayerState(false, ProcessingState.idle);
+
+  @override
+  PlayerState get playerState => _state;
+
+  @override
+  Stream<PlayerState> get playerStateStream => _states.stream;
+
+  void update(ProcessingState state) {
+    _state = PlayerState(true, state);
+    _states.add(_state);
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _states.close();
+    await super.dispose();
+  }
 }
 
 StreamSubscription<dynamic> _recordManualSkipTargets(

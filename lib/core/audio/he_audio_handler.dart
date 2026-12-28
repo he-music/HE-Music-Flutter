@@ -306,6 +306,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       player.playerStateStream.listen((state) {
         _refreshDurationFromPlayer();
         _broadcastPlaybackState();
+        _logReadyPlayback(state);
         if (!player.playing) _cancelAutoMix();
         if (state.processingState == ProcessingState.completed) {
           unawaited(_handlePlaybackCompleted(_sourceGeneration));
@@ -360,7 +361,6 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   static const Duration _radioReceiveTimeout = Duration(seconds: 15);
   static const Duration _radioSendTimeout = Duration(seconds: 10);
   static const Duration _preloadRefreshLeadTime = Duration(minutes: 1);
-  static const Duration _preloadExpirySafetyMargin = Duration(seconds: 30);
 
   AudioPlayer _player;
   final AudioPlayer Function() _createAutoMixPlayer;
@@ -447,7 +447,11 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   int? _armedSourceGeneration;
   int? _handledCompletionGeneration;
   int? _nearEndPreloadRefreshGeneration;
+  int _preloadOrderRevision = 0;
   int _transitionId = 0;
+  final Stopwatch _transitionTiming = Stopwatch();
+  ({int transitionId, int generation, AudioTrack track, Stopwatch play})?
+  _pendingPlaybackTiming;
   Timer? _manualSkipDebounceTimer;
   Timer? _manualSkipMaxBatchTimer;
   Timer? _sleepTimer;
@@ -616,7 +620,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     if (shouldRefreshPreload &&
         _networkConnectionType != NetworkConnectionType.offline &&
         _tracks.isNotEmpty) {
-      unawaited(_preloadNextTrackUrl(_committedIndex));
+      unawaited(_preloadNextTrackUrl());
     }
     if (replayGainChanged) {
       await _syncSourceVolume();
@@ -768,9 +772,8 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       _broadcastQueueState();
       _broadcastMediaItem();
       _broadcastPlaybackState();
-      if (_songListHasMore) {
-        unawaited(_preloadNextTrackUrl(_committedIndex));
-      }
+      _nearEndPreloadRefreshGeneration = null;
+      unawaited(_preloadNextTrackUrl());
       await _loadLyricsForCurrentTrack(force: false);
       return;
     }
@@ -889,7 +892,12 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<void> setSingleLoopMode(bool enabled) async {
-    if (enabled != _singleLoopEnabled) _cancelAutoMix();
+    final changed = enabled != _singleLoopEnabled;
+    if (changed) {
+      _cancelAutoMix();
+      _preloadOrderRevision++;
+      _nearEndPreloadRefreshGeneration = null;
+    }
     _singleLoopEnabled = enabled;
     if (enabled &&
         (_automaticAdvance != null || _failedAutomaticAdvanceTarget != null)) {
@@ -898,14 +906,19 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     }
     await _player.setLoopMode(enabled ? LoopMode.one : LoopMode.off);
     _broadcastPlaybackState();
+    if (changed && !_singleLoopEnabled) unawaited(_preloadNextTrackUrl());
   }
 
   Future<void> setShuffleModeEnabled(bool enabled) async {
+    if (!enabled && !_shuffleEnabled) return;
     if (enabled != _shuffleEnabled) _cancelAutoMix(keepCurrentProfile: true);
+    _preloadOrderRevision++;
+    _nearEndPreloadRefreshGeneration = null;
     _shuffleEnabled = enabled;
     _syncShuffleCursor(_committedIndex, forceRebuild: true);
     _broadcastQueueState();
     _broadcastPlaybackState();
+    unawaited(_preloadNextTrackUrl());
   }
 
   Future<void> setVolumeValue(double volume) {
@@ -1494,6 +1507,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     }
     _playIntent = false;
     _pausedDuringTransition = true;
+    _pendingPlaybackTiming = null;
     await _pausePlayer();
     if (cancelledAdvance) _broadcastPlaybackState();
     if (_sleepTimerWaitingForTrackEnd) {
@@ -1863,7 +1877,8 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     bool disableCacheWrite = false,
     bool allowRemoteUrlRetry = true,
   }) async {
-    final candidateTracks = sourceTracks ?? _tracks;
+    final originalQueue = _tracks;
+    final candidateTracks = sourceTracks ?? originalQueue;
     final track = index < 0 || index >= candidateTracks.length
         ? null
         : candidateTracks[index];
@@ -1890,12 +1905,20 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       var remoteSetAttempts = 0;
       var cachePlainReloadAttempted = false;
       while (true) {
+        final resolveTiming = Stopwatch()..start();
         final prepared = await _planPlaybackSource(
           frozenRequest,
           resolvedPayload: payload,
           forceUrlRefresh: refreshPayload,
           skipCacheLookup: skipCacheLookup,
           disableCacheWrite: writeDisabled,
+        );
+        _logTransition(
+          'load.resolve.success',
+          transitionId,
+          track: track,
+          elapsed: resolveTiming.elapsed,
+          detail: prepared.plan.kind.name,
         );
         payload = prepared.remotePayload ?? payload;
         refreshPayload = false;
@@ -1924,6 +1947,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             autoplay: autoplay,
             index: index,
             sourceTracks: candidateTracks,
+            originalQueue: originalQueue,
             queueContext: queueContext,
             generation: generation,
             transitionId: transitionId,
@@ -1939,7 +1963,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           );
           await _notifyTrackChanged(prepared.resolvedTrack);
           unawaited(_loadLyricsForCurrentTrack(force: true));
-          unawaited(_preloadNextTrackUrl(index));
+          if (transitionId == _transitionId) unawaited(_preloadNextTrackUrl());
           return;
         } on _StaleTransitionException {
           rethrow;
@@ -2012,7 +2036,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         }
       }
     } finally {
-      if (transitionId == _transitionId && _pendingIndex == index) {
+      if (transitionId == _transitionId) {
         _pendingIndex = null;
         _pendingShuffleOrder = null;
         _pendingShuffleCursor = null;
@@ -2025,6 +2049,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     required bool autoplay,
     required int index,
     required List<AudioTrack> sourceTracks,
+    required List<AudioTrack> originalQueue,
     required _QueueContext? queueContext,
     required int generation,
     required int transitionId,
@@ -2054,11 +2079,24 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       _guardTransition(transitionId);
       Duration? initialDuration;
       final previous = _committedPlaybackSource;
+      final nativeTiming = Stopwatch()..start();
+      var nativeReady = false;
       try {
         final setFuture = _setAudioSource(prepared.plan.source);
         _sourceNativeFences[prepared.plan.source]?.bind(_player, setFuture);
         initialDuration = await setFuture;
+        nativeReady = true;
       } finally {
+        _logTransition(
+          nativeReady
+              ? 'load.source.native_ready'
+              : 'load.source.native_failed',
+          transitionId,
+          generation: generation,
+          track: prepared.resolvedTrack,
+          elapsed: nativeTiming.elapsed,
+          detail: prepared.plan.kind.name,
+        );
         if (previous != null && identical(_committedPlaybackSource, previous)) {
           await _disposeCommittedPlaybackSource(previous, needsReload: true);
         }
@@ -2090,6 +2128,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         index: index,
         resolved: prepared.resolvedTrack,
         sourceTracks: sourceTracks,
+        originalQueue: originalQueue,
         queueContext: queueContext,
         generation: generation,
         initialDuration: initialDuration,
@@ -2101,7 +2140,16 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         await _seek(deferredPosition);
         _guardTransition(transitionId);
       }
-      if (autoplay) _requestPlay(transitionId);
+      if (autoplay && !_pausedDuringTransition) {
+        _pendingPlaybackTiming = (
+          transitionId: transitionId,
+          generation: generation,
+          track: prepared.resolvedTrack,
+          play: Stopwatch()..start(),
+        );
+        _requestPlay(transitionId);
+        _logReadyPlayback(_player.playerState);
+      }
       await _watchCommittedSource(prepared, committed);
     } finally {
       _activePendingSourcePlans.remove(prepared.plan);
@@ -2189,6 +2237,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     required int index,
     required AudioTrack resolved,
     required List<AudioTrack> sourceTracks,
+    List<AudioTrack>? originalQueue,
     required int generation,
     required Duration? initialDuration,
     _QueueContext? queueContext,
@@ -2196,7 +2245,35 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     int? shuffleCursor,
     bool forceShuffleRebuild = false,
   }) {
-    final next = <AudioTrack>[...sourceTracks];
+    var next = <AudioTrack>[...sourceTracks];
+    if (queueContext == null &&
+        originalQueue != null &&
+        !identical(originalQueue, _tracks)) {
+      // A background page can append (or trim the radio queue) while native
+      // loading is in progress. Commit into that queue, not the old snapshot.
+      final liveIndexes = Map<AudioTrack, int>.identity();
+      for (var i = 0; i < _tracks.length; i++) {
+        liveIndexes[_tracks[i]] = i;
+      }
+      int? liveIndexFor(int index) =>
+          identical(_safeTrack(index), originalQueue[index])
+          ? index
+          : liveIndexes[originalQueue[index]];
+      final liveIndex = liveIndexFor(index);
+      if (liveIndex != null) {
+        if (shuffleOrder != null) {
+          final rebasedOrder = <int>{
+            for (final oldIndex in shuffleOrder)
+              if (liveIndexFor(oldIndex) case final int mapped) mapped,
+            ..._shuffleOrder,
+          };
+          shuffleOrder = rebasedOrder.toList(growable: false);
+          shuffleCursor = shuffleOrder.indexOf(liveIndex);
+        }
+        index = liveIndex;
+        next = <AudioTrack>[..._tracks];
+      }
+    }
     next[index] = resolved;
     _tracks = List<AudioTrack>.unmodifiable(next);
     _committedIndex = index;
@@ -2238,6 +2315,10 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _cancelAutomaticAdvance();
     _failedAutomaticAdvanceTarget = null;
     _transitionId += 1;
+    _transitionTiming
+      ..reset()
+      ..start();
+    _pendingPlaybackTiming = null;
     _pausedDuringTransition = false;
     _cancelPendingSourcePlans();
     _pendingPlaybackRecovery = null;
@@ -2312,6 +2393,26 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     );
   }
 
+  void _logReadyPlayback(PlayerState state) {
+    final timing = _pendingPlaybackTiming;
+    if (timing == null ||
+        !state.playing ||
+        state.processingState != ProcessingState.ready ||
+        timing.transitionId != _transitionId ||
+        timing.generation != _sourceGeneration) {
+      return;
+    }
+    _pendingPlaybackTiming = null;
+    _logTransition(
+      'load.playback.ready',
+      timing.transitionId,
+      generation: timing.generation,
+      track: timing.track,
+      elapsed: timing.play.elapsed,
+      totalElapsed: _transitionTiming.elapsed,
+    );
+  }
+
   void _onAppLifecycleChanged(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refreshDurationFromPlayer();
@@ -2338,7 +2439,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         next != NetworkConnectionType.offline &&
         _automaticAdvance == null &&
         _tracks.isNotEmpty) {
-      unawaited(_preloadNextTrackUrl(_committedIndex));
+      unawaited(_preloadNextTrackUrl());
     }
     if (previous == NetworkConnectionType.offline &&
         next != NetworkConnectionType.offline) {
@@ -2882,7 +2983,9 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       throw const _NetworkUnavailableException();
     }
 
-    final payload = resolvedPayload != null && resolvedPayload.matches(request)
+    final payload =
+        resolvedPayload != null &&
+            _canReusePlaybackUrl(resolvedPayload, request)
         ? resolvedPayload
         : await _resolvePlaybackUrl(request, forceRefresh: forceUrlRefresh);
     final payloadRequest = request.withExpectedBytes(payload.expectedBytes);
@@ -3158,19 +3261,43 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     );
   }
 
-  Future<void> _preloadNextTrackUrl(
-    int sourceIndex, {
-    Duration minimumRemainingValidity = Duration.zero,
-  }) async {
+  Future<void> _preloadNextTrackUrl({DateTime? expectedStartAt}) async {
+    final source = _safeTrack(_committedIndex);
+    if (source == null ||
+        _singleLoopEnabled ||
+        _networkConnectionType == NetworkConnectionType.offline ||
+        _pendingIndex != null ||
+        _desiredIndex != null) {
+      return;
+    }
+    final transitionId = _transitionId;
+    final generation = _sourceGeneration;
+    final queueVersion = _songListQueueVersion;
+    final orderRevision = _preloadOrderRevision;
+    bool isCurrent() =>
+        transitionId == _transitionId &&
+        generation == _sourceGeneration &&
+        queueVersion == _songListQueueVersion &&
+        orderRevision == _preloadOrderRevision &&
+        identical(source, _safeTrack(_committedIndex));
+
+    bool nextDependsOnPage() => _isRadioMode
+        ? _committedIndex == _tracks.length - 1
+        : _songListHasMore && _atTraversalEnd;
+
+    final waitForPage = nextDependsOnPage();
+    final page = _prefetchNextQueuePage(transitionId, source);
     AudioTrack? track;
     try {
-      await _ensureSongListNextPageIfNeeded();
-      // 电台模式先补足下一页，再解析下一首 URL，避免跨页时错过预加载。
-      await _ensureRadioNextPageIfNeeded(targetIndex: sourceIndex + 1);
-      if (_tracks.length < 2) {
-        return;
+      if (waitForPage) {
+        await page;
+      } else {
+        unawaited(page);
       }
-      final nextIndex = _resolveNextTrackIndex(sourceIndex, advance: false);
+      if (!isCurrent() || _tracks.length < 2 || nextDependsOnPage()) return;
+      final nextIndex = _isRadioMode
+          ? _committedIndex + 1
+          : _resolveNextTrackIndex(_committedIndex, advance: false);
       track = _safeTrack(nextIndex);
       if (track == null || !shouldRefreshRemotePlaybackUrl(track)) {
         return;
@@ -3182,34 +3309,35 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           null) {
         return;
       }
+      if (!isCurrent()) return;
       final request = await _freezePlaybackRequest(track);
-      if (request.network == NetworkConnectionType.offline ||
-          _hasFreshResolvedPlaybackUrl(
-            request,
-            minimumRemainingValidity: minimumRemainingValidity,
-          )) {
+      if (!isCurrent() || request.network == NetworkConnectionType.offline) {
         return;
       }
       await _resolvePlaybackUrl(
         request,
-        forceRefresh: _resolvedPlaybackUrls.containsKey(request.urlCacheKey),
+        validThrough: expectedStartAt,
+        purpose: 'preload',
       );
-    } catch (error) {
+    } catch (_) {
       // 预加载失败不能影响当前播放；真正切歌时仍会按正常链路重试。
-      _logTransition('url.preload.failure', _transitionId, track: track);
+      _logTransition('url.preload.failure', transitionId, track: track);
     }
   }
 
-  bool _hasFreshResolvedPlaybackUrl(
-    _FrozenPlaybackRequest request, {
-    Duration minimumRemainingValidity = Duration.zero,
-  }) {
-    final cached = _resolvedPlaybackUrls[request.urlCacheKey];
-    if (cached == null || !cached.matches(request)) {
-      return false;
+  Future<void> _prefetchNextQueuePage(
+    int transitionId,
+    AudioTrack source,
+  ) async {
+    try {
+      if (_isRadioMode) {
+        await _ensureRadioNextPageIfNeeded(targetIndex: _committedIndex + 1);
+      } else {
+        await _ensureSongListNextPageIfNeeded();
+      }
+    } catch (_) {
+      _logTransition('queue.preload.failure', transitionId, track: source);
     }
-    final age = _now().difference(cached.resolvedAt);
-    return age + minimumRemainingValidity < _preloadedPlaybackUrlTtl;
   }
 
   Future<void> _refreshNextTrackUrlNearEnd(Duration position) async {
@@ -3219,26 +3347,55 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         committedSourceGeneration == null ||
         committedSourceGeneration != _sourceGeneration ||
         duration <= _preloadRefreshLeadTime ||
+        !_playbackSpeed.isFinite ||
+        _playbackSpeed <= 0 ||
+        _singleLoopEnabled ||
+        _pendingIndex != null ||
+        _desiredIndex != null ||
+        _networkConnectionType == NetworkConnectionType.offline ||
         position < Duration.zero ||
         position >= duration) {
       return;
     }
-    final remaining = duration - position;
+    final remaining = (duration - position) * (1 / _playbackSpeed);
     if (remaining > _preloadRefreshLeadTime ||
         _nearEndPreloadRefreshGeneration == committedSourceGeneration) {
       return;
     }
     _nearEndPreloadRefreshGeneration = committedSourceGeneration;
-    await _preloadNextTrackUrl(
-      _committedIndex,
-      minimumRemainingValidity: remaining + _preloadExpirySafetyMargin,
-    );
+    await _preloadNextTrackUrl(expectedStartAt: _now().add(remaining));
   }
 
   Future<_ResolvedPlaybackUrl> _resolvePlaybackUrl(
     _FrozenPlaybackRequest request, {
     bool forceRefresh = false,
+    DateTime? validThrough,
+    String purpose = 'playback',
   }) async {
+    final transitionId = _transitionId;
+    final generation = _sourceGeneration;
+    final timing = Stopwatch()..start();
+    Future<_ResolvedPlaybackUrl> measure(
+      Future<_ResolvedPlaybackUrl> future,
+      String route,
+    ) async {
+      var success = false;
+      try {
+        final result = await future;
+        success = true;
+        return result;
+      } finally {
+        _logTransition(
+          'url.$route.${success ? 'success' : 'failure'}',
+          transitionId,
+          generation: generation,
+          track: request.track,
+          elapsed: timing.elapsed,
+          detail: purpose,
+        );
+      }
+    }
+
     if (_apiSessionRevision != globalTokenHolder.sessionRevision) {
       _invalidateApiSession();
     }
@@ -3252,19 +3409,24 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final cached = _resolvedPlaybackUrls[cacheKey];
     if (cached != null &&
         cached.version == version &&
-        cached.matches(request) &&
-        _now().difference(cached.resolvedAt) < _preloadedPlaybackUrlTtl) {
-      _logTransition('url.cache.hit', _transitionId);
+        _canReusePlaybackUrl(cached, request, validThrough: validThrough)) {
+      _logTransition(
+        'url.cache.hit',
+        transitionId,
+        track: request.track,
+        elapsed: timing.elapsed,
+        detail: purpose,
+      );
       return cached;
     }
     final pending = _inFlightPlaybackUrls[cacheKey];
     if (pending != null &&
         pending.version == version &&
         pending.matches(request)) {
-      _logTransition('url.inflight.join', _transitionId);
-      return pending.future;
+      _logTransition('url.inflight.join', transitionId);
+      return measure(pending.future, 'inflight');
     }
-    _logTransition('url.fetch.start', _transitionId);
+    _logTransition('url.fetch.start', transitionId);
     final future =
         _fetchSongUrlWithRetry(
           songId: request.track.id,
@@ -3312,12 +3474,24 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     );
     _inFlightPlaybackUrls[cacheKey] = inFlight;
     try {
-      return await future;
+      return await measure(future, 'fetch');
     } finally {
       if (identical(_inFlightPlaybackUrls[cacheKey], inFlight)) {
         _inFlightPlaybackUrls.remove(cacheKey);
       }
     }
+  }
+
+  bool _canReusePlaybackUrl(
+    _ResolvedPlaybackUrl url,
+    _FrozenPlaybackRequest request, {
+    DateTime? validThrough,
+  }) {
+    if (!url.matches(request)) return false;
+    final now = _now();
+    final expiresAt = url.resolvedAt.add(_preloadedPlaybackUrlTtl);
+    return now.isBefore(expiresAt) &&
+        (validThrough == null || validThrough.isBefore(expiresAt));
   }
 
   void _invalidatePlaybackUrl(String cacheKey) {
@@ -3908,12 +4082,18 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     int? generation,
     AudioTrack? track,
     _PlaybackFailureCategory? failureCategory,
+    Duration? elapsed,
+    Duration? totalElapsed,
+    String? detail,
   }) {
     final message =
         '$event transitionId=$transitionId '
         'sourceGeneration=${generation ?? _sourceGeneration} '
         'track=${track == null ? '-' : _trackCacheKey(track)} '
-        'failure=${failureCategory?.name ?? '-'}';
+        'failure=${failureCategory?.name ?? '-'}'
+        '${elapsed == null ? '' : ' elapsedMs=${elapsed.inMilliseconds}'}'
+        '${totalElapsed == null ? '' : ' totalMs=${totalElapsed.inMilliseconds}'}'
+        '${detail == null ? '' : ' detail=$detail'}';
     final override = _logOverride;
     if (override != null) {
       override(message);
@@ -4425,12 +4605,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             _now().isBefore(_songListRetryAfter!))) {
       return;
     }
-    try {
-      await _ensureSongListNextPageAppended();
-    } catch (_) {
-      // Preload failures never interrupt the current song. At the boundary a
-      // manual/automatic next retries and publishes the normal playback error.
-    }
+    await _ensureSongListNextPageAppended();
   }
 
   Future<bool> _ensureSongListNextPageAppended() async {
@@ -4550,8 +4725,9 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<bool> _ensureRadioNextPageAppended() async {
+    final queueVersion = _songListQueueVersion;
     final requestKey =
-        '$_currentRadioPlatform|$_currentRadioId|$_currentRadioPageIndex';
+        '$queueVersion|$_currentRadioPlatform|$_currentRadioId|$_currentRadioPageIndex';
     final pending = _radioNextPageFuture;
     if (pending != null && _radioNextPageRequestKey == requestKey) {
       return pending;
@@ -4562,7 +4738,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         _currentRadioPageIndex == null) {
       return false;
     }
-    final future = _loadRadioNextPage();
+    final future = _loadRadioNextPage(queueVersion);
     _radioNextPageFuture = future;
     _radioNextPageRequestKey = requestKey;
     try {
@@ -4575,7 +4751,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     }
   }
 
-  Future<bool> _loadRadioNextPage() async {
+  Future<bool> _loadRadioNextPage(int queueVersion) async {
     if (_networkConnectionType == NetworkConnectionType.offline) {
       throw const _NetworkUnavailableException();
     }
@@ -4587,6 +4763,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     List<SongInfo> songs = const <SongInfo>[];
     Object? lastError;
     for (var attempt = 1; attempt <= _radioFetchMaxAttempts; attempt += 1) {
+      if (queueVersion != _songListQueueVersion) return false;
       if (_networkConnectionType == NetworkConnectionType.offline) {
         throw const _NetworkUnavailableException();
       }
@@ -4611,6 +4788,7 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     }
     if (lastError != null ||
         songs.isEmpty ||
+        queueVersion != _songListQueueVersion ||
         _currentRadioId != radioId ||
         _currentRadioPlatform != radioPlatform ||
         _currentRadioPageIndex != sourcePageIndex) {
@@ -4629,12 +4807,31 @@ class HeAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     var merged = <AudioTrack>[..._tracks, ...appended];
     if (merged.length > _radioQueueCap) {
       final excess = merged.length - _radioQueueCap;
-      merged = merged.sublist(excess);
-      _committedIndex = (_committedIndex - excess).clamp(0, merged.length - 1);
+      final current = _tracks[_committedIndex];
+      final pending = _pendingIndex == null ? null : _safeTrack(_pendingIndex!);
+      final desired = _desiredIndex == null ? null : _safeTrack(_desiredIndex!);
+      var toTrim = excess;
+      final retained = <AudioTrack>[];
+      for (final track in merged) {
+        if (toTrim > 0 &&
+            !identical(track, current) &&
+            !identical(track, pending) &&
+            !identical(track, desired)) {
+          toTrim--;
+        } else {
+          retained.add(track);
+        }
+      }
+      merged = retained;
+      _committedIndex = merged.indexOf(current);
+      if (pending != null) _pendingIndex = merged.indexOf(pending);
+      if (desired != null) _desiredIndex = merged.indexOf(desired);
     }
     _tracks = List<AudioTrack>.unmodifiable(merged);
+    _syncShuffleCursor(_committedIndex);
     queue.add(_tracks.map(_toMediaItem).toList(growable: false));
     _broadcastQueueState();
+    _broadcastPlaybackState();
     return true;
   }
 

@@ -670,72 +670,82 @@ void main() {
     expect(loadedUrls.last, 'https://fresh.example.com/song-2-320.mp3');
   });
 
-  test('长歌曲结束前刷新有效期不足的下一首链接并供切歌复用', () async {
-    var now = DateTime(2026, 1, 1, 12);
-    final requestedSongIds = <String>[];
-    final handler = HeAudioHandler(
-      nowOverride: () => now,
-      fetchSongUrlOverride:
-          ({
-            required String songId,
-            required String platform,
-            int? quality,
-            String? format,
-          }) async {
-            requestedSongIds.add(songId);
-            return <String, dynamic>{
-              'url':
-                  'https://fresh.example.com/$songId-${requestedSongIds.length}.mp3',
-            };
-          },
-      setAudioSourceOverride: (source, player) async =>
-          const Duration(minutes: 8, seconds: 30),
-      playOverride: (player) async {},
-    );
-    addTearDown(handler.disposeHandler);
-    await handler.syncConfig(
-      apiBaseUrl: 'https://api.example.com',
-      authToken: null,
-      wifiQualityPreference: AppOnlineAudioQuality.auto,
-      cellularQualityPreference: AppOnlineAudioQuality.auto,
-      lastSelectedQualityName: null,
-      enableDesktopLyric: false,
-      enableDesktopLyricLock: false,
-      lyricHighlightMode: AppLyricHighlightMode.preset,
-      lyricHighlightPresetColorValue: AppLyricHighlightColor.sky.color
-          .toARGB32(),
-      lyricHighlightCustomColorValue: null,
-      lyricFontPresetIndex: AppLyricFontPreset.medium.index,
-      enableWordByWordLyric: false,
-    );
-    await handler.setQueueData(const <AudioTrack>[
-      AudioTrack(id: 'song-1', title: '长歌曲', url: '', platform: 'qq'),
-      AudioTrack(id: 'song-2', title: '下一首', url: '', platform: 'qq'),
-    ], initialIndex: 0);
-    await Future<void>.delayed(Duration.zero);
-    expect(requestedSongIds.where((id) => id == 'song-2'), hasLength(1));
+  for (final (scenario, remaining, elapsed, expectedFetches) in [
+    ('开始播放时刚好过期，提前刷新', 60, 450, 2),
+    ('开始播放时还剩 10 秒，无需提前刷新', 40, 430, 1),
+    ('跳过末段预加载，切歌时只重新解析已过期的链接', 120, 480, 2),
+  ]) {
+    test('下一首 URL：$scenario', () async {
+      var now = DateTime(2026, 1, 1, 12);
+      final requestedSongIds = <String>[];
+      final handler = HeAudioHandler(
+        nowOverride: () => now,
+        fetchSongUrlOverride:
+            ({
+              required String songId,
+              required String platform,
+              int? quality,
+              String? format,
+            }) async {
+              requestedSongIds.add(songId);
+              return <String, dynamic>{
+                'url':
+                    'https://fresh.example.com/$songId-${requestedSongIds.length}.mp3',
+              };
+            },
+        setAudioSourceOverride: (source, player) async =>
+            Duration(seconds: elapsed + remaining),
+        playOverride: (player) async {},
+      );
+      addTearDown(handler.disposeHandler);
+      await handler.syncConfig(
+        apiBaseUrl: 'https://api.example.com',
+        authToken: null,
+        wifiQualityPreference: AppOnlineAudioQuality.auto,
+        cellularQualityPreference: AppOnlineAudioQuality.auto,
+        lastSelectedQualityName: null,
+        enableDesktopLyric: false,
+        enableDesktopLyricLock: false,
+        lyricHighlightMode: AppLyricHighlightMode.preset,
+        lyricHighlightPresetColorValue: AppLyricHighlightColor.sky.color
+            .toARGB32(),
+        lyricHighlightCustomColorValue: null,
+        lyricFontPresetIndex: AppLyricFontPreset.medium.index,
+        enableWordByWordLyric: false,
+      );
+      await handler.setQueueData(const <AudioTrack>[
+        AudioTrack(id: 'song-1', title: '长歌曲', url: '', platform: 'qq'),
+        AudioTrack(id: 'song-2', title: '下一首', url: '', platform: 'qq'),
+      ], initialIndex: 0);
+      await Future<void>.delayed(Duration.zero);
+      expect(requestedSongIds.where((id) => id == 'song-2'), hasLength(1));
 
-    now = now.add(const Duration(minutes: 7, seconds: 30));
-    await handler.refreshNextTrackUrlNearEndForTesting(
-      const Duration(minutes: 7, seconds: 30),
-    );
-    await handler.refreshNextTrackUrlNearEndForTesting(
-      const Duration(minutes: 7, seconds: 40),
-    );
-    expect(requestedSongIds.where((id) => id == 'song-2'), hasLength(2));
+      now = now.add(Duration(seconds: elapsed));
+      await handler.refreshNextTrackUrlNearEndForTesting(
+        Duration(seconds: elapsed),
+      );
+      final refreshesBeforeSkip = remaining == 60 ? 2 : 1;
+      expect(
+        requestedSongIds.where((id) => id == 'song-2'),
+        hasLength(refreshesBeforeSkip),
+      );
 
-    now = now.add(const Duration(minutes: 1));
-    await handler.skipToNext();
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-    expect(requestedSongIds.where((id) => id == 'song-2'), hasLength(2));
-  });
+      if (remaining <= 60) now = now.add(Duration(seconds: remaining));
+      await handler.skipToNext();
+      await handler.mediaItem.firstWhere((item) => item?.id == 'song-2');
+      expect(
+        requestedSongIds.where((id) => id == 'song-2'),
+        hasLength(expectedFetches),
+      );
+    });
+  }
 
-  test('随机播放时应该复用洗牌顺序中的预加载下一首链接', () async {
+  test('打开随机播放后改为预加载洗牌顺序的下一首，并在切歌时复用', () async {
     final requestedSongIds = <String>[];
     final loadedUrls = <String>[];
     final queueEvents = <Map<String, dynamic>>[];
     final handler = HeAudioHandler(
-      randomOverride: _SequenceRandom(<int>[2, 1, 0, 0]),
+      randomOverride: _SequenceRandom(<int>[1, 1]),
       fetchSongUrlOverride:
           ({
             required String songId,
@@ -778,24 +788,24 @@ void main() {
       lyricFontPresetIndex: AppLyricFontPreset.medium.index,
       enableWordByWordLyric: false,
     );
-    await handler.setShuffleModeEnabled(true);
-
     await handler.setQueueData(const <AudioTrack>[
       AudioTrack(id: 'song-1', title: '第一首', url: '', platform: 'qq'),
       AudioTrack(id: 'song-2', title: '第二首', url: '', platform: 'qq'),
       AudioTrack(id: 'song-3', title: '第三首', url: '', platform: 'qq'),
     ], initialIndex: 0);
     await Future<void>.delayed(Duration.zero);
-
     expect(requestedSongIds, <String>['song-1', 'song-2']);
-    expect(queueEvents.last['previousPreviewIndex'], 2);
-    expect(queueEvents.last['nextPreviewIndex'], 1);
-    await handler.skipToNext();
-    await Future<void>.delayed(const Duration(milliseconds: 200));
 
-    expect(handler.mediaItem.value?.id, 'song-2');
-    expect(requestedSongIds.where((id) => id == 'song-2'), hasLength(1));
-    expect(loadedUrls.last, 'https://fresh.example.com/song-2-2.mp3');
+    await handler.setShuffleModeEnabled(true);
+    await Future<void>.delayed(Duration.zero);
+    expect(requestedSongIds, <String>['song-1', 'song-2', 'song-3']);
+    expect(queueEvents.last['previousPreviewIndex'], 1);
+    expect(queueEvents.last['nextPreviewIndex'], 2);
+    await handler.skipToNext();
+    await handler.mediaItem.firstWhere((item) => item?.id == 'song-3');
+
+    expect(requestedSongIds.where((id) => id == 'song-3'), hasLength(1));
+    expect(loadedUrls.last, 'https://fresh.example.com/song-3-3.mp3');
   });
 
   test('后台切歌遇到失败歌曲时应该继续尝试后续歌曲', () async {
