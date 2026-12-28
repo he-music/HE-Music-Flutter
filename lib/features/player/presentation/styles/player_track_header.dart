@@ -128,28 +128,26 @@ class PlayerTrackHeader extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(
             horizontal: mobileLandscapeContentInset,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _ArtistAction(
-                  onTap: onOpenArtist,
-                  child: _OverflowMarquee(
-                    text: '$title - $artist',
-                    style: titleStyle,
-                    staticKey: const ValueKey<String>(
-                      'player-landscape-track-static',
-                    ),
-                    marqueeKey: const ValueKey<String>(
-                      'player-landscape-track-marquee',
-                    ),
-                    startAfter: const Duration(seconds: 5),
-                    pauseAfterRound: const Duration(seconds: 5),
-                    pauseAtStart: true,
+          child: Center(
+            child: SizedBox(
+              width: double.infinity,
+              child: _ArtistAction(
+                onTap: onOpenArtist,
+                child: _OverflowMarquee(
+                  text: '$title - $artist',
+                  style: titleStyle,
+                  staticKey: const ValueKey<String>(
+                    'player-landscape-track-static',
                   ),
+                  marqueeKey: const ValueKey<String>(
+                    'player-landscape-track-marquee',
+                  ),
+                  startAfter: const Duration(seconds: 5),
+                  pauseAfterRound: const Duration(seconds: 5),
+                  pauseAtStart: true,
                 ),
               ),
-              if (track != null) _PlayerPlaybackBadges(track: track),
-            ],
+            ),
           ),
         ),
       );

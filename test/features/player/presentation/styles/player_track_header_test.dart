@@ -309,9 +309,8 @@ void main() {
     PlayerTrackHeaderLayout.mobileLandscape,
     PlayerTrackHeaderLayout.cassetteLabel,
   ]) {
-    testWidgets('compact header fits playback badges:  24{layout.name}', (
-      tester,
-    ) async {
+    testWidgets('compact header shows playback badges only on cassette labels: '
+        '${layout.name}', (tester) async {
       final cassette = layout == PlayerTrackHeaderLayout.cassetteLabel;
       await tester.pumpWidget(
         _buildHeaderApp(
@@ -328,9 +327,11 @@ void main() {
       );
       await tester.pump();
 
-      final mpv = cassette ? find.byIcon(Icons.code_rounded) : find.text('MPV');
-      expect(mpv, findsOneWidget);
-      expect(find.byIcon(Icons.lock_open_rounded), findsOneWidget);
+      final badges = cassette ? findsOneWidget : findsNothing;
+      expect(find.text('MPV'), findsNothing);
+      expect(find.byIcon(Icons.code_rounded), badges);
+      expect(find.byIcon(Icons.lock_open_rounded), badges);
+      expect(find.byIcon(Icons.radio_rounded), badges);
       expect(tester.takeException(), isNull);
     });
   }
